@@ -8,9 +8,12 @@ import dev.cluvex.strata.core.i18n.trPlural
 import jadx.api.JadxArgs
 import jadx.api.JadxDecompiler
 import jadx.api.JavaClass
+import jadx.api.security.JadxSecurityFlag
+import jadx.api.security.impl.JadxSecurity
 import jadx.core.dex.instructions.args.ArgType
 import java.io.File
 import java.io.IOException
+import java.util.zip.ZipFile
 
 data class DecompiledClass(val code: String, val members: List<ClassMember>)
 
@@ -21,10 +24,11 @@ object JavaDecompiler {
     private fun decompiler(input: File, configure: JadxArgs.() -> Unit): JadxDecompiler {
         val args = JadxArgs().apply {
             setInputFile(input)
-            threadsCount = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+            threadsCount = 1
             isShowInconsistentCode = true
             isSkipResources = true
             isDebugInfo = false
+            setSecurity(JadxSecurity(JadxSecurityFlag.all().minus(JadxSecurityFlag.SECURE_XML_PARSER)))
             configure()
         }
         return JadxDecompiler(args)
@@ -32,6 +36,37 @@ object JavaDecompiler {
 
     fun decompileToDir(input: File, outDir: File, log: BuildListener = BuildListener.NONE): Int {
         outDir.mkdirs()
+        val dexNames = runCatching {
+            ZipFile(input).use { zip ->
+                zip.entries().asSequence()
+                    .filter { !it.isDirectory && it.name.endsWith(".dex", ignoreCase = true) }
+                    .map { it.name }
+                    .toList()
+            }
+        }.getOrDefault(emptyList())
+        if (dexNames.isEmpty()) return decompileSingle(input, outDir, log)
+        val tempDir = File(outDir.parentFile ?: outDir, ".jadx-${System.nanoTime()}")
+        tempDir.mkdirs()
+        var count = 0
+        try {
+            ZipFile(input).use { zip ->
+                for ((index, name) in dexNames.withIndex()) {
+                    val temp = File(tempDir, "classes-$index.dex")
+                    zip.getInputStream(zip.getEntry(name)).use { inputStream ->
+                        temp.outputStream().buffered().use { outputStream -> inputStream.copyTo(outputStream) }
+                    }
+                    count += decompileSingle(temp, outDir, log)
+                    temp.delete()
+                    System.gc()
+                }
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+        return count
+    }
+
+    private fun decompileSingle(input: File, outDir: File, log: BuildListener): Int {
         return decompiler(input) {
             setOutDir(outDir)
             setOutDirSrc(outDir)

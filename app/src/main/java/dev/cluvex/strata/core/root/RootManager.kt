@@ -18,9 +18,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 enum class RootState { UNKNOWN, GRANTED, DENIED }
+
+enum class RootFlavor { NONE, MAGISK, KERNELSU, APATCH, UNKNOWN }
 
 object RootManager {
 
@@ -34,6 +38,10 @@ object RootManager {
     private val _state = MutableStateFlow(RootState.UNKNOWN)
     val state: StateFlow<RootState> = _state.asStateFlow()
 
+    @Volatile
+    var flavor: RootFlavor = RootFlavor.NONE
+        private set
+
     val isGranted: Boolean get() = _state.value == RootState.GRANTED
 
     fun init(context: Context) {
@@ -46,10 +54,64 @@ object RootManager {
         )
     }
 
+    fun reset() {
+        remoteFs = null
+        flavor = RootFlavor.NONE
+        _state.value = RootState.UNKNOWN
+    }
+
     suspend fun request(): Boolean = withContext(Dispatchers.IO) {
-        val granted = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
-        _state.value = if (granted) RootState.GRANTED else RootState.DENIED
-        granted
+        val libsuGranted = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
+        if (libsuGranted) {
+            flavor = detectFlavor()
+            _state.value = RootState.GRANTED
+            return@withContext true
+        }
+
+        val execGranted = probeSuExec()
+        if (execGranted) {
+            flavor = detectFlavor()
+            _state.value = RootState.GRANTED
+            return@withContext true
+        }
+
+        flavor = detectFlavor()
+        _state.value = RootState.DENIED
+        false
+    }
+
+    private fun probeSuExec(): Boolean = runCatching {
+        val process = Runtime.getRuntime().exec(arrayOf("su", "-c", "id"))
+        val out = process.inputStream.bufferedReader().use { it.readText() }
+        val err = process.errorStream.bufferedReader().use { it.readText() }
+        val finished = process.waitFor(3, TimeUnit.SECONDS)
+        if (!finished) {
+            process.destroyForcibly()
+            return@runCatching false
+        }
+        val text = out + "\n" + err
+        process.exitValue() == 0 && text.contains("uid=0")
+    }.getOrDefault(false)
+
+    private fun detectFlavor(): RootFlavor {
+        // KernelSU
+        if (File("/data/adb/ksud").exists() ||
+            File("/data/adb/ksu").exists() ||
+            File("/system/bin/ksud").exists()
+        ) return RootFlavor.KERNELSU
+
+        // APatch
+        if (File("/data/adb/apd").exists() ||
+            File("/data/adb/ap").exists() ||
+            File("/data/adb/ap/su_path").exists()
+        ) return RootFlavor.APATCH
+
+        // Magisk
+        if (File("/data/adb/magisk").exists() ||
+            File("/data/adb/magisk.db").exists()
+        ) return RootFlavor.MAGISK
+
+        return if (probeSuExec()) RootFlavor.UNKNOWN else RootFlavor.NONE
     }
 
     suspend fun access(): RootFileAccess? = fileSystem()?.let { RootFileAccess(it) }
@@ -78,6 +140,30 @@ object RootManager {
                     RootService.bind(Intent(ctx, StrataRootService::class.java), connection)
                 }
             }
+        }
+    }
+
+    suspend fun copyFileToCache(srcPath: String, destFile: File): Boolean = withContext(Dispatchers.IO) {
+        val fs = fileSystem()
+        if (fs != null) {
+            runCatching {
+                val src = fs.getFile(srcPath)
+                if (!src.exists()) return@runCatching false
+                val dest = fs.getFile(destFile.absolutePath)
+                val input = src.newInputStream()
+                val output = dest.newOutputStream(false)
+                input.use { i ->
+                    output.use { o ->
+                        i.copyTo(o)
+                    }
+                }
+                return@runCatching destFile.exists() && destFile.length() > 0
+            }.getOrDefault(false)
+        } else {
+            runCatching {
+                Shell.cmd("cat \"$srcPath\" > \"${destFile.absolutePath}\"").exec()
+                destFile.exists() && destFile.length() > 0
+            }.getOrDefault(false)
         }
     }
 

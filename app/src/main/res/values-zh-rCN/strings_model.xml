@@ -136,6 +136,9 @@
     <string name="model_level_store">仅存储</string>
     <string name="model_level_fastest">最快</string>
     <string name="model_level_fast">快速</string>
+    <string name="model_level_6">级别 6</string>
+    <string name="model_level_9">级别 9</string>
+    <string name="model_level_15">级别 15</string>
     <string name="model_level_normal">标准</string>
     <string name="model_level_maximum">最大</string>
     <string name="model_level_ultra">极限</string>
@@ -163,6 +166,7 @@
     <string name="model_opener_archive">压缩包查看器</string>
     <string name="model_opener_text">文本编辑器</string>
     <string name="model_opener_markdown">Markdown 预览</string>
+    <string name="model_opener_html">HTML 预览</string>
     <string name="model_opener_pdf">PDF 阅读器</string>
     <string name="model_opener_image">图片查看器</string>
     <string name="model_opener_nine_patch">9-patch 编辑器</string>

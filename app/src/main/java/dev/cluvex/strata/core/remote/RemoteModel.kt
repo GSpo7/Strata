@@ -39,7 +39,7 @@ data class RemoteConnection(
             if (port != protocol.defaultPort) append(':').append(port)
         }
 
-    private fun safAddress(): String = runCatching {
+    private fun safAddress(): String = if (host.startsWith("/")) host else runCatching {
         val uri = java.net.URI(host)
         uri.authority + " · " + uri.path.substringAfter("/tree/")
     }.getOrDefault(host)

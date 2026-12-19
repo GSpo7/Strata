@@ -1,6 +1,7 @@
 package dev.cluvex.strata.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.CallMerge
@@ -97,6 +98,7 @@ val SelectionAction.icon: ImageVector
         SelectionAction.PROPERTIES -> Icons.Rounded.Info
         SelectionAction.SELECT_ALL -> Icons.Rounded.SelectAll
         SelectionAction.INVERT -> Icons.Rounded.Flip
+        SelectionAction.EXPORT -> Icons.Rounded.Description
     }
 
 val SheetAction.icon: ImageVector
@@ -122,5 +124,6 @@ val SheetAction.icon: ImageVector
         SheetAction.LINK -> Icons.Rounded.AddLink
         SheetAction.VAULT -> Icons.Rounded.EnhancedEncryption
         SheetAction.RESTORE -> Icons.Rounded.Outbox
+        SheetAction.EXPORT -> Icons.Rounded.Description
         SheetAction.PROPERTIES -> Icons.Rounded.Info
     }

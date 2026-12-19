@@ -89,13 +89,14 @@
     <string name="vault_err_kept_original">%1$s：已复制到保险箱，但无法删除原文件</string>
     <string name="vault_err_read">无法读取 %1$s</string>
     <string name="language_title">语言</string>
-    <string name="language_subtitle">Strata 支持英语、波斯语、俄语和中文</string>
+    <string name="language_subtitle">Strata 支持英语、波斯语、俄语、中文和日语</string>
     <string name="language_group">应用语言</string>
     <string name="language_system">跟随系统</string>
     <string name="language_english">英语</string>
     <string name="language_persian">波斯语</string>
     <string name="language_russian">俄语</string>
     <string name="language_chinese">简体中文</string>
+    <string name="language_japanese">日语</string>
     <string name="language_system_note">此设置与手机设置中的“应用语言”相同。</string>
     <string name="language_calendar_group">日历</string>
     <string name="language_persian_calendar">波斯语使用太阳历日期</string>
@@ -107,4 +108,8 @@
     <plurals name="vault_restored">
         <item quantity="other">已恢复 %d 个文件</item>
     </plurals>
+    <string name="language_native_en" translatable="false">English</string>
+    <string name="language_native_fa" translatable="false">فارسی</string>
+    <string name="language_native_ru" translatable="false">Русский</string>
+    <string name="language_native_zh" translatable="false">简体中文</string>
 </resources>

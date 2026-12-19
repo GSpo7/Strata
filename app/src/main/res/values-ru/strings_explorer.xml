@@ -9,8 +9,11 @@
     <string name="explorer_search_local_only">Поиск работает в локальных папках, а не в сетевом хранилище</string>
     <string name="explorer_options">Параметры</string>
     <string name="explorer_refresh_both">Обновить обе панели</string>
+    <string name="explorer_refresh_panes_one">Обновить эту панель</string>
+    <string name="explorer_refresh_panes_three">Обновить все панели</string>
     <string name="explorer_jump_to_path_more">Перейти по пути…</string>
     <string name="explorer_jump_to_path">Перейти по пути</string>
+    <string name="explorer_strata_home">Домашняя папка Strata</string>
     <string name="explorer_mount_rw">Смонтировать %1$s для чтения и записи</string>
     <string name="explorer_mount_ro">Смонтировать %1$s только для чтения</string>
     <string name="explorer_ssh_here">SSH-терминал здесь</string>
@@ -33,6 +36,7 @@
     <string name="explorer_filter_placeholder">Фильтр в текущей папке</string>
     <string name="explorer_trash_cleaned">Из корзины удалены старые элементы: %1$d</string>
     <string name="explorer_cannot_open">Не удаётся открыть %1$s: %2$s</string>
+    <string name="explorer_loading_wait">Загрузка, подождите</string>
     <string name="explorer_permission_denied">доступ запрещён</string>
     <string name="explorer_remount_ro_fs">%1$s — файловая система %2$s, доступная только для чтения: её нельзя смонтировать для записи. Системные файлы вместо этого меняют через модуль Magisk/KernelSU.</string>
     <string name="explorer_root_unavailable">Root-доступ недоступен</string>
@@ -118,8 +122,10 @@
     <string name="explorer_customize_bar">Настроить панель…</string>
     <string name="explorer_cut">Вырезать</string>
     <string name="explorer_copy_to_right_pane">Копировать в другую панель</string>
+    <string name="explorer_copy_to_middle_pane">Копировать в среднюю панель</string>
     <string name="explorer_copy_to_left_pane">Копировать в другую панель</string>
     <string name="explorer_move_to_right_pane">Переместить в другую панель</string>
+    <string name="explorer_move_to_middle_pane">Переместить в среднюю панель</string>
     <string name="explorer_move_to_left_pane">Переместить в другую панель</string>
     <string name="explorer_action_asks">%1$s…</string>
     <string name="explorer_more_actions">Другие действия</string>
@@ -163,6 +169,9 @@
     <string name="explorer_archive_no_encryption">Оставьте пустым, чтобы не шифровать</string>
     <string name="explorer_archive_zip_aes">AES-256 (открывается в 7-Zip, WinRAR…)</string>
     <string name="explorer_encrypt_names">Шифровать и имена файлов</string>
+    <string name="explorer_archive_no_split">Архивы %1$s нельзя разделить на части.</string>
+    <string name="explorer_archive_single_stream">%1$s сжимает только один файл за раз; для папок выберите формат TAR.</string>
+    <string name="explorer_archive_single_stream_folder">%1$s не может сжимать папки. Выберите формат TAR.</string>
     <string name="explorer_compress_each">Сжать каждый файл/папку отдельно</string>
     <string name="explorer_compress">Сжать</string>
     <string name="explorer_encrypt_file">Зашифровать файл</string>
@@ -178,6 +187,11 @@
         <item quantity="other">%d ссылки с именами своих целей</item>
     </plurals>
     <string name="explorer_link_parent">Родительская папка</string>
+    <string name="explorer_link_parent_choose">Выбрать папку панели</string>
+    <string name="explorer_move_to_pane">Переместить в панель</string>
+    <string name="explorer_copy_to_pane">Копировать в панель</string>
+    <string name="explorer_pane_right">Правая панель</string>
+    <string name="explorer_pane_left">Левая панель</string>
     <string name="explorer_linked_to">Цель ссылки</string>
     <string name="explorer_link_hint">Общее хранилище (/sdcard) не поддерживает ссылки; используйте с root-доступом папку вроде /data/local/tmp.</string>
     <string name="explorer_split_enter_size">Введите размер, например 700K, 100M или 1.5G</string>
@@ -236,6 +250,8 @@
         <item quantity="other">%d конфликта</item>
     </plurals>
     <string name="explorer_add_current_folder">Добавить текущую папку</string>
+    <string name="explorer_add_tree_bookmark">Добавить закладку на папку</string>
+    <string name="explorer_bookmark_needs_auth">Требуется повторная авторизация</string>
     <string name="explorer_no_bookmarks">Закладок пока нет</string>
     <string name="explorer_no_bookmarks_body">Добавьте текущую папку в закладки здесь, а файлы и папки — через их меню.</string>
     <string name="explorer_delete_bookmark">Удалить закладку</string>
@@ -260,12 +276,42 @@
     <string name="explorer_conflict_replace">Заменить (папки объединяются)</string>
     <string name="explorer_checksums">Контрольные суммы</string>
     <string name="explorer_computing">Вычисление…</string>
-    <string name="explorer_checksum_native">Нативная библиотека</string>
-    <string name="explorer_checksum_unavailable">недоступна</string>
+    <string name="explorer_checksum_verify">Проверка</string>
+    <string name="explorer_checksum_match">Совпадает: %1$s</string>
+    <string name="explorer_checksum_no_match">Не совпадает</string>
     <string name="explorer_drop_on_folder">Отпустите над папкой</string>
     <string name="explorer_up_one_folder">На уровень выше</string>
     <string name="explorer_drop_into">В %1$s</string>
     <string name="explorer_incoming_hidden">Strata не видит, где хранится %1$s</string>
     <string name="explorer_incoming_save">Сохранить в Download</string>
     <string name="explorer_incoming_unreadable">Другое приложение не дало прочитать этот файл</string>
+    <string name="explorer_merge_split_failed">Не удалось объединить части: %1$s</string>
+    <string name="explorer_regex_suffix">(regex)</string>
+    <string name="explorer_restricted_dir_title">Нет доступа</string>
+    <string name="explorer_restricted_dir_body">Предоставьте доступ Root или Shizuku</string>
+    <string name="explorer_restricted_own_dirs">Наша приватная папка</string>
+    <string name="explorer_restore_backup">Восстановить копию</string>
+    <string name="explorer_rename_conflict_title">Имя уже занято</string>
+    <string name="explorer_rename_conflict_message">«%1$s» уже существует. Выберите действие.</string>
+    <string name="explorer_rename_conflict_swap">Поменять файлы именами</string>
+    <string name="explorer_rename_conflict_delete">Удалить существующий файл</string>
+    <string name="explorer_rename_conflict_backup">Сохранить существующий файл как копию</string>
+    <string name="explorer_rename_backup_failed">Не удалось создать копию</string>
+    <string name="picker_open_file">Выберите файл</string>
+    <string name="picker_open_files">Выберите файлы</string>
+    <string name="picker_select_folder_title">Выберите папку</string>
+    <string name="picker_select_folder">Выбрать эту папку</string>
+    <string name="picker_save_file">Сохранить файл</string>
+    <string name="picker_save_here">Сохранить здесь</string>
+    <string name="picker_file_name">Имя файла</string>
+    <string name="picker_overwrite_title">Заменить файл?</string>
+    <string name="picker_overwrite_message">%1$s уже существует. Заменить?</string>
+    <string name="picker_exit">Выход</string>
+    <string name="picker_cannot_write">Не удается сохранить сюда: %1$s</string>
+    <string name="picker_close">Закрыть</string>
+    <string name="picker_confirm_count">ОК (%1$d)</string>
+    <string name="picker_system_root_title">Выбрать</string>
+    <string name="explorer_tree_provider_title">Уведомление</string>
+    <string name="explorer_tree_provider_body">Временно нет доступа к хранилищу, предоставленному «%1$s». Возможно, приложение не запущено. Запустить его?</string>
+    <string name="explorer_tree_provider_start">Запустить</string>
 </resources>

@@ -38,7 +38,9 @@ android {
                 storePassword = keystoreProperties["storePassword"] as String
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
+                enableV3Signing = true
             }
+
         }
     }
 
@@ -126,6 +128,18 @@ kotlin {
 }
 
 val nativeDir: File = rootProject.file("native")
+
+tasks.register<Jar>("pluginApiJar") {
+    group = "build"
+    description = "Packages the plugin API classes for plugin authors."
+    dependsOn("compileDebugKotlin")
+    from(layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")) {
+        include("dev/cluvex/strata/plugin/api/**")
+    }
+    destinationDirectory.set(layout.buildDirectory.dir("plugin-api"))
+    archiveFileName.set("strata-plugin-api.jar")
+}
+
 val cargoHostBuild = tasks.register<Exec>("cargoHostBuild") {
     description = "Builds native/ for the host machine (used by JVM unit tests)."
     group = "build"
@@ -183,6 +197,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.appcompat)
+    implementation(libs.zxing.core)
 
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
@@ -220,12 +235,14 @@ dependencies {
     implementation(libs.arsclib)
 
     implementation(libs.commons.net)
+    implementation("com.github.albfernandez:juniversalchardet:2.4.0")
     implementation(libs.dnsjava)
     implementation(libs.sshj)
 
     implementation(libs.commons.compress)
     implementation(libs.xz)
     implementation(libs.zstd.jni) { artifact { type = "aar" } }
+    implementation(libs.zero.allocation.hashing)
     implementation(libs.zip4j)
     implementation(libs.apksig)
     implementation(libs.bouncycastle.pkix)
@@ -241,6 +258,8 @@ dependencies {
     implementation(libs.libsu.nio)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    
+    implementation("io.github.iamr0s:Dhizuku-API:2.6.0")
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
@@ -262,4 +281,11 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.truth)
+
+    // Ackpine + Dhizuku plugin
+    implementation("ru.solrudev.ackpine:ackpine-core:0.25.4")
+    implementation("ru.solrudev.ackpine:ackpine-ktx:0.25.4")
+    implementation("ru.solrudev.ackpine:ackpine-dhizuku:0.25.4")
+    implementation("ru.solrudev.ackpine:ackpine-dhizuku-ktx:0.25.4")
+
 }

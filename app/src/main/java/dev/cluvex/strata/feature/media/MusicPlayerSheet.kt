@@ -61,7 +61,9 @@ import androidx.media3.ui.compose.material3.indicator.DurationText
 import androidx.media3.ui.compose.material3.indicator.PositionText
 import androidx.media3.ui.compose.material3.indicator.ProgressSlider
 import dev.cluvex.strata.R
+import dev.cluvex.strata.core.media.MediaFiles
 import dev.cluvex.strata.core.media.MediaSiblings
+import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.util.FileKind
 import dev.cluvex.strata.ui.rememberSheetState
 import kotlinx.coroutines.Dispatchers
@@ -87,16 +89,22 @@ fun rememberMediaController(): MediaController? {
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-fun MusicPlayerSheet(path: String, showHidden: Boolean, onDismiss: () -> Unit) {
+fun MusicPlayerSheet(item: FileItem, showHidden: Boolean, onDismiss: () -> Unit) {
+    val context = LocalContext.current
     val controller = rememberMediaController()
     var metadata by remember { mutableStateOf(MediaMetadata.EMPTY) }
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(controller, path) {
+    LaunchedEffect(controller, item.path) {
         val c = controller ?: return@LaunchedEffect
-        if (c.currentMediaItem?.mediaId == path) return@LaunchedEffect
-        val list = withContext(Dispatchers.IO) { MediaSiblings.of(File(path), FileKind.AUDIO, showHidden) }
-        c.setMediaItems(list.files.map(::songItem), list.start, 0L)
+        if (c.currentMediaItem?.mediaId == item.path) return@LaunchedEffect
+        val access = item.access
+        val cacheDir = File(context.cacheDir, "media").apply { mkdirs() }
+        val list = withContext(Dispatchers.IO) { MediaSiblings.of(access.file(item.path), FileKind.AUDIO, showHidden) }
+        val items = withContext(Dispatchers.IO) {
+            list.files.map { songItem(it, MediaFiles.readable(it, access, cacheDir)) }
+        }
+        c.setMediaItems(items, list.start, 0L)
         c.prepare()
         c.play()
     }
@@ -142,7 +150,7 @@ fun MusicPlayerSheet(path: String, showHidden: Boolean, onDismiss: () -> Unit) {
                 return@Column
             }
             Text(
-                metadata.title?.toString() ?: metadata.displayTitle?.toString() ?: File(path).nameWithoutExtension,
+                metadata.title?.toString() ?: metadata.displayTitle?.toString() ?: item.name.substringBeforeLast('.'),
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -176,8 +184,8 @@ fun MusicPlayerSheet(path: String, showHidden: Boolean, onDismiss: () -> Unit) {
     }
 }
 
-private fun songItem(file: File): MediaItem = MediaItem.Builder()
-    .setUri(android.net.Uri.fromFile(file))
-    .setMediaId(file.path)
-    .setMediaMetadata(MediaMetadata.Builder().setDisplayTitle(file.nameWithoutExtension).build())
+private fun songItem(source: File, local: File): MediaItem = MediaItem.Builder()
+    .setUri(android.net.Uri.fromFile(local))
+    .setMediaId(source.path)
+    .setMediaMetadata(MediaMetadata.Builder().setDisplayTitle(source.nameWithoutExtension).build())
     .build()

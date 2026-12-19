@@ -1,4 +1,5 @@
 [versions]
+zxing = "3.5.3"
 agp = "9.3.2"
 kotlin = "2.2.10"
 
@@ -28,7 +29,8 @@ ftpserver = "1.2.1"
 sshj = "0.40.0"
 sshd = "2.13.0"
 xz = "1.10"
-zstdJni = "1.5.7-4"
+zstdJni = "1.6.0-1"
+zeroAllocationHashing = "0.16"
 zip4j = "2.11.6"
 apksig = "9.4.1"
 bouncycastle = "1.86"
@@ -62,6 +64,7 @@ testRules = "1.7.0"
 robolectric = "4.16.1"
 
 [libraries]
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
@@ -136,6 +139,7 @@ sshd-core = { group = "org.apache.sshd", name = "sshd-core", version.ref = "sshd
 sshd-sftp = { group = "org.apache.sshd", name = "sshd-sftp", version.ref = "sshd" }
 xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 zstd-jni = { group = "com.github.luben", name = "zstd-jni", version.ref = "zstdJni" }
+zero-allocation-hashing = { group = "net.openhft", name = "zero-allocation-hashing", version.ref = "zeroAllocationHashing" }
 zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
 apksig = { group = "com.android.tools.build", name = "apksig", version.ref = "apksig" }
 bouncycastle-pkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", version.ref = "bouncycastle" }

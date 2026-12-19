@@ -1,14 +1,74 @@
 package dev.cluvex.strata.feature.settings
 
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.AssistChip
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.material3.toShape
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.Build
 import android.os.Build
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.TabRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Download
+import dev.cluvex.strata.core.model.ActionMenu
+import androidx.compose.material3.InputChip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import dev.cluvex.strata.core.apk.install.InstallBackend
+import dev.cluvex.strata.core.apk.install.InstallAccess
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import android.os.Environment
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.MaterialShapes
+import dev.cluvex.strata.core.model.Zoned
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,15 +79,17 @@ import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.WrapText
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.AutoDelete
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.FormatSize
@@ -54,6 +116,7 @@ import androidx.compose.material.icons.rounded.ViewColumn
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -67,6 +130,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -93,6 +157,7 @@ import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.i18n.trPlural
 import dev.cluvex.strata.core.model.ConflictChoice
 import dev.cluvex.strata.core.model.DateStyle
+import dev.cluvex.strata.core.model.NameMode
 import dev.cluvex.strata.core.model.ReaderTheme
 import dev.cluvex.strata.core.model.SizeUnits
 import dev.cluvex.strata.core.model.SortBy
@@ -101,15 +166,21 @@ import dev.cluvex.strata.core.model.UiDensity
 import dev.cluvex.strata.core.model.ViewMode
 import dev.cluvex.strata.core.open.OpenResolver
 import dev.cluvex.strata.core.open.OpenTarget
+import dev.cluvex.strata.core.root.RootManager
 import dev.cluvex.strata.core.root.RootState
+import dev.cluvex.strata.core.dhizuku.DhizukuBridge
 import dev.cluvex.strata.core.shizuku.ShizukuManager
 import dev.cluvex.strata.core.text.GrammarCatalog
+import dev.cluvex.strata.feature.picker.rememberStrataPicker
+import dev.cluvex.strata.feature.editor.TextMateEngine
 import dev.cluvex.strata.core.util.Formatters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.Palette
 
 @StringRes
 private fun SortBy.label(): Int = when (this) {
@@ -128,7 +199,16 @@ fun FileListPage(settings: StrataSettings, act: SettingsActions, onBack: () -> U
         SettingsGroup(stringResource(R.string.settings_group_layout)) {
             choice(tr(R.string.settings_view_as), ViewMode.entries, l.viewMode, { tr(it.label) }, { v -> act.list { it.copy(viewMode = v) } }, icon = Icons.Rounded.GridView)
             choice(tr(R.string.settings_density), UiDensity.entries, settings.uiDensity, { tr(it.label) }, { d -> act.run { setUiDensity(d) } }, icon = Icons.Rounded.ViewColumn)
-            switch(tr(R.string.settings_wrap_names), l.wrapNames, { v -> act.list { it.copy(wrapNames = v) } }, summary = tr(R.string.settings_wrap_names_summary), icon = Icons.AutoMirrored.Rounded.WrapText)
+            spinner(
+                title = tr(R.string.settings_name_mode),
+                value = tr(l.nameMode.label),
+                options = NameMode.entries,
+                selected = l.nameMode,
+                label = { nameModeLabel(it) },
+                onSelect = { mode -> act.list { it.copy(nameMode = mode) } },
+                summary = tr(R.string.settings_name_mode_summary),
+                icon = Icons.AutoMirrored.Rounded.WrapText,
+            )
         }
         SettingsGroup(stringResource(R.string.settings_group_files)) {
             val photo = tr(R.string.settings_sample_photo)
@@ -181,23 +261,26 @@ fun FileListPage(settings: StrataSettings, act: SettingsActions, onBack: () -> U
 }
 
 @Composable
-fun BehaviorPage(settings: StrataSettings, act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
+fun BehaviorPage(settings: StrataSettings, act: SettingsActions, activeFolder: String, onBack: () -> Unit, onOpenStartLocation: () -> Unit = {}) {
     val b = settings.behavior
-    var editPath by remember { mutableStateOf(false) }
+    val paneModeText = paneModeLabel(settings.paneMode)
     SettingsPageScaffold(stringResource(R.string.settings_page_behavior), onBack, subtitle = stringResource(R.string.settings_behavior_subtitle)) {
         SettingsGroup(stringResource(R.string.settings_group_starting)) {
-            pick(
+            link(
                 tr(R.string.settings_start_in),
-                StartFolder.entries,
-                b.startFolder,
-                { tr(it.label) },
-                { f -> act.behavior { it.copy(startFolder = f, startPath = if (f == StartFolder.CUSTOM && it.startPath.isBlank()) activeFolder else it.startPath) } },
+                summary = tr(R.string.settings_summary_start_left_right, describeStart(b, StartPane.LEFT), describeStart(b, StartPane.RIGHT)),
                 icon = Icons.Rounded.FolderOpen,
+            ) { onOpenStartLocation() }
+            spinner(
+                title = tr(R.string.settings_pane_mode),
+                value = paneModeText,
+                options = dev.cluvex.strata.core.model.PaneMode.entries,
+                selected = settings.paneMode,
+                label = { paneModeLabel(it) },
+                onSelect = { act.paneMode(it) },
+                summary = tr(R.string.settings_pane_mode_summary),
+                icon = Icons.Rounded.ViewColumn,
             )
-            if (b.startFolder == StartFolder.CUSTOM) {
-                link(tr(R.string.settings_start_folder), summary = b.startPath.ifBlank { tr(R.string.settings_not_set) }, icon = Icons.Rounded.CreateNewFolder) { editPath = true }
-            }
-            switch(tr(R.string.settings_two_panes), settings.dualPanePreferred, { v -> act.run { setDualPanePreferred(v) } }, summary = tr(R.string.settings_two_panes_summary), icon = Icons.Rounded.ViewColumn)
         }
         SettingsGroup(stringResource(R.string.settings_group_gestures)) {
             switch(tr(R.string.settings_double_back), b.doubleBackToExit, { v -> act.behavior { it.copy(doubleBackToExit = v) } }, summary = tr(R.string.settings_double_back_summary), icon = Icons.AutoMirrored.Rounded.ExitToApp)
@@ -212,15 +295,6 @@ fun BehaviorPage(settings: StrataSettings, act: SettingsActions, activeFolder: S
                 icon = Icons.Rounded.LightMode,
             )
         }
-    }
-    if (editPath) {
-        TextSettingDialog(
-            title = stringResource(R.string.settings_start_folder),
-            initial = b.startPath.ifBlank { activeFolder },
-            extra = stringResource(R.string.settings_use_current_folder) to activeFolder,
-            onConfirm = { path -> editPath = false; act.behavior { it.copy(startPath = path) } },
-            onDismiss = { editPath = false },
-        )
     }
 }
 
@@ -271,6 +345,22 @@ fun OperationsPage(settings: StrataSettings, act: SettingsActions, onOpenRecycle
                 icon = Icons.Rounded.AutoDelete,
             )
             link(tr(R.string.settings_open_recycle_bin), icon = Icons.Rounded.Delete, tint = Tint.NEUTRAL, onClick = onOpenRecycleBin)
+        }
+        SettingsGroup(stringResource(R.string.settings_group_backup), footer = stringResource(R.string.settings_backup_footer)) {
+            switch(
+                tr(R.string.settings_backup_enabled),
+                settings.backup.enabled,
+                { v -> act.backup { it.copy(enabled = v) } },
+                summary = tr(R.string.settings_backup_enabled_summary),
+                icon = Icons.Rounded.SaveAlt,
+            )
+            switch(
+                tr(R.string.settings_backup_time),
+                settings.backup.timestamped,
+                { v -> act.backup { it.copy(timestamped = v) } },
+                summary = tr(R.string.settings_backup_time_summary),
+                icon = Icons.Rounded.Schedule,
+            )
         }
     }
 }
@@ -351,11 +441,48 @@ fun EditorSettingsPage(settings: StrataSettings, act: SettingsActions, onBack: (
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AppsPage(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit) {
+fun AppsPage(
+    settings: StrataSettings,
+    act: SettingsActions,
+    onBack: () -> Unit,
+    onRequestRoot: () -> Unit = {},
+) {
+    val scroll = rememberScrollState()
     var editDir by remember { mutableStateOf(false) }
     var editPattern by remember { mutableStateOf(false) }
-    SettingsPageScaffold(stringResource(R.string.settings_page_apps), onBack, subtitle = stringResource(R.string.settings_apps_subtitle)) {
+    var editThirdPartyPackage by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val appContext = LocalContext.current.applicationContext
+    val persistentScope = remember { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO) }
+
+    var access by remember { mutableStateOf(InstallAccess.probe()) }
+    var requestingBackend by remember { mutableStateOf<InstallBackend?>(null) }
+
+    var localPriority by remember { mutableStateOf(settings.installPriority) }
+
+    LaunchedEffect(settings.installPriority) {
+        if (localPriority != settings.installPriority) {
+            localPriority = settings.installPriority
+        }
+    }
+
+    LaunchedEffect(settings.installWithRoot, settings.installWithShizuku, settings.installWithDhizuku, settings.installPriority) {
+        ShizukuManager.refresh()
+        DhizukuBridge.refresh()
+        access = InstallAccess.probe()
+    }
+
+    val policy = InstallAccess.policyOf(settings)
+    val effective = policy.resolve(access)
+
+    SettingsPageScaffold(
+        stringResource(R.string.settings_page_apps),
+        onBack,
+        subtitle = stringResource(R.string.settings_apps_subtitle),
+        scrollState = scroll,
+    ) {
         SettingsGroup(stringResource(R.string.settings_group_installing)) {
             switch(
                 tr(R.string.settings_verify),
@@ -364,15 +491,126 @@ fun AppsPage(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit)
                 summary = tr(R.string.settings_verify_summary),
                 icon = Icons.Rounded.CheckCircle,
             )
-            switch(
-                tr(R.string.settings_install_root),
-                settings.installWithRoot && settings.rootAccess,
-                { v -> act.run { setInstallWithRoot(v) } },
-                summary = tr(if (settings.rootAccess) R.string.settings_install_root_summary else R.string.settings_install_root_needs),
-                icon = Icons.Rounded.Key,
-                enabled = settings.rootAccess,
-            )
         }
+
+        SettingsGroup(
+            title = stringResource(R.string.settings_group_install_backends),
+            footer = stringResource(R.string.settings_install_backends_footer),
+        ) {
+            InstallBackend.entries.filter { it.needsPrivilege }.forEach { backend ->
+                val enabled = when (backend) {
+                    InstallBackend.Root -> settings.installWithRoot
+                    InstallBackend.Shizuku -> settings.installWithShizuku
+                    InstallBackend.Dhizuku -> settings.installWithDhizuku
+                    InstallBackend.Session -> true
+                }
+                val av = access[backend]
+                val available = av?.available == true
+                val isRequesting = requestingBackend == backend
+
+                switch(
+                    title = backend.label(),
+                    checked = enabled,
+                    onChange = { v ->
+                        if (v) {
+                            requestingBackend = backend
+                            scope.launch {
+                                var granted = false
+                                if (backend == InstallBackend.Root) {
+                                    onRequestRoot()
+                                    var tries = 0
+                                    while (tries < 150) {
+                                        access = InstallAccess.probe()
+                                        if (access[backend]?.available == true) { granted = true; break }
+                                        kotlinx.coroutines.delay(100)
+                                        tries++
+                                    }
+                                } else if (backend == InstallBackend.Shizuku) {
+                                    granted = ShizukuManager.ensurePermission()
+                                } else if (backend == InstallBackend.Dhizuku) {
+                                    granted = DhizukuBridge.ensurePermission()
+                                }
+
+                                if (granted || access[backend]?.available == true) {
+                                    when (backend) {
+                                        InstallBackend.Root -> act.run { setInstallWithRoot(true) }
+                                        InstallBackend.Shizuku -> act.run { setInstallWithShizuku(true) }
+                                        InstallBackend.Dhizuku -> act.run { setInstallWithDhizuku(true) }
+                                        InstallBackend.Session -> Unit
+                                    }
+                                }
+                                access = InstallAccess.probe()
+                                requestingBackend = null
+                            }
+                        } else {
+                            when (backend) {
+                                InstallBackend.Root -> act.run { setInstallWithRoot(false) }
+                                InstallBackend.Shizuku -> act.run { setInstallWithShizuku(false) }
+                                InstallBackend.Dhizuku -> act.run { setInstallWithDhizuku(false) }
+                                InstallBackend.Session -> Unit
+                            }
+                            access = InstallAccess.probe()
+                        }
+                    },
+                    summary = when {
+                        isRequesting -> tr(R.string.common_loading)
+                        !enabled -> backend.hintWhenOff()
+                        available -> tr(R.string.settings_install_backend_ready)
+                        else -> av?.reason ?: tr(R.string.settings_install_backend_unavailable)
+                    },
+                    icon = backend.icon(),
+                )
+            }
+        }
+
+        SettingsGroup(
+            title = stringResource(R.string.settings_group_install_priority),
+            footer = stringResource(R.string.settings_install_priority_footer, effective.label()),
+        ) {
+            custom(title = null) {
+                PriorityList(
+                    items = localPriority,
+                    enabled = !settings.useThirdPartyInstaller,
+                    onMove = { from, to ->
+                        val next = localPriority.toMutableList()
+                        val item = next.removeAt(from)
+                        next.add(to, item)
+                        localPriority = next
+                        persistentScope.launch { act.repo.setInstallPriority(next) }
+                    }
+                )
+                Text(
+                    text = stringResource(R.string.settings_install_priority_explain),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+
+        SettingsGroup(stringResource(R.string.settings_group_third_party_installer)) {
+            switch(
+                title = tr(R.string.settings_third_party_enable),
+                checked = settings.useThirdPartyInstaller,
+                onChange = { v ->
+                    act.run { setThirdPartyInstaller(v, settings.thirdPartyInstallerPackage) }
+                },
+                summary = tr(R.string.settings_third_party_enable_summary),
+                icon = Icons.Rounded.Extension,
+            )
+            val tpEnabled = settings.useThirdPartyInstaller
+            link(
+                tr(R.string.settings_third_party_package),
+                summary = settings.thirdPartyInstallerPackage.ifBlank {
+                    tr(R.string.settings_third_party_package_unset)
+                },
+                icon = Icons.Rounded.Android,
+                enabled = tpEnabled,
+            ) {
+                if (tpEnabled) editThirdPartyPackage = true
+            }
+        }
+
         SettingsGroup(stringResource(R.string.settings_group_extracting)) {
             link(tr(R.string.settings_apk_folder), summary = settings.apkExtractDir.ifBlank { tr(R.string.settings_apk_folder_default) }, icon = Icons.Rounded.Download) { editDir = true }
             link(
@@ -400,21 +638,94 @@ fun AppsPage(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit)
             onDismiss = { editPattern = false },
         )
     }
+    if (editThirdPartyPackage) {
+        TextSettingDialog(
+            title = stringResource(R.string.settings_third_party_package),
+            initial = settings.thirdPartyInstallerPackage,
+            hint = stringResource(R.string.settings_third_party_package_hint),
+            onConfirm = { v ->
+                editThirdPartyPackage = false
+                act.run { setThirdPartyInstaller(settings.useThirdPartyInstaller, v) }
+            },
+            onDismiss = { editThirdPartyPackage = false },
+        )
+    }
 }
 
 @Composable
-fun AccessPage(settings: StrataSettings, act: SettingsActions, rootState: RootState, onRootAccess: (Boolean) -> Unit, onBack: () -> Unit) {
+fun AccessPage(
+    settings: StrataSettings,
+    act: SettingsActions,
+    rootState: RootState,
+    onRootAccess: (Boolean) -> Unit,
+    onBack: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val shizuku by ShizukuManager.state.collectAsState()
+    val dhizuku by DhizukuBridge.state.collectAsState()
+
+    val liveRootState by RootManager.state.collectAsState()
+
     LaunchedEffect(Unit) { ShizukuManager.refresh() }
-    SettingsPageScaffold(stringResource(R.string.settings_page_access), onBack, subtitle = stringResource(R.string.settings_access_subtitle)) {
+
+    var requestingRoot by remember { mutableStateOf(false) }
+    var requestingShizuku by remember { mutableStateOf(false) }
+    var requestingDhizuku by remember { mutableStateOf(false) }
+
+    LaunchedEffect(settings.rootAccess) {
+        if (settings.rootAccess && RootManager.state.value == RootState.UNKNOWN) {
+            RootManager.request()
+        }
+    }
+
+    LaunchedEffect(requestingShizuku) {
+        if (requestingShizuku) {
+            val granted = ShizukuManager.ensurePermission()
+            act.run { setShizukuAccess(granted) }
+            requestingShizuku = false
+        }
+    }
+
+    LaunchedEffect(requestingDhizuku) {
+        if (requestingDhizuku) {
+            val granted = DhizukuBridge.ensurePermission()
+            act.run { setDhizukuAccess(granted) }
+            requestingDhizuku = false
+        }
+    }
+
+    SettingsPageScaffold(
+        stringResource(R.string.settings_page_access),
+        onBack,
+        subtitle = stringResource(R.string.settings_access_subtitle),
+    ) {
         SettingsGroup(stringResource(R.string.settings_group_root)) {
             switch(
                 tr(R.string.settings_root_access),
                 settings.rootAccess,
-                onRootAccess,
+                { enabled ->
+                    if (enabled && !settings.rootAccess) {
+                        requestingRoot = true
+                        onRootAccess(true)
+                        scope.launch {
+                            val granted = RootManager.request()
+                            if (granted) {
+                                act.run { setRootAccess(true) }
+                            } else {
+                                act.run { setRootAccess(false) }
+                            }
+                            requestingRoot = false
+                        }
+                    } else if (!enabled) {
+                        requestingRoot = false
+                        RootManager.reset()
+                        act.run { setRootAccess(false) }
+                    }
+                },
                 summary = when {
-                    rootState == RootState.DENIED -> tr(R.string.settings_root_denied)
+                    requestingRoot -> tr(R.string.common_loading)
+                    liveRootState == RootState.DENIED -> tr(R.string.settings_root_denied)
+                    settings.rootAccess && liveRootState == RootState.GRANTED -> tr(R.string.settings_root_on)
                     settings.rootAccess -> tr(R.string.settings_root_on)
                     else -> tr(R.string.settings_root_off)
                 },
@@ -422,15 +733,24 @@ fun AccessPage(settings: StrataSettings, act: SettingsActions, rootState: RootSt
                 tint = Tint.ERROR,
             )
         }
-        SettingsGroup(stringResource(R.string.settings_shizuku), footer = stringResource(R.string.settings_shizuku_footer, 11)) {
+
+        SettingsGroup(
+            stringResource(R.string.settings_shizuku),
+            footer = stringResource(R.string.settings_shizuku_footer, 11),
+        ) {
             switch(
                 tr(R.string.settings_shizuku_access),
                 settings.shizukuAccess,
                 { enabled ->
-                    act.run { setShizukuAccess(enabled) }
-                    if (enabled) scope.launch { ShizukuManager.ensurePermission() }
+                    if (enabled && !settings.shizukuAccess) {
+                        requestingShizuku = true
+                    } else if (!enabled) {
+                        requestingShizuku = false
+                        act.run { setShizukuAccess(false) }
+                    }
                 },
                 summary = when {
+                    requestingShizuku -> tr(R.string.common_loading)
                     !settings.shizukuAccess -> tr(R.string.settings_shizuku_off)
                     !ShizukuManager.isInstalled -> tr(R.string.settings_shizuku_install)
                     shizuku == ShizukuManager.Status.NOT_RUNNING -> tr(R.string.settings_shizuku_start)
@@ -440,6 +760,34 @@ fun AccessPage(settings: StrataSettings, act: SettingsActions, rootState: RootSt
                 icon = Icons.Rounded.SdStorage,
             )
         }
+
+        SettingsGroup(
+            stringResource(R.string.settings_dhizuku),
+            footer = stringResource(R.string.settings_dhizuku_footer),
+        ) {
+            switch(
+                tr(R.string.settings_dhizuku_access),
+                settings.dhizukuAccess,
+                { enabled ->
+                    if (enabled && !settings.dhizukuAccess) {
+                        requestingDhizuku = true
+                    } else if (!enabled) {
+                        requestingDhizuku = false
+                        DhizukuBridge.clearDenied()
+                        act.run { setDhizukuAccess(false) }
+                    }
+                },
+                summary = when {
+                    requestingDhizuku -> tr(R.string.common_loading)
+                    dhizuku == DhizukuBridge.Status.DENIED -> tr(R.string.settings_dhizuku_denied)
+                    !settings.dhizukuAccess -> tr(R.string.settings_dhizuku_off)
+                    dhizuku == DhizukuBridge.Status.UNAVAILABLE -> tr(R.string.settings_dhizuku_install)
+                    dhizuku == DhizukuBridge.Status.NEEDS_PERMISSION -> tr(R.string.settings_dhizuku_allow)
+                    else -> tr(R.string.settings_dhizuku_on)
+                },
+                icon = Icons.Rounded.AdminPanelSettings,
+            )
+        }
     }
 }
 
@@ -447,7 +795,12 @@ fun AccessPage(settings: StrataSettings, act: SettingsActions, rootState: RootSt
 fun OpeningPage(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit) {
     SettingsPageScaffold(stringResource(R.string.settings_page_opening), onBack, subtitle = stringResource(R.string.settings_opening_subtitle)) {
         if (settings.openDefaults.isEmpty()) {
-            SettingNote(stringResource(R.string.settings_opening_none))
+            Text(
+                text = stringResource(R.string.settings_opening_none),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp)
+            )
         } else {
             SettingsGroup(stringResource(R.string.settings_group_defaults), footer = stringResource(R.string.settings_defaults_footer)) {
                 settings.openDefaults.toSortedMap().forEach { (ext, target) ->
@@ -471,9 +824,10 @@ fun OpeningPage(settings: StrataSettings, act: SettingsActions, onBack: () -> Un
 }
 
 @Composable
-fun BackupPage(act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
+fun BackupPage(settings: StrataSettings, act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(onBack = onBack)
     val snackbar = remember { SnackbarHostState() }
     val downloads = remember { Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) }
     val target = remember(activeFolder) { BackupLocations.exportFolder(activeFolder, downloads) }
@@ -493,9 +847,10 @@ fun BackupPage(act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
         }
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val picker = rememberStrataPicker { result ->
+        val uri = result.uri
         if (uri != null) {
-            importName = uri.lastPathSegment
+            importName = result.paths.firstOrNull()?.let { File(it).name } ?: uri.lastPathSegment
             importing = {
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use { input ->
@@ -509,8 +864,24 @@ fun BackupPage(act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
     }
 
     SettingsPageScaffold(stringResource(R.string.settings_page_backup), onBack, subtitle = stringResource(R.string.settings_backup_subtitle), snackbar = snackbar) {
+        SettingsGroup(stringResource(R.string.settings_group_backup_content), footer = stringResource(R.string.settings_backup_content_footer)) {
+            switch(
+                tr(R.string.settings_backup_bookmarks),
+                settings.backup.bookmarks,
+                { v -> act.backup { it.copy(bookmarks = v) } },
+                summary = tr(R.string.settings_backup_bookmarks_summary),
+                icon = Icons.Rounded.Bookmark,
+            )
+            switch(
+                tr(R.string.settings_backup_favorites),
+                settings.backup.commandFavorites,
+                { v -> act.backup { it.copy(commandFavorites = v) } },
+                summary = tr(R.string.settings_backup_favorites_summary),
+                icon = Icons.Rounded.Star,
+            )
+        }
         SettingsGroup(stringResource(R.string.settings_group_export), footer = stringResource(R.string.settings_export_footer)) {
-            link(tr(R.string.settings_export), summary = tr(R.string.settings_export_summary, target.path), icon = Icons.Rounded.Upload, tint = Tint.PRIMARY) {
+            link(tr(R.string.settings_export), summary = tr(R.string.settings_export_summary, target.path), icon = Icons.Rounded.FileOpen, tint = Tint.PRIMARY) {
                 scope.launch {
                     val result = runCatching {
                         val text = act.repo.exportBackup()
@@ -534,7 +905,7 @@ fun BackupPage(act: SettingsActions, activeFolder: String, onBack: () -> Unit) {
                 }
             }
             link(tr(R.string.settings_choose_file), summary = tr(R.string.settings_choose_file_summary), icon = Icons.Rounded.FolderOpen) {
-                picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                picker.open("*/*")
             }
         }
         SettingsGroup(stringResource(R.string.settings_group_reset)) {
@@ -604,6 +975,7 @@ private fun components(): List<Pair<String, String>> = listOf(
     tr(R.string.settings_credit_commons) to "Apache-2.0",
     "XZ for Java" to "0BSD",
     "zstd-jni" to "BSD-2-Clause",
+    "dshz-archive" to "MIT",
     "zip4j" to "Apache-2.0",
     "UnRAR" to tr(R.string.settings_license_unrar),
     "sshj" to "Apache-2.0",
@@ -615,6 +987,8 @@ private fun components(): List<Pair<String, String>> = listOf(
     "Ktor" to "Apache-2.0",
     "libsu" to "Apache-2.0",
     "Shizuku API" to "MIT",
+    "Dhizuku API" to "MIT",
+    "Compose Foundation (Marquee)" to "Apache-2.0",
     "Multiplatform Markdown Renderer" to "Apache-2.0",
     tr(R.string.settings_credit_pdfium) to tr(R.string.settings_license_pdfium),
     tr(R.string.settings_credit_sounds) to tr(R.string.settings_credit_sounds_license),
@@ -685,3 +1059,112 @@ fun TextSettingDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
+
+private fun InstallBackend.label(): String = when (this) {
+    InstallBackend.Session -> tr(R.string.install_backend_session)
+    InstallBackend.Root -> tr(R.string.install_backend_root)
+    InstallBackend.Shizuku -> tr(R.string.install_backend_shizuku)
+    InstallBackend.Dhizuku -> tr(R.string.install_backend_dhizuku)
+}
+
+private fun InstallBackend.icon(): ImageVector = when (this) {
+    InstallBackend.Session -> Icons.Rounded.Android
+    InstallBackend.Root -> Icons.Rounded.Shield
+    InstallBackend.Shizuku -> Icons.Rounded.SdStorage
+    InstallBackend.Dhizuku -> Icons.Rounded.AdminPanelSettings
+}
+
+private fun InstallBackend.hintWhenOff(): String = when (this) {
+    InstallBackend.Root -> tr(R.string.install_backend_root_hint)
+    InstallBackend.Shizuku -> tr(R.string.install_backend_shizuku_hint)
+    InstallBackend.Dhizuku -> tr(R.string.install_backend_dhizuku_hint)
+    InstallBackend.Session -> ""
+}
+
+@Composable
+fun PriorityList(
+    items: List<InstallBackend>,
+    onMove: (from: Int, to: Int) -> Unit,
+    enabled: Boolean = true,
+) {
+    Column(
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .graphicsLayer(alpha = if (enabled) 1f else 0.38f),
+    ) {
+        items.forEachIndexed { index, backend ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                ),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${index + 1}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = 16.dp)
+                    )
+                    Icon(
+                        imageVector = backend.icon(),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = backend.label(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .padding(start = 12.dp)
+                            .weight(1f),
+                    )
+
+                    IconButton(
+                        onClick = { if (enabled && index > 0) onMove(index, index - 1) },
+                        enabled = enabled && index > 0,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowUpward,
+                            contentDescription = stringResource(R.string.explorer_move_up),
+                            tint = if (enabled && index > 0) MaterialTheme.colorScheme.primary
+                                   else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { if (enabled && index < items.lastIndex) onMove(index, index + 1) },
+                        enabled = enabled && index < items.lastIndex,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowDownward,
+                            contentDescription = stringResource(R.string.explorer_move_down),
+                            tint = if (enabled && index < items.lastIndex) MaterialTheme.colorScheme.primary
+                                   else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun nameModeLabel(mode: NameMode): String = stringResource(mode.label)
+
+@Composable
+fun paneModeLabel(mode: dev.cluvex.strata.core.model.PaneMode): String = stringResource(
+    when (mode) {
+        dev.cluvex.strata.core.model.PaneMode.SINGLE -> R.string.pane_mode_single
+        dev.cluvex.strata.core.model.PaneMode.DUAL -> R.string.pane_mode_dual
+        dev.cluvex.strata.core.model.PaneMode.TRIPLE -> R.string.pane_mode_triple
+    },
+)

@@ -3,8 +3,6 @@ package dev.cluvex.strata.feature.apk
 import dev.cluvex.strata.core.i18n.separator
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -24,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Block
@@ -73,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.cluvex.strata.R
+import dev.cluvex.strata.feature.picker.rememberStrataPicker
 import dev.cluvex.strata.core.apk.ApkCloner
 import dev.cluvex.strata.core.apk.AppIntents
 import dev.cluvex.strata.core.apk.VersionRelation
@@ -88,10 +88,10 @@ import dev.cluvex.strata.ui.rememberTextClipboard
 import java.io.File
 
 data class ApkDialogActions(
-    val onView: () -> Unit,
-    val onSign: () -> Unit,
-    val onDetails: () -> Unit,
-    val onDexTools: () -> Unit,
+    val onView: (String, String) -> Unit,  // (readablePath, originalPath)
+    val onSign: (String, String) -> Unit,  // (readablePath, originalPath)
+    val onDetails: (String, String) -> Unit,  // (readablePath, originalPath)
+    val onDexTools: (String, String) -> Unit,  // (readablePath, originalPath)
     val onGoTo: (folder: String, reveal: String?) -> Unit,
     val onMessage: (String) -> Unit,
 )
@@ -174,7 +174,7 @@ fun ApkDialog(
             onDismissRequest = vm::resetInstall,
             title = { Text(stringResource(R.string.apk_not_signed)) },
             text = { Text(stringResource(R.string.apk_needs_signature_body)) },
-            confirmButton = { TextButton(onClick = { vm.resetInstall(); actions.onSign() }) { Text(stringResource(R.string.common_sign_apk)) } },
+            confirmButton = { TextButton(onClick = { vm.resetInstall(); actions.onSign(s.actualPath.ifBlank { s.path }, s.path) }) { Text(stringResource(R.string.common_sign_apk)) } },
             dismissButton = {
                 Row {
                     TextButton(onClick = { vm.install(policy, force = true) }) { Text(stringResource(R.string.apk_install_anyway)) }
@@ -246,7 +246,8 @@ private fun Details(s: ApkDialogState, actions: ApkDialogActions) {
     Field(stringResource(R.string.apk_package_name), m.packageName, copy = true)
     Field(stringResource(R.string.apk_version), "${m.versionName} (${m.versionCode})")
     Field(stringResource(R.string.apk_file_size), Formatters.size(s.size))
-    Field("SDK", stringResource(R.string.apk_sdk_range, m.minSdk, m.targetSdk))
+    Field(stringResource(R.string.apk_sdk_target), stringResource(R.string.apk_sdk_line, androidVersionName(m.targetSdk), m.targetSdk))
+    Field(stringResource(R.string.apk_sdk_min), stringResource(R.string.apk_sdk_line, androidVersionName(m.minSdk), m.minSdk))
     SignatureField(s)
     val protection = s.protection
     Field(
@@ -364,7 +365,14 @@ private fun InstallProgress(phase: InstallPhase) {
     val text = when (phase) {
         InstallPhase.Verifying -> stringResource(R.string.apk_checking_signature)
         InstallPhase.Cloning -> stringResource(R.string.apk_cloning_progress)
-        is InstallPhase.Installing -> stringResource(if (phase.viaRoot) R.string.apk_installing_root else R.string.apk_waiting_installer)
+        is InstallPhase.Installing -> stringResource(
+            when (phase.backend) {
+                dev.cluvex.strata.core.apk.install.InstallBackend.Root -> R.string.apk_installing_root
+                dev.cluvex.strata.core.apk.install.InstallBackend.Shizuku -> R.string.apk_installing_shizuku
+                dev.cluvex.strata.core.apk.install.InstallBackend.Dhizuku -> R.string.apk_installing_dhizuku
+                dev.cluvex.strata.core.apk.install.InstallBackend.Session -> R.string.apk_waiting_installer
+            }
+        )
         else -> return
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
@@ -400,9 +408,10 @@ private fun ButtonRow(
                 val pkg = s.manifest?.packageName
                 if (s.manifest != null) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.apk_clone_coexist)) }, onClick = { menu = false; onClone() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.common_sign_apk)) }, onClick = { menu = false; actions.onSign() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.apk_details)) }, onClick = { menu = false; actions.onDetails() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.apk_dex_tools)) }, onClick = { menu = false; actions.onDexTools() })
+                    val readable = s.actualPath.ifBlank { s.path }
+                    DropdownMenuItem(text = { Text(stringResource(R.string.common_sign_apk)) }, onClick = { menu = false; actions.onSign(readable, s.path) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.apk_details)) }, onClick = { menu = false; actions.onDetails(readable, s.path) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.apk_dex_tools)) }, onClick = { menu = false; actions.onDexTools(readable, s.path) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.apk_extract_icon)) }, onClick = { menu = false; vm.extractIcon() })
                 }
                 val installed = s.installed
@@ -420,7 +429,8 @@ private fun ButtonRow(
             }
         }
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = { onDismiss(); actions.onView() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.common_view)) }
+        val readable = s.actualPath.ifBlank { s.path }
+        TextButton(onClick = { onDismiss(); actions.onView(readable, s.path) }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.common_view)) }
         if (s.manifest != null) {
             val label = when (s.relation) {
                 VersionRelation.UPGRADE -> stringResource(R.string.apk_update)
@@ -443,7 +453,7 @@ internal fun CloneApkDialog(
     var pkg by remember { mutableStateOf(ApkCloner.suggestPackage(oldPackage)) }
     var name by remember { mutableStateOf(label) }
     var picture by remember { mutableStateOf<Uri?>(null) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) picture = uri }
+    val pick = rememberStrataPicker { result -> result.uri?.let { picture = it } }
     val samePackage = stringResource(R.string.apk_clone_choose_different)
     val problem = if (pkg.isBlank()) null else ApkCloner.validatePackage(pkg) ?: (if (pkg == oldPackage) samePackage else null)
     AlertDialog(
@@ -490,7 +500,7 @@ internal fun CloneApkDialog(
                         )
                     }
                     if (picture != null) TextButton(onClick = { picture = null }) { Text(stringResource(R.string.apk_clone_reset)) }
-                    TextButton(onClick = { pick.launch(arrayOf("image/*")) }, modifier = Modifier.testTag("clone_icon")) { Text(stringResource(R.string.apk_clone_change)) }
+                    TextButton(onClick = { pick.open("image/*") }, modifier = Modifier.testTag("clone_icon")) { Text(stringResource(R.string.apk_clone_change)) }
                 }
             }
         },
@@ -538,6 +548,15 @@ private fun InstallResultDialog(
                 },
             )
         }
+        is InstallResult.ThirdPartyDispatched -> ExpressiveDialog(
+            onDismissRequest = onClose,
+            title = stringResource(R.string.apk_third_party_title),
+            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+            shapes = HeroShapes.happy,
+            sound = UiSound.POP,
+            text = { Text(stringResource(R.string.apk_third_party_body, result.installerPackage)) },
+            confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.common_close)) } },
+        )
         is InstallResult.Failure -> ExpressiveDialog(
             onDismissRequest = onClose,
             title = stringResource(if (result.reason == InstallFailure.CANCELLED) R.string.apk_install_canceled_title else R.string.apk_install_failed_title),
@@ -578,4 +597,45 @@ private fun InstallResultDialog(
             },
         )
     }
+}
+
+private fun androidVersionName(api: Int): String = when (api) {
+    1 -> "1.0"
+    2 -> "1.1"
+    3 -> "1.5"
+    4 -> "1.6"
+    5 -> "2.0"
+    6 -> "2.0.1"
+    7 -> "2.1"
+    8 -> "2.2"
+    9 -> "2.3"
+    10 -> "2.3.3"
+    11 -> "3.0"
+    12 -> "3.1"
+    13 -> "3.2"
+    14 -> "4.0"
+    15 -> "4.0.3"
+    16 -> "4.1"
+    17 -> "4.2"
+    18 -> "4.3"
+    19 -> "4.4"
+    20 -> "4.4W"
+    21 -> "5.0"
+    22 -> "5.1"
+    23 -> "6.0"
+    24 -> "7.0"
+    25 -> "7.1"
+    26 -> "8.0"
+    27 -> "8.1"
+    28 -> "9"
+    29 -> "10"
+    30 -> "11"
+    31 -> "12"
+    32 -> "12L"
+    33 -> "13"
+    34 -> "14"
+    35 -> "15"
+    36 -> "16"
+    37 -> "17"
+    else -> api.toString()
 }

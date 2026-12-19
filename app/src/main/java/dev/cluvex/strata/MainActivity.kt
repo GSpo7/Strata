@@ -1,5 +1,6 @@
 package dev.cluvex.strata
 
+import dev.cluvex.strata.core.util.primaryLocale
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,6 +10,7 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,7 +68,14 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(AppLocales.wrap(newBase))
+        val wrapped = AppLocales.wrap(newBase)
+        super.attachBaseContext(
+            if (dev.cluvex.strata.core.plugin.PluginRuntime.hasTextOverrides(wrapped)) {
+                dev.cluvex.strata.core.plugin.PluginContext(wrapped)
+            } else {
+                wrapped
+            },
+        )
     }
 
     @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
@@ -84,8 +93,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         DeviceAuth.attach(this)
-        Formatters.locale = resources.configuration.locales[0]
-        L10n.source = AndroidStrings(applicationContext.createConfigurationContext(resources.configuration))
+        Formatters.locale = resources.configuration.primaryLocale()
 
         val settingsRepo = SettingsRepository(applicationContext)
         val startPath = if (BuildConfig.DEBUG) intent?.getStringExtra(EXTRA_PATH) else null
@@ -121,16 +129,19 @@ class MainActivity : FragmentActivity() {
             StrataTheme(appearance = settings.appearance) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     CompositionLocalProvider(LocalUiDensity provides settings.uiDensity, LocalSettings provides settings) {
-                        AppLockGate(onTurnOff = { scope.launch { settingsRepo.editSecurity { it.copy(appLock = false) } } }) {
-                            AppShell(
-                                settings = settings,
-                                settingsRepo = settingsRepo,
-                                startPath = startPath,
-                                startPathOther = startPath2,
-                                incoming = incoming,
-                                incomingFile = incomingFile,
-                                onIncomingDone = { finish() },
-                            )
+                        Box(Modifier.fillMaxSize()) {
+                            AppLockGate(onTurnOff = { scope.launch { settingsRepo.editSecurity { it.copy(appLock = false) } } }) {
+                                AppShell(
+                                    settings = settings,
+                                    settingsRepo = settingsRepo,
+                                    startPath = startPath,
+                                    startPathOther = startPath2,
+                                    incoming = incoming,
+                                    incomingFile = incomingFile,
+                                    onIncomingDone = { finish() },
+                                )
+                            }
+                            dev.cluvex.strata.feature.plugin.PluginSplashHost()
                         }
                     }
                 }

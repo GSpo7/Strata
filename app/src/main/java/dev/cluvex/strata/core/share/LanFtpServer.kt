@@ -4,15 +4,11 @@ import dev.cluvex.strata.R
 import dev.cluvex.strata.core.i18n.tr
 import org.apache.ftpserver.ConnectionConfigFactory
 import org.apache.ftpserver.DataConnectionConfigurationFactory
+import dev.cluvex.strata.core.fs.FileAccess
+import dev.cluvex.strata.core.fs.LocalFileAccess
 import org.apache.ftpserver.FtpServer
 import org.apache.ftpserver.FtpServerFactory
-import org.apache.ftpserver.filesystem.nativefs.NativeFileSystemFactory
 import org.apache.ftpserver.ftplet.Authority
-import org.apache.ftpserver.ftplet.FileSystemFactory
-import org.apache.ftpserver.ftplet.FileSystemView
-import org.apache.ftpserver.ftplet.FtpException
-import org.apache.ftpserver.ftplet.FtpFile
-import org.apache.ftpserver.ftplet.User
 import org.apache.ftpserver.ipfilter.SessionFilter
 import org.apache.ftpserver.listener.Listener
 import org.apache.ftpserver.listener.ListenerFactory
@@ -32,6 +28,7 @@ data class FtpShareConfig(
     val bindAddress: String? = null,
     val passivePorts: String = "50000-50100",
     val idleSeconds: Int = 300,
+    val access: FileAccess = LocalFileAccess,
 )
 
 class LanFtpServer(private val cfg: FtpShareConfig) {
@@ -59,7 +56,7 @@ class LanFtpServer(private val cfg: FtpShareConfig) {
             maxLoginFailures = 3
             loginFailureDelay = 1000
         }.createConnectionConfig()
-        factory.fileSystem = ConfinedFileSystemFactory(NativeFileSystemFactory())
+        factory.fileSystem = ShareFileSystemFactory(ShareFs(cfg.access.file(cfg.root.path), cfg.access), cfg.readOnly)
 
         fun account(name: String, password: String?, write: Boolean) = BaseUser().apply {
             this.name = name
@@ -87,19 +84,4 @@ class LanFtpServer(private val cfg: FtpShareConfig) {
     }
 
     val isRunning: Boolean get() = server?.isStopped == false
-}
-
-class ConfinedFileSystemFactory(private val inner: FileSystemFactory) : FileSystemFactory {
-    override fun createFileSystemView(user: User): FileSystemView {
-        val home = File(user.homeDirectory).canonicalFile
-        val view = inner.createFileSystemView(user)
-        fun inside(f: FtpFile): Boolean {
-            val c = (f.physicalFile as File).canonicalFile
-            return c == home || c.path.startsWith(home.path + File.separator)
-        }
-        return object : FileSystemView by view {
-            override fun getFile(file: String): FtpFile = view.getFile(file).also { if (!inside(it)) throw FtpException("Outside the shared folder") }
-            override fun changeWorkingDirectory(dir: String): Boolean = inside(view.getFile(dir)) && view.changeWorkingDirectory(dir)
-        }
-    }
 }

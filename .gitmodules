@@ -1,0 +1,3 @@
+[submodule "docs/routing"]
+	path = docs/routing
+	url = ../Strata-routing.git

@@ -1,8 +1,11 @@
 package dev.cluvex.strata.core.archive
 
+import dev.cluvex.strata.core.root.RootManager
+import android.content.Context
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.fs.FileAccess
 import dev.cluvex.strata.core.fs.LocalFileAccess
+import dev.cluvex.strata.core.fs.SplitChannel
 import dev.cluvex.strata.core.i18n.tr
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
@@ -15,6 +18,8 @@ import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream
 import java.io.File
 import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.channels.SeekableByteChannel
 import java.util.Collections
 
 data class ArchiveEntry(
@@ -31,7 +36,6 @@ data class ArchiveEntry(
 }
 
 class ArchiveTree(entries: List<ArchiveEntry>) {
-
     private val byPath: Map<String, ArchiveEntry>
     private val children: Map<String, List<ArchiveEntry>>
 
@@ -58,11 +62,8 @@ class ArchiveTree(entries: List<ArchiveEntry>) {
     }
 
     val size: Int get() = byPath.size
-
     fun list(dir: String): List<ArchiveEntry> = children[normalize(dir)].orEmpty()
-
     operator fun get(path: String): ArchiveEntry? = byPath[normalize(path)]
-
     fun isDirectory(path: String): Boolean = normalize(path).isEmpty() || byPath[normalize(path)]?.isDirectory == true
 
     fun files(path: String): List<ArchiveEntry> {
@@ -81,81 +82,87 @@ class ArchiveTree(entries: List<ArchiveEntry>) {
 
 object ArchiveReader {
 
-    private val zipSuffixes = listOf(".zip", ".jar", ".apk", ".apks", ".xapk", ".apkm", ".war", ".aar")
-    private val tarballSuffixes = listOf(".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz", ".tar.zst", ".tar.zstd", ".tar.lz4", ".tar")
+    private val zipSuffixes = listOf(".zip", ".jar", ".apk", ".apks", ".xapk", ".apkm", ".war", ".aar", ".mtz", ".strp")
+    private val tarballSuffixes = listOf(".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz", ".tar.zst", ".tar.zstd", ".tzst", ".tar.lz4", ".tlz4", ".tar")
     private val singleSuffixes = listOf(".gz", ".bz2", ".xz", ".zst", ".zstd", ".lz4")
 
-    fun isZip(name: String) = zipSuffixes.any { name.lowercase().endsWith(it) }
+    fun isZip(name: String) = zipSuffixes.any { name.lowercase().endsWith(it) } ||
+        dev.cluvex.strata.core.plugin.PluginRuntime.isArchive(name)
 
     fun supports(name: String): Boolean {
+        if (dev.cluvex.strata.core.plugin.PluginRuntime.isArchive(name)) return true
         val n = name.lowercase()
-        return isZip(n) || n.endsWith(".7z") || RarArchive.isRar(n) || tarballSuffixes.any { n.endsWith(it) } || singleSuffixes.any { n.endsWith(it) }
+        if (DshzArchive.isDshz(n)) return true
+        ArchiveVolumes.baseName(name)?.let { if (DshzArchive.isDshz(it)) return true }
+        if (isZip(n) || n.endsWith(".7z") || RarArchive.isRar(n) || tarballSuffixes.any { n.endsWith(it) } || singleSuffixes.any { n.endsWith(it) }) return true
+        return false
     }
 
     fun canUpdate(name: String) = isZip(name)
 
-    fun list(file: File, password: CharArray? = null, access: FileAccess = LocalFileAccess): List<ArchiveEntry> {
+    suspend fun list(file: File, password: CharArray? = null, access: FileAccess = LocalFileAccess, context: Context? = null): List<ArchiveEntry> {
         val name = file.name.lowercase()
+
+        if (DshzArchive.isDshz(name) || DshzArchive.isDshz(ArchiveVolumes.baseName(file.name) ?: "")) {
+            return DshzArchive.list(file, password)
+        }
+
+        if (ArchiveVolumes.isVolume(file.name)) {
+            val baseName = ArchiveVolumes.baseName(file.name)!!
+            val parent = file.parentFile ?: throw IllegalArgumentException("No parent for split")
+            return try {
+                listFromChannel(SplitChannel(baseName, parent, access), baseName, password, context, file)
+            } catch (e: Exception) {
+                throw IllegalArgumentException("Failed to read split archives: ${e.message}")
+            }
+        }
+
+        if (file.canRead()) {
+            return listFromChannel(access.openReadChannel(file), file.name, password, context, file)
+        }
+
+        if (RootManager.isGranted) {
+            val rootAccess = RootManager.access() ?: throw IllegalArgumentException("Root unavailable")
+            return listFromChannel(rootAccess.openReadChannel(file), file.name, password, context, file)
+        }
+
+        throw IllegalArgumentException("Cannot read ${file.name}")
+    }
+
+    private suspend fun listFromChannel(channel: SeekableByteChannel, fileName: String, password: CharArray?, context: Context?, file: File): List<ArchiveEntry> {
+        val name = fileName.lowercase()
+
         return when {
-            isZip(name) -> listZip(file, access)
-            name.endsWith(".7z") -> listSevenZ(file, password, access)
-            RarArchive.isRar(name) -> {
-                val readable = RarArchive.readable(file, access)
+            isZip(name) -> {
+                ZipFile.builder().setSeekableByteChannel(channel).get().use { zip ->
+                    Collections.list(zip.entries).map { e ->
+                        ArchiveEntry(e.name, e.isDirectory, e.size, e.compressedSize, e.time.coerceAtLeast(0), e.generalPurposeBit.usesEncryption(), e.method == ZipArchiveEntry.STORED)
+                    }
+                }
+            }
+            name.endsWith(".7z") -> {
                 try {
-                    RarArchive.list(readable.path, password, file.name).map { it.toEntry() }
+                    SevenZFile.builder().setSeekableByteChannel(channel)
+                        .apply { if (password != null && password.isNotEmpty()) setPassword(password) }
+                        .get().use { sevenZ ->
+                            sevenZ.entries.map { e ->
+                                ArchiveEntry(e.name, e.isDirectory, if (e.hasStream()) e.size else 0, time = if (e.hasLastModifiedDate) e.lastModifiedTime.toMillis() else 0)
+                            }
+                        }
+                } catch (e: org.apache.commons.compress.PasswordRequiredException) {
+                    throw PasswordRequiredException(fileName)
+                } catch (e: java.io.IOException) {
+                    if (password != null && password.isNotEmpty()) throw WrongPasswordException(fileName)
+                    throw e
                 } finally {
-                    readable.cleanup()
+                    SevenZKeys.clear()
                 }
             }
-            tarballSuffixes.any { name.endsWith(it) } -> listTar(file, name, access)
-            singleSuffixes.any { name.endsWith(it) } -> {
-                val suffix = singleSuffixes.first { name.endsWith(it) }
-                listOf(ArchiveEntry(file.name.dropLast(suffix.length).ifEmpty { "${file.name}.out" }, false, -1, file.length(), file.lastModified()))
+            RarArchive.isRar(name) -> {
+                throw IllegalArgumentException("RAR require stream capabilities, falling back to file path")
             }
-            else -> throw IllegalArgumentException(tr(R.string.archive_unsupported, file.name))
-        }
-    }
-
-    private fun listZip(file: File, access: FileAccess): List<ArchiveEntry> =
-        ZipFile.builder().setSeekableByteChannel(access.openReadChannel(file)).get().use { zip ->
-            Collections.list(zip.entries).map { e ->
-                ArchiveEntry(
-                    path = e.name,
-                    isDirectory = e.isDirectory,
-                    size = e.size,
-                    compressedSize = e.compressedSize,
-                    time = e.time.coerceAtLeast(0),
-                    encrypted = e.generalPurposeBit.usesEncryption(),
-                    stored = e.method == ZipArchiveEntry.STORED,
-                )
-            }
-        }
-
-    private fun listSevenZ(file: File, password: CharArray?, access: FileAccess): List<ArchiveEntry> = try {
-        SevenZFile.builder().setSeekableByteChannel(access.openReadChannel(file))
-            .apply { if (password != null && password.isNotEmpty()) setPassword(password) }
-            .get().use { sevenZ ->
-                sevenZ.entries.map { e ->
-                    ArchiveEntry(
-                        path = e.name,
-                        isDirectory = e.isDirectory,
-                        size = if (e.hasStream()) e.size else 0,
-                        time = if (e.hasLastModifiedDate) e.lastModifiedTime.toMillis() else 0,
-                    )
-                }
-            }
-    } catch (e: org.apache.commons.compress.PasswordRequiredException) {
-        throw PasswordRequiredException(file.name)
-    } catch (e: java.io.IOException) {
-        if (password != null && password.isNotEmpty()) throw WrongPasswordException(file.name)
-        throw e
-    } finally {
-        SevenZKeys.clear()
-    }
-
-    private fun listTar(file: File, name: String, access: FileAccess): List<ArchiveEntry> =
-        access.openInput(file).buffered().use { raw ->
-            decompress(name, raw).use { input ->
+                        tarballSuffixes.any { name.endsWith(it) } -> {
+                val input = decompress(name, ChannelInputStream(channel))
                 TarArchiveInputStream(input).use { tar ->
                     val out = ArrayList<ArchiveEntry>()
                     var e = tar.nextEntry
@@ -166,7 +173,12 @@ object ArchiveReader {
                     out
                 }
             }
+            singleSuffixes.any { name.endsWith(it) } -> {
+                listOf(ArchiveEntry(fileName.substringBeforeLast('.'), false, channel.size(), channel.size(), 0))
+            }
+            else -> throw IllegalArgumentException(tr(R.string.archive_unsupported, fileName))
         }
+    }
 
     private fun decompress(name: String, input: InputStream): InputStream = when {
         name.endsWith(".gz") || name.endsWith(".tgz") -> GzipCompressorInputStream(input)
@@ -175,5 +187,49 @@ object ArchiveReader {
         name.endsWith(".zst") || name.endsWith(".zstd") -> ZstdCompressorInputStream(input)
         name.endsWith(".lz4") -> FramedLZ4CompressorInputStream(input)
         else -> input
+    }
+}
+
+class ChannelInputStream(private val channel: SeekableByteChannel) : InputStream() {
+    private val buffer = ByteBuffer.allocate(8192)
+    private var remaining = 0
+
+    override fun read(): Int {
+        if (remaining == 0) {
+            buffer.clear()
+            val read = channel.read(buffer)
+            if (read <= 0) return -1
+            buffer.flip()
+            remaining = read
+        }
+        remaining--
+        return buffer.get().toInt() and 0xFF
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (len == 0) return 0
+        if (remaining == 0) {
+            if (len >= buffer.capacity()) {
+                buffer.clear()
+                val read = channel.read(buffer)
+                if (read <= 0) return -1
+                buffer.flip()
+                buffer.get(b, off, read)
+                return read
+            }
+            buffer.clear()
+            val read = channel.read(buffer)
+            if (read <= 0) return -1
+            buffer.flip()
+            remaining = read
+        }
+        val toRead = minOf(remaining, len)
+        buffer.get(b, off, toRead)
+        remaining -= toRead
+        return toRead
+    }
+
+    override fun close() {
+        channel.close()
     }
 }

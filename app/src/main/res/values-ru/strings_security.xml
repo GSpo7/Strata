@@ -89,13 +89,14 @@
     <string name="vault_err_kept_original">%1$s: скопировано в сейф, но оригинал удалить не удалось</string>
     <string name="vault_err_read">Не удалось прочитать %1$s</string>
     <string name="language_title">Язык</string>
-    <string name="language_subtitle">Strata говорит на английском, персидском, русском и китайском</string>
+    <string name="language_subtitle">Strata говорит на английском, персидском, русском, китайском и японском</string>
     <string name="language_group">Язык приложения</string>
     <string name="language_system">Как в системе</string>
     <string name="language_english">Английский</string>
     <string name="language_persian">Персидский</string>
     <string name="language_russian">Русский</string>
     <string name="language_chinese">Китайский (упрощённый)</string>
+    <string name="language_japanese">Японский</string>
     <string name="language_system_note">Это тот же параметр, что и «Языки приложений» в настройках телефона.</string>
     <string name="language_calendar_group">Календарь</string>
     <string name="language_persian_calendar">Солнечная хиджра в персидском</string>
@@ -113,4 +114,8 @@
         <item quantity="many">%d файлов восстановлено</item>
         <item quantity="other">%d файла восстановлены</item>
     </plurals>
+    <string name="language_native_en" translatable="false">English</string>
+    <string name="language_native_fa" translatable="false">فارسی</string>
+    <string name="language_native_ru" translatable="false">Русский</string>
+    <string name="language_native_zh" translatable="false">简体中文</string>
 </resources>

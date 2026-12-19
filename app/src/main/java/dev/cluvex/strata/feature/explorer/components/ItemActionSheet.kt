@@ -1,5 +1,6 @@
 package dev.cluvex.strata.feature.explorer.components
 
+import androidx.compose.ui.res.painterResource
 import dev.cluvex.strata.ui.isolated
 import dev.cluvex.strata.core.i18n.separator
 import androidx.annotation.StringRes
@@ -8,17 +9,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.LockOpen
@@ -35,11 +37,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -57,13 +65,21 @@ import dev.cluvex.strata.core.model.SheetContext
 import dev.cluvex.strata.core.model.SheetGroup
 import dev.cluvex.strata.core.model.Zoned
 import dev.cluvex.strata.core.model.available
+import dev.cluvex.strata.core.media.MediaFiles
 import dev.cluvex.strata.core.remote.RemoteUri
+import dev.cluvex.strata.core.text.StgxIcons
+import dev.cluvex.strata.core.text.StgxRegistry
 import dev.cluvex.strata.core.util.FileKind
 import dev.cluvex.strata.core.util.FileKinds
 import dev.cluvex.strata.core.util.Formatters
+import dev.cluvex.strata.ui.LocalSettings
 import dev.cluvex.strata.ui.icon
+import dev.cluvex.strata.ui.theme.KindPalette
 import okio.Path.Companion.toPath
 import dev.cluvex.strata.core.vault.Vault
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 class ItemActions(
     val onSelect: () -> Unit,
@@ -90,6 +106,7 @@ class ItemActions(
     val onJarToDex: () -> Unit = {},
     val onMoveToVault: () -> Unit = {},
     val onRestore: () -> Unit = {},
+    val onExportList: () -> Unit = {},
 )
 
 private class SheetEntry(val icon: ImageVector, @StringRes val label: Int, val onClick: () -> Unit)
@@ -143,12 +160,14 @@ fun ItemActionSheet(
         SheetAction.VAULT -> SheetEntry(a.icon, a.label, actions.onMoveToVault)
         SheetAction.RESTORE -> SheetEntry(a.icon, a.label, actions.onRestore)
         SheetAction.PROPERTIES -> SheetEntry(a.icon, a.label, actions.onProperties)
+        SheetAction.EXPORT -> SheetEntry(Icons.Rounded.Description, a.label, actions.onExportList)
     }
+
     val primary = layout.zones[0].filter { it.available(context) }.map(::entry)
     val groups = SheetGroup.entries.map { g -> g to layout.zones[1].filter { it.group == g && it.available(context) }.map(::entry) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("item-sheet")) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 8.dp).padding(bottom = 24.dp)) {
             Header(item, kind, local, onCustomize)
             if (primary.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -156,6 +175,7 @@ fun ItemActionSheet(
                 }
             }
             groups.forEach { (g, items) -> Group(stringResource(g.title), items) }
+
             OutlinedButton(
                 onClick = actions.onDelete,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -175,14 +195,50 @@ fun ItemActionSheet(
 private fun Header(item: FileItem, kind: FileKind, local: Boolean, onCustomize: (() -> Unit)?) {
     val colors = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
+        val drawable = StgxIcons.drawableOfFile(item.name)
+        val stgxBitmap = if (drawable == null) StgxIcons.bitmapOfExtension(item.extension) else null
+        val stgxIcon = if (drawable == null && stgxBitmap == null) StgxIcons.vectorOfExtension(item.extension) else null
+
+        val stgxColors = StgxRegistry.colorsOfExtension(item.extension)
+        val isDark = colors.background.luminance() < 0.5f
+        val customBg = if (isDark) stgxColors.second ?: stgxColors.first else stgxColors.first
+
+        val boxBg = customBg ?: colors.secondaryContainer
+        val iconTint = stgxColors.third ?: colors.onSecondaryContainer
+
         Box(
-            Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(colors.secondaryContainer),
+            Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(boxBg),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(kind.icon, contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(28.dp))
+            var loaded by remember(item.path) { mutableStateOf(false) }
+            if (!loaded) {
+                if (drawable != null) {
+                    Icon(
+                        painter = painterResource(drawable!!),
+                        contentDescription = item.name,
+                        tint = iconTint,
+                        modifier = Modifier.size(36.dp),
+                    )
+                } else if (stgxBitmap != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = stgxBitmap, contentDescription = item.name,
+                        modifier = Modifier.size(36.dp),
+                    )
+                } else if (stgxIcon != null) {
+                    Icon(stgxIcon, contentDescription = item.name, tint = iconTint, modifier = Modifier.size(36.dp))
+                } else {
+                    Icon(kind.icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(28.dp))
+                }
+            }
+
             if (local && (kind == FileKind.IMAGE || kind == FileKind.VIDEO)) {
-                val model = remember(item.path) { item.path.toPath() }
-                AsyncImage(model = model, contentDescription = null, modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)))
+                val context = LocalContext.current
+                val model by produceState<Any?>(null, item.path) {
+                    value = withContext(Dispatchers.IO) {
+                        MediaFiles.readable(File(item.path), item.access, File(context.cacheDir, "media"))
+                    }
+                }
+                AsyncImage(model = model, contentDescription = null, onSuccess = { loaded = true }, modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)))
             }
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
@@ -231,10 +287,11 @@ private fun Group(title: String, items: List<SheetEntry>) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 18.dp, bottom = 8.dp, start = 4.dp),
     )
-    items.chunked(3).forEach { row ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val columns = 4
+    items.chunked(columns).forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             row.forEach { a -> Tile(a, Modifier.weight(1f)) }
-            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -247,7 +304,7 @@ private fun Tile(a: SheetEntry, modifier: Modifier) {
         modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = a.onClick),
     ) {
         Column(
-            Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+            Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(a.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

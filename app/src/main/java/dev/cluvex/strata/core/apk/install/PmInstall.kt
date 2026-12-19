@@ -7,7 +7,7 @@ data class ApkPart(val name: String, val path: String, val size: Long)
 object PmInstall {
     fun create(parts: List<ApkPart>, allowDowngrade: Boolean): String =
         buildString {
-            append("pm install-create -r -t")
+            append("pm install-create -r -t -g --bypass-low-target-sdk-block")
             if (allowDowngrade) append(" -d")
             append(" -S ").append(parts.sumOf { it.size })
         }

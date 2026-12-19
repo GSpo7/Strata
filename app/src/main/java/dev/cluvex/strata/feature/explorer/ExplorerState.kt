@@ -9,15 +9,12 @@ import dev.cluvex.strata.core.fs.MountEntry
 import dev.cluvex.strata.core.data.sortFor
 import dev.cluvex.strata.core.fs.OpProgress
 import dev.cluvex.strata.core.model.FileItem
+import dev.cluvex.strata.core.model.Pane
+import dev.cluvex.strata.core.model.PaneMode
 import dev.cluvex.strata.core.remote.RemoteConnection
 import dev.cluvex.strata.core.remote.RemoteUri
 import dev.cluvex.strata.core.rename.RenameRule
 
-enum class Pane {
-    LEFT, RIGHT;
-
-    val other: Pane get() = if (this == LEFT) RIGHT else LEFT
-}
 
 enum class NavDirection { NONE, FORWARD, BACK, JUMP }
 
@@ -55,6 +52,7 @@ data class PaneState(
     val revealSeq: Int = 0,
     val mount: MountEntry? = null,
     val readOnly: Boolean = false,
+    val blocking: Boolean = false,
 ) {
     val hasSelection: Boolean get() = selected.isNotEmpty()
 }
@@ -77,13 +75,25 @@ data class TransferPrompt(
     val conflicts: List<String>,
     val pastePane: Pane? = null,
     val drop: DropRequest? = null,
+    val targetPane: Pane? = null,
 )
 
 data class DropRequest(val pane: Pane, val items: List<FileItem>, val destination: String)
 
+data class RenamePrompt(
+    val pane: Pane,
+    val item: FileItem,
+    val newName: String,
+    val targetName: String,
+)
+
+enum class RenameConflict { SWAP, DELETE, BACKUP }
+
 data class MoveUndo(val message: String, val moved: List<String>, val backTo: String, val seq: Int)
 
 data class IncomingCopy(val uri: String, val name: String, val seq: Int)
+
+data class TreeProviderPrompt(val label: String, val packageName: String, val launchable: Boolean)
 
 data class TaskState(
     val title: String,
@@ -108,7 +118,9 @@ fun taskState(title: String, p: OpProgress.Running): TaskState {
 
 data class ExplorerUiState(
     val left: PaneState,
+    val middle: PaneState,
     val right: PaneState,
+    val mode: PaneMode = PaneMode.DUAL,
     val active: Pane = Pane.LEFT,
     val settings: StrataSettings = StrataSettings(),
     val clipboard: ClipboardState? = null,
@@ -121,11 +133,13 @@ data class ExplorerUiState(
     val renameHistory: List<RenameRule> = emptyList(),
     val passwordPrompt: PasswordPrompt? = null,
     val transferPrompt: TransferPrompt? = null,
+    val renamePrompt: RenamePrompt? = null,
     val storages: List<RemoteConnection> = emptyList(),
     val remoteEdits: List<RemoteEdit> = emptyList(),
     val storagePrompt: StoragePrompt? = null,
     val undo: MoveUndo? = null,
     val incoming: IncomingCopy? = null,
+    val treeProviderPrompt: TreeProviderPrompt? = null,
 ) {
     fun isRemote(pane: Pane): Boolean = RemoteUri.isRemote(pane(pane).path)
 
@@ -137,9 +151,20 @@ data class ExplorerUiState(
 
     fun isVault(pane: Pane): Boolean = dev.cluvex.strata.core.vault.Vault.isVault(pane(pane).path)
 
-    fun pane(p: Pane) = if (p == Pane.LEFT) left else right
+    fun pane(p: Pane): PaneState = when (p) {
+        Pane.LEFT -> left
+        Pane.CENTER -> middle
+        Pane.RIGHT -> right
+    }
+
     val activePane: PaneState get() = pane(active)
-    val inactive: Pane get() = active.other
+
+    val visiblePanes: List<Pane> get() = mode.panes(active)
+
+    /** The pane two pane actions use, [Pane.CENTER] asks the user through the slide control. */
+    val inactive: Pane get() = active.counterpart
+
+    fun isVisible(p: Pane): Boolean = p in visiblePanes
 }
 
 fun visibleItems(pane: PaneState, settings: StrataSettings, query: String): List<FileItem> =

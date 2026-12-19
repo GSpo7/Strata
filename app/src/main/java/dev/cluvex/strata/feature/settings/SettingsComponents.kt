@@ -19,8 +19,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -204,6 +209,105 @@ fun SettingsGroupScope.switch(
                     null
                 },
             )
+        },
+    ) { Text(title) }
+}
+
+/**
+ * A settings row with the current value and the up/down arrows on the trailing
+ * side, used for small ordered choices such as the pane mode.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+fun SettingsGroupScope.stepper(
+    title: String,
+    value: String,
+    onStep: (Int) -> Unit,
+    summary: String? = null,
+    icon: ImageVector? = null,
+    tint: Tint = Tint.SECONDARY,
+    enabled: Boolean = true,
+) = item { shapes ->
+    SegmentedListItem(
+        onClick = { onStep(1) },
+        shapes = shapes,
+        enabled = enabled,
+        colors = settingColors(),
+        leadingContent = icon?.let { { SettingIcon(it, tint) } },
+        supportingContent = summary?.let { { Text(it) } },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+                Column {
+                    IconButton(onClick = { onStep(-1) }, enabled = enabled, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
+                    IconButton(onClick = { onStep(1) }, enabled = enabled, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        },
+    ) { Text(title) }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+fun <T> SettingsGroupScope.spinner(
+    title: String,
+    value: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    summary: String? = null,
+    icon: ImageVector? = null,
+    tint: Tint = Tint.SECONDARY,
+    enabled: Boolean = true,
+) = item { shapes ->
+    var open by remember { mutableStateOf(false) }
+    SegmentedListItem(
+        onClick = { if (enabled) open = true },
+        shapes = shapes,
+        enabled = enabled,
+        colors = settingColors(),
+        leadingContent = icon?.let { { SettingIcon(it, tint) } },
+        supportingContent = summary?.let { { Text(it) } },
+        trailingContent = {
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        value,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(end = 4.dp),
+                    )
+                    Icon(Icons.Rounded.UnfoldMore, contentDescription = null, modifier = Modifier.size(20.dp))
+                }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    options.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(label(option)) },
+                            leadingIcon = if (option == selected) {
+                                { Icon(Icons.Rounded.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                open = false
+                                if (option != selected) onSelect(option)
+                            },
+                        )
+                    }
+                }
+            }
         },
     ) { Text(title) }
 }

@@ -1,6 +1,7 @@
 package dev.cluvex.strata.core.trash
 
 import dev.cluvex.strata.R
+import dev.cluvex.strata.core.data.PasswordStore
 import dev.cluvex.strata.core.fs.Conflict
 import dev.cluvex.strata.core.fs.FsUtil
 import dev.cluvex.strata.core.fs.OpProgress
@@ -142,6 +143,7 @@ class RecycleBin(
             emit(OpProgress.Running(entry.name, done.toLong(), total.toLong(), done, total))
             if (FsUtil.deleteRecursively(entry.stored)) {
                 infoFile(entry.info.id).delete()
+                PasswordStore.forgetForFile(entry.info.originalPath)
                 done++
             } else {
                 failed += entry.name
@@ -159,6 +161,7 @@ class RecycleBin(
         for (entry in list()) {
             if (entry.info.deletedAt < cutoff && FsUtil.deleteRecursively(entry.stored)) {
                 infoFile(entry.info.id).delete()
+                PasswordStore.forgetForFile(entry.info.originalPath)
                 purged++
             }
         }

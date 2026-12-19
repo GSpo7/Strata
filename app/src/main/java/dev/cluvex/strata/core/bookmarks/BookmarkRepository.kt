@@ -25,4 +25,8 @@ class BookmarkRepository(private val context: Context) {
         }
         return result
     }
+
+    suspend fun replaceAll(list: List<Bookmark>) {
+        context.bookmarkStore.edit { prefs -> prefs[key] = Bookmarks.encode(list) }
+    }
 }

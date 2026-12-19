@@ -1,16 +1,18 @@
 package dev.cluvex.strata.feature.settings
 
 import dev.cluvex.strata.core.i18n.separator
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Menu
 import android.content.Context
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -22,12 +24,15 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DashboardCustomize
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.TouchApp
@@ -64,11 +69,13 @@ import dev.cluvex.strata.core.model.ActionLayout
 import dev.cluvex.strata.core.model.AppearancePrefs
 import dev.cluvex.strata.core.model.BehaviorPrefs
 import dev.cluvex.strata.core.model.ListPrefs
+import dev.cluvex.strata.core.model.BackupPrefs
 import dev.cluvex.strata.core.model.OperationPrefs
 import dev.cluvex.strata.core.model.ReaderPrefs
 import dev.cluvex.strata.core.model.SecurityPrefs
 import dev.cluvex.strata.core.model.ThemeSeeds
 import dev.cluvex.strata.core.root.RootState
+import dev.cluvex.strata.feature.update.UpdatePage
 import kotlin.math.roundToInt
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -79,10 +86,12 @@ class SettingsActions(private val scope: CoroutineScope, val repo: SettingsRepos
     fun list(change: (ListPrefs) -> ListPrefs) { scope.launch { repo.editList(change) } }
     fun behavior(change: (BehaviorPrefs) -> BehaviorPrefs) { scope.launch { repo.editBehavior(change) } }
     fun operations(change: (OperationPrefs) -> OperationPrefs) { scope.launch { repo.editOperations(change) } }
+    fun backup(change: (BackupPrefs) -> BackupPrefs) { scope.launch { repo.editBackup(change) } }
     fun security(change: (SecurityPrefs) -> SecurityPrefs) { scope.launch { repo.editSecurity(change) } }
     fun editor(change: (EditorPrefs) -> EditorPrefs) { scope.launch { repo.editEditor(change) } }
     fun reader(change: (ReaderPrefs) -> ReaderPrefs) { scope.launch { repo.editReader(change) } }
     fun actions(change: (ActionLayout) -> ActionLayout) { scope.launch { repo.editActions(change) } }
+    fun paneMode(mode: dev.cluvex.strata.core.model.PaneMode) { scope.launch { repo.setPaneMode(mode) } }
     fun run(block: suspend SettingsRepository.() -> Unit) { scope.launch { repo.block() } }
 }
 
@@ -91,7 +100,9 @@ enum class SettingsPage(@StringRes val title: Int, val icon: ImageVector, val ti
     APPEARANCE(R.string.settings_page_appearance, Icons.Rounded.Palette, Tint.PRIMARY),
     FILE_LIST(R.string.settings_page_file_list, Icons.AutoMirrored.Rounded.ViewList, Tint.SECONDARY),
     TOOLBAR(R.string.settings_page_toolbar, Icons.Rounded.DashboardCustomize, Tint.TERTIARY),
+    DRAWER_BOX(R.string.settings_page_drawer_box, Icons.Rounded.Inbox, Tint.SECONDARY),
     BEHAVIOR(R.string.settings_page_behavior, Icons.Rounded.TouchApp, Tint.TERTIARY),
+    START_LOCATION(R.string.settings_start_location, Icons.Rounded.FolderOpen, Tint.TERTIARY),
     OPERATIONS(R.string.settings_page_operations, Icons.Rounded.ContentCopy, Tint.PRIMARY),
     EDITOR(R.string.settings_page_editor, Icons.Rounded.Code, Tint.SECONDARY),
     READER(R.string.settings_page_reader, Icons.Rounded.PictureAsPdf, Tint.TERTIARY),
@@ -100,6 +111,7 @@ enum class SettingsPage(@StringRes val title: Int, val icon: ImageVector, val ti
     OPENING(R.string.settings_page_opening, Icons.AutoMirrored.Rounded.OpenInNew, Tint.SECONDARY),
     SECURITY(R.string.security_title, Icons.Rounded.Security, Tint.TERTIARY),
     BACKUP(R.string.settings_page_backup, Icons.Rounded.Restore, Tint.PRIMARY),
+    UPDATE(R.string.settings_page_update, Icons.Rounded.SystemUpdate, Tint.PRIMARY),
     ABOUT(R.string.settings_page_about, Icons.Rounded.Info, Tint.NEUTRAL),
     SUPPORT(R.string.settings_support_title, Icons.Rounded.VolunteerActivism, Tint.TERTIARY),
 }
@@ -110,9 +122,9 @@ object SettingsIndex {
     val featured = SettingsPage.SUPPORT
 
     val home = listOf(
-        R.string.settings_home_look to listOf(SettingsPage.LANGUAGE, SettingsPage.APPEARANCE, SettingsPage.FILE_LIST, SettingsPage.TOOLBAR),
+        R.string.settings_home_look to listOf(SettingsPage.LANGUAGE, SettingsPage.APPEARANCE, SettingsPage.FILE_LIST, SettingsPage.TOOLBAR, SettingsPage.DRAWER_BOX),
         R.string.settings_home_files to listOf(SettingsPage.BEHAVIOR, SettingsPage.OPERATIONS, SettingsPage.OPENING, SettingsPage.EDITOR, SettingsPage.READER, SettingsPage.APPS),
-        R.string.settings_home_system to listOf(SettingsPage.ACCESS, SettingsPage.SECURITY, SettingsPage.BACKUP, SettingsPage.ABOUT),
+        R.string.settings_home_system to listOf(SettingsPage.ACCESS, SettingsPage.SECURITY, SettingsPage.BACKUP, SettingsPage.UPDATE, SettingsPage.ABOUT),
     )
 
     val entries = listOf(
@@ -147,6 +159,7 @@ object SettingsIndex {
         SettingEntry(R.string.settings_entry_bottom_bar, SettingsPage.TOOLBAR, R.string.settings_kw_bottom_bar),
         SettingEntry(R.string.settings_entry_selection_bar, SettingsPage.TOOLBAR, R.string.settings_kw_selection_bar),
         SettingEntry(R.string.settings_entry_long_press, SettingsPage.TOOLBAR, R.string.settings_kw_long_press),
+        SettingEntry(R.string.settings_entry_drawer_box, SettingsPage.DRAWER_BOX, R.string.settings_kw_drawer_box),
         SettingEntry(R.string.settings_start_in, SettingsPage.BEHAVIOR, R.string.settings_kw_start_in),
         SettingEntry(R.string.settings_two_panes, SettingsPage.BEHAVIOR, R.string.settings_kw_two_panes),
         SettingEntry(R.string.settings_double_back, SettingsPage.BEHAVIOR, R.string.settings_kw_double_back),
@@ -179,6 +192,7 @@ object SettingsIndex {
         SettingEntry(R.string.settings_export, SettingsPage.BACKUP, R.string.settings_kw_export),
         SettingEntry(R.string.settings_entry_import, SettingsPage.BACKUP, R.string.settings_kw_import),
         SettingEntry(R.string.settings_reset_all, SettingsPage.BACKUP, R.string.settings_kw_reset),
+        SettingEntry(R.string.settings_page_update, SettingsPage.UPDATE, R.string.settings_kw_update),
         SettingEntry(R.string.settings_entry_about, SettingsPage.ABOUT, R.string.settings_kw_about),
     )
 
@@ -213,36 +227,53 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val act = remember(repo) { SettingsActions(scope, repo) }
     var page by rememberSaveable { mutableStateOf(startPage) }
+    var returnPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val direct = startPage != null
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    BackHandler(enabled = page != null && !direct) { page = null }
-    AnimatedContent(
-        targetState = page,
-        transitionSpec = {
-            val forward = targetState != null
-            val sign = if (forward != rtl) 1 else -1
-            (slideInHorizontally { w -> sign * w / 4 } + fadeIn())
-                .togetherWith(slideOutHorizontally { w -> -sign * w / 4 } + fadeOut())
-        },
-    ) { current ->
-        val back = if (direct) onBack else { { page = null } }
-        when (current) {
-            null -> SettingsHome(settings, rootState, onOpen = { page = it }, onBack = onBack)
-            SettingsPage.LANGUAGE -> LanguagePage(settings, act, back)
-            SettingsPage.APPEARANCE -> AppearancePage(settings, act, back)
-            SettingsPage.FILE_LIST -> FileListPage(settings, act, back)
-            SettingsPage.TOOLBAR -> ToolbarPage(settings, act, back, startTab)
-            SettingsPage.BEHAVIOR -> BehaviorPage(settings, act, activeFolder, back)
-            SettingsPage.OPERATIONS -> OperationsPage(settings, act, onOpenRecycleBin, back)
-            SettingsPage.EDITOR -> EditorSettingsPage(settings, act, back)
-            SettingsPage.READER -> ReaderSettingsPage(settings, act, back)
-            SettingsPage.APPS -> AppsPage(settings, act, back)
-            SettingsPage.ACCESS -> AccessPage(settings, act, rootState, onRootAccess, back)
-            SettingsPage.OPENING -> OpeningPage(settings, act, back)
-            SettingsPage.SECURITY -> SecurityPage(settings, act, onOpenVault, back)
-            SettingsPage.BACKUP -> BackupPage(act, activeFolder, back)
-            SettingsPage.ABOUT -> AboutPage(back)
-            SettingsPage.SUPPORT -> SupportPage(back)
+    BackHandler(enabled = page != null) { if (direct) onBack() else page = returnPage }
+
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible = page == null, enter = fadeIn(), exit = fadeOut()) {
+            SettingsHome(
+                settings = settings,
+                rootState = rootState,
+                onOpen = {
+                    returnPage = null
+                    page = it
+                },
+                onBack = onBack,
+            )
+        }
+        AnimatedVisibility(visible = page != null, enter = fadeIn(), exit = fadeOut()) {
+            val back = if (direct) onBack else { { page = null } }
+            when (page) {
+                SettingsPage.LANGUAGE -> LanguagePage(settings, act, back)
+                SettingsPage.APPEARANCE -> AppearancePage(settings, act, back)
+                SettingsPage.FILE_LIST -> FileListPage(settings, act, back)
+                SettingsPage.TOOLBAR -> ToolbarPage(settings, act, back, startTab)
+                SettingsPage.DRAWER_BOX -> DrawerBoxPage(settings, act, back)
+                SettingsPage.BEHAVIOR -> BehaviorPage(settings, act, activeFolder, back) {
+                    returnPage = SettingsPage.BEHAVIOR
+                    page = SettingsPage.START_LOCATION
+                }
+                SettingsPage.START_LOCATION -> StartLocationPage(
+                    settings,
+                    act,
+                    activeFolder,
+                    if (direct) back else { { page = returnPage ?: SettingsPage.BEHAVIOR } },
+                )
+                SettingsPage.OPERATIONS -> OperationsPage(settings, act, onOpenRecycleBin, back)
+                SettingsPage.EDITOR -> EditorSettingsPage(settings, act, back)
+                SettingsPage.READER -> ReaderSettingsPage(settings, act, back)
+                SettingsPage.APPS -> AppsPage(settings, act, back)
+                SettingsPage.ACCESS -> AccessPage(settings, act, rootState, onRootAccess, back)
+                SettingsPage.OPENING -> OpeningPage(settings, act, back)
+                SettingsPage.SECURITY -> SecurityPage(settings, act, onOpenVault, back)
+                SettingsPage.BACKUP -> BackupPage(settings, act, activeFolder, back)
+                SettingsPage.UPDATE -> UpdatePage(back, act, settings)
+                SettingsPage.ABOUT -> AboutPage(back)
+                SettingsPage.SUPPORT -> SupportPage(back)
+                null -> Unit
+            }
         }
     }
 }
@@ -269,7 +300,12 @@ private fun summary(page: SettingsPage, s: StrataSettings, rootState: RootState)
             trPlural(R.plurals.settings_summary_quick_buttons, quick, quick),
         ).joinToString(separator())
     }
-    SettingsPage.BEHAVIOR -> tr(R.string.settings_summary_start_in, tr(s.behavior.startFolder.label))
+    SettingsPage.DRAWER_BOX -> {
+        val n = s.drawerBox.count { it.stowed }
+        if (n == 0) tr(R.string.settings_summary_drawer_box_empty)
+        else trPlural(R.plurals.settings_summary_drawer_box, n, n)
+    }
+    SettingsPage.BEHAVIOR -> tr(R.string.settings_summary_start_left_right, describeStart(s.behavior, StartPane.LEFT), describeStart(s.behavior, StartPane.RIGHT))
     SettingsPage.OPERATIONS -> listOf(
         tr(R.string.settings_summary_conflicts, tr(s.operations.conflict.label)),
         onOff(s.trashByDefault, R.string.settings_summary_trash_on, R.string.settings_summary_trash_off),
@@ -296,8 +332,10 @@ private fun summary(page: SettingsPage, s: StrataSettings, rootState: RootState)
         onOff(s.security.secureScreen, R.string.settings_summary_secure_on, R.string.settings_summary_secure_off),
     ).joinToString(separator())
     SettingsPage.BACKUP -> tr(R.string.settings_summary_backup)
+    SettingsPage.UPDATE -> tr(R.string.settings_summary_update)
     SettingsPage.ABOUT -> tr(R.string.settings_summary_version, BuildConfig.VERSION_NAME)
     SettingsPage.SUPPORT -> tr(R.string.settings_support_summary)
+    SettingsPage.START_LOCATION -> tr(R.string.settings_summary_start_left_right, describeStart(s.behavior, StartPane.LEFT), describeStart(s.behavior, StartPane.RIGHT))
 }
 
 private fun englishStrings(context: Context): (Int) -> String {
@@ -308,11 +346,20 @@ private fun englishStrings(context: Context): (Int) -> String {
 }
 
 @Composable
-private fun SettingsHome(settings: StrataSettings, rootState: RootState, onOpen: (SettingsPage) -> Unit, onBack: () -> Unit) {
+private fun SettingsHome(
+    settings: StrataSettings,
+    rootState: RootState,
+    onOpen: (SettingsPage) -> Unit,
+    onBack: () -> Unit,
+) {
+    val pluginRevision = dev.cluvex.strata.core.plugin.PluginRuntime.revision
     var query by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val english = remember(context) { englishStrings(context) }
-    SettingsPageScaffold(stringResource(R.string.common_settings), onBack) {
+    SettingsPageScaffold(
+        stringResource(R.string.common_settings),
+        onBack,
+    ) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -334,6 +381,7 @@ private fun SettingsHome(settings: StrataSettings, rootState: RootState, onOpen:
         )
         if (query.isNotBlank()) {
             val results = SettingsIndex.search(query, english)
+                .filterNot { dev.cluvex.strata.core.plugin.PluginRuntime.isSettingsPageHidden(it.page.name) }
             if (results.isEmpty()) {
                 SettingNote(stringResource(R.string.settings_search_none, query))
             } else {
@@ -345,10 +393,12 @@ private fun SettingsHome(settings: StrataSettings, rootState: RootState, onOpen:
             }
             return@SettingsPageScaffold
         }
-        SupportCard { onOpen(SettingsIndex.featured) }
+        if (!dev.cluvex.strata.core.plugin.PluginRuntime.isSettingsPageHidden(SettingsIndex.featured.name)) {
+            SupportCard { onOpen(SettingsIndex.featured) }
+        }
         SettingsIndex.home.forEach { (group, pages) ->
             SettingsGroup(stringResource(group)) {
-                pages.forEach { p ->
+                pages.filterNot { dev.cluvex.strata.core.plugin.PluginRuntime.isSettingsPageHidden(it.name) }.forEach { p ->
                     link(tr(p.title), summary(p, settings, rootState), p.icon, p.tint) { onOpen(p) }
                 }
             }

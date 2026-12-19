@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -62,7 +63,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.cluvex.strata.R
+import dev.cluvex.strata.core.fs.FileAccess
 import dev.cluvex.strata.core.media.ImageZoom
+import dev.cluvex.strata.core.media.MediaFiles
 import dev.cluvex.strata.core.media.MediaList
 import dev.cluvex.strata.core.media.MediaSiblings
 import dev.cluvex.strata.core.model.FileItem
@@ -71,6 +74,7 @@ import dev.cluvex.strata.core.util.Formatters
 import dev.cluvex.strata.core.util.IntentUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.saket.telephoto.zoomable.DoubleClickToZoomListener
 import me.saket.telephoto.zoomable.DynamicZoomSpec
@@ -88,10 +92,13 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ImageViewerScreen(path: String, showHidden: Boolean, onBack: () -> Unit, onOpenWith: (FileItem) -> Unit) {
+fun ImageViewerScreen(item: FileItem, showHidden: Boolean, onBack: () -> Unit, onOpenWith: (FileItem) -> Unit) {
     val context = LocalContext.current
-    val list by produceState<MediaList?>(null, path) {
-        value = withContext(Dispatchers.IO) { MediaSiblings.of(File(path), FileKind.IMAGE, showHidden) }
+    val access = item.access
+    val scope = rememberCoroutineScope()
+    val mediaCache = remember { File(context.cacheDir, "media").apply { mkdirs() } }
+    val list by produceState<MediaList?>(null, item.path) {
+        value = withContext(Dispatchers.IO) { MediaSiblings.of(access.file(item.path), FileKind.IMAGE, showHidden) }
     }
     var chrome by remember { mutableStateOf(true) }
     var info by remember { mutableStateOf<File?>(null) }
@@ -108,7 +115,7 @@ fun ImageViewerScreen(path: String, showHidden: Boolean, onBack: () -> Unit, onO
         val pager = rememberPagerState(initialPage = l.start) { l.files.size }
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
             val file = l.files[page]
-            PicturePage(file, settled = pager.settledPage == page, onTap = { chrome = !chrome }, onStatus = { status[file] = it })
+            PicturePage(file, access, mediaCache, settled = pager.settledPage == page, onTap = { chrome = !chrome }, onStatus = { status[file] = it })
         }
         val current = l.files.getOrNull(pager.currentPage) ?: l.current
         AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
@@ -146,10 +153,10 @@ fun ImageViewerScreen(path: String, showHidden: Boolean, onBack: () -> Unit, onO
                     .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                IconButton(onClick = { IntentUtils.share(context, listOf(FileItem.of(current))) }) {
+                IconButton(onClick = { scope.launch { IntentUtils.share(context, listOf(FileItem.of(current, access))) } }) {
                     Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.common_share), tint = Color.White)
                 }
-                IconButton(onClick = { onOpenWith(FileItem.of(current)) }) {
+                IconButton(onClick = { onOpenWith(FileItem.of(current, access)) }) {
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = stringResource(R.string.media_open_with), tint = Color.White)
                 }
                 IconButton(onClick = { info = current }) {
@@ -177,14 +184,29 @@ private class Picture(val width: Int, val height: Int, val bitmap: ImageBitmap?)
     }
 }
 
+private data class LoadedPicture(val local: File, val picture: Picture)
+
 @Composable
-private fun PicturePage(file: File, settled: Boolean, onTap: () -> Unit, onStatus: (PictureStatus) -> Unit) {
-    val picture by produceState<Picture?>(null, file) { value = withContext(Dispatchers.IO) { Picture.load(file) } }
+private fun PicturePage(
+    file: File,
+    access: FileAccess,
+    cacheDir: File,
+    settled: Boolean,
+    onTap: () -> Unit,
+    onStatus: (PictureStatus) -> Unit,
+) {
+    val loaded by produceState<LoadedPicture?>(null, file) {
+        value = withContext(Dispatchers.IO) {
+            val local = MediaFiles.readable(file, access, cacheDir)
+            LoadedPicture(local, Picture.load(local))
+        }
+    }
     val rules = remember { ViewerZoom() }
     val zoomable = rememberZoomableState(zoomSpec = rules)
     val state = rememberZoomableImageState(zoomable)
-    val p = picture
-    if (p != null) {
+    val lp = loaded
+    if (lp != null) {
+        val p = lp.picture
         val scale by remember(p) { derivedStateOf { rules.shownScale(zoomable, p) } }
         val direct = remember(p) { p.bitmap?.let { DirectPicture(PixelPainter(it) { (scale ?: 0f) >= ImageZoom.CRISP_FROM }) } }
         if (direct != null) {
@@ -199,7 +221,7 @@ private fun PicturePage(file: File, settled: Boolean, onTap: () -> Unit, onStatu
             )
         } else {
             ZoomableAsyncImage(
-                model = file,
+                model = lp.local,
                 contentDescription = file.name,
                 state = state,
                 modifier = Modifier.fillMaxSize(),

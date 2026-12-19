@@ -6,12 +6,15 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,17 +51,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.cluvex.strata.R
+import dev.cluvex.strata.core.fs.isInRestrictedAndroidDir
+import dev.cluvex.strata.core.fs.isRestrictedAndroidDir
+import dev.cluvex.strata.core.util.QrCode
 import dev.cluvex.strata.ui.asPath
 import kotlinx.coroutines.delay
 import java.io.File
@@ -72,7 +81,7 @@ private fun randomPassword(length: Int = 8): String {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ShareScreen(currentFolder: String, onBack: () -> Unit) {
+fun ShareScreen(currentFolder: String, onBack: () -> Unit, privileged: Boolean = false) {
     val context = LocalContext.current
     val status by ShareService.state.collectAsStateWithLifecycle()
     var ip by remember { mutableStateOf(LanAddress.current(context)) }
@@ -83,6 +92,7 @@ fun ShareScreen(currentFolder: String, onBack: () -> Unit) {
         }
     }
     BackHandler(onBack = onBack)
+    val shownIp = (status.web?.url ?: status.ftp?.url)?.substringAfter("://")?.substringBefore(':') ?: ip
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun start(request: ShareRequest) {
         ShareService.clearError()
@@ -103,17 +113,17 @@ fun ShareScreen(currentFolder: String, onBack: () -> Unit) {
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(if (ip != null) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(if (shownIp != null) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(
-                    ip?.let { stringResource(R.string.share_this_phone, it) } ?: stringResource(R.string.share_not_on_wifi),
+                    shownIp?.let { stringResource(R.string.share_this_phone, it) } ?: stringResource(R.string.share_not_on_wifi),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.testTag("share-ip"),
                 )
             }
             status.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("share-error")) }
 
-            WebCard(status.web, currentFolder, enabled = ip != null, onStart = ::start, onStop = { ShareService.stopWeb(context) })
-            FtpCard(status.ftp, currentFolder, enabled = ip != null, onStart = ::start, onStop = { ShareService.stopFtp(context) })
+            WebCard(status.web, currentFolder, privileged, enabled = ip != null, onStart = ::start, onStop = { ShareService.stopWeb(context) })
+            FtpCard(status.ftp, currentFolder, privileged, enabled = ip != null, onStart = ::start, onStop = { ShareService.stopFtp(context) })
 
             Text(
                 stringResource(R.string.share_footer),
@@ -138,10 +148,35 @@ private fun ShareCard(icon: ImageVector, title: String, tag: String, content: @C
 }
 
 @Composable
-private fun Running(share: RunningShare, how: String, onStop: () -> Unit) {
+private fun Running(share: RunningShare, how: String, onStop: () -> Unit, qr: Boolean = false) {
+    if (qr) {
+        val image = remember(share.url, share.password) {
+            QrCode.generate("${share.url}/#code=${share.password}", 512)?.asImageBitmap()
+        }
+        if (image != null) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Image(image, contentDescription = null, modifier = Modifier.size(220.dp))
+            }
+        }
+        Text(
+            stringResource(R.string.share_web_qr_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     SelectionContainer {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(share.url, style = MaterialTheme.typography.headlineSmall.asPath(), fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
+            Text(
+                share.url,
+                style = (if (qr) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium).asPath(),
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
             share.user?.let { Text(stringResource(R.string.share_user_value, it), fontFamily = FontFamily.Monospace) }
             Text(stringResource(R.string.share_password_value, share.password), fontFamily = FontFamily.Monospace)
             if (share.guests) Text(stringResource(R.string.share_guests_value), style = MaterialTheme.typography.bodySmall)
@@ -160,27 +195,39 @@ private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
     }
 }
 
-private fun folderProblem(folder: String): Int? = File(folder).let { if (!it.isDirectory) R.string.share_no_such_folder else if (!it.canRead()) R.string.share_cant_read_folder else null }
+private fun folderProblem(folder: String, privileged: Boolean): Int? {
+    if (privileged) return null
+    val f = File(folder)
+    val restricted = isRestrictedAndroidDir(folder) || isInRestrictedAndroidDir(folder)
+    return when {
+        restricted -> null
+        !f.exists() || !f.isDirectory -> R.string.share_no_such_folder
+        !f.canRead() -> R.string.share_cant_read_folder
+        else -> null
+    }
+}
 
 @Composable
-private fun WebCard(running: RunningShare?, currentFolder: String, enabled: Boolean, onStart: (ShareRequest) -> Unit, onStop: () -> Unit) {
+private fun WebCard(running: RunningShare?, currentFolder: String, privileged: Boolean, enabled: Boolean, onStart: (ShareRequest) -> Unit, onStop: () -> Unit) {
     ShareCard(Icons.Rounded.Public, stringResource(R.string.share_browser_access), "share-web") {
         if (running != null) {
-            Running(running, stringResource(R.string.share_web_how), onStop)
+            Running(running, stringResource(R.string.share_web_how), onStop, qr = true)
             return@ShareCard
         }
         var folder by rememberSaveable { mutableStateOf(currentFolder) }
         var port by rememberSaveable { mutableStateOf("8080") }
-        var readOnly by rememberSaveable { mutableStateOf(false) }
-        val problem = folderProblem(folder)
+        var password by rememberSaveable { mutableStateOf(randomPassword()) }
+        var allowUpload by rememberSaveable { mutableStateOf(true) }
+        val problem = folderProblem(folder, privileged)
         val ltr = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
         Text(stringResource(R.string.share_web_description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(folder, { folder = it.trim() }, label = { Text(stringResource(R.string.common_folder)) }, singleLine = true, textStyle = ltr, isError = problem != null, supportingText = problem?.let { id -> { Text(stringResource(id)) } }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(port, { port = it.filter(Char::isDigit).take(5) }, label = { Text(stringResource(R.string.remote_port)) }, singleLine = true, textStyle = ltr, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-        Toggle(stringResource(R.string.share_read_only_download), readOnly) { readOnly = it }
+        OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.common_password)) }, singleLine = true, textStyle = ltr, modifier = Modifier.fillMaxWidth())
+        Toggle(stringResource(R.string.share_web_allow_upload), allowUpload) { allowUpload = it }
         Button(
-            onClick = { onStart(ShareRequest.Web(folder, port.toIntOrNull() ?: 8080, randomPassword(), readOnly)) },
-            enabled = enabled && problem == null && (port.toIntOrNull() ?: 0) in 1024..65535,
+            onClick = { onStart(ShareRequest.Web(folder, port.toIntOrNull() ?: 8080, password, readOnly = !allowUpload)) },
+            enabled = enabled && problem == null && password.isNotEmpty() && (port.toIntOrNull() ?: 0) in 1024..65535,
             shapes = ButtonDefaults.shapes(),
             modifier = Modifier.testTag("start-web"),
         ) { Text(stringResource(R.string.share_start)) }
@@ -188,7 +235,7 @@ private fun WebCard(running: RunningShare?, currentFolder: String, enabled: Bool
 }
 
 @Composable
-private fun FtpCard(running: RunningShare?, currentFolder: String, enabled: Boolean, onStart: (ShareRequest) -> Unit, onStop: () -> Unit) {
+private fun FtpCard(running: RunningShare?, currentFolder: String, privileged: Boolean, enabled: Boolean, onStart: (ShareRequest) -> Unit, onStop: () -> Unit) {
     ShareCard(Icons.Rounded.Storage, stringResource(R.string.share_ftp_server), "share-ftp") {
         if (running != null) {
             Running(running, stringResource(R.string.share_ftp_how), onStop)
@@ -200,7 +247,7 @@ private fun FtpCard(running: RunningShare?, currentFolder: String, enabled: Bool
         var password by rememberSaveable { mutableStateOf(randomPassword()) }
         var guests by rememberSaveable { mutableStateOf(false) }
         var readOnly by rememberSaveable { mutableStateOf(false) }
-        val problem = folderProblem(folder)
+        val problem = folderProblem(folder, privileged)
         val ltr = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
         OutlinedTextField(folder, { folder = it.trim() }, label = { Text(stringResource(R.string.common_folder)) }, singleLine = true, textStyle = ltr, isError = problem != null, supportingText = problem?.let { id -> { Text(stringResource(id)) } }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(port, { port = it.filter(Char::isDigit).take(5) }, label = { Text(stringResource(R.string.remote_port)) }, singleLine = true, textStyle = ltr, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())

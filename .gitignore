@@ -1,5 +1,7 @@
+.android/
 .gradle/
 .kotlin/
+.git/
 /build/
 /app/build/
 captures/
@@ -10,12 +12,13 @@ local.properties
 .idea/
 .DS_Store
 __pycache__/
+/*.py
+/*.sh
 
 /keystore.properties
 /*.jks
 /*.keystore
 /*.apk
 
-app/src/main/jniLibs/
 native/target/
 native/third_party/pdfium/linux-x64/

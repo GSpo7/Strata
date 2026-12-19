@@ -9,8 +9,11 @@
     <string name="explorer_search_local_only">جستجو فقط در پوشه‌های محلی کار می‌کند، نه در حافظه شبکه</string>
     <string name="explorer_options">گزینه‌ها</string>
     <string name="explorer_refresh_both">تازه‌سازی هر دو پنل</string>
+    <string name="explorer_refresh_panes_one">تازه‌سازی این پنل</string>
+    <string name="explorer_refresh_panes_three">تازه‌سازی همه پنل‌ها</string>
     <string name="explorer_jump_to_path_more">رفتن به مسیر…</string>
     <string name="explorer_jump_to_path">رفتن به مسیر</string>
+    <string name="explorer_strata_home">پوشه اصلی Strata</string>
     <string name="explorer_mount_rw">مونت کردن \u200E%1$s\u200E با دسترسی خواندن و نوشتن</string>
     <string name="explorer_mount_ro">مونت کردن \u200E%1$s\u200E به‌صورت فقط‌خواندنی</string>
     <string name="explorer_ssh_here">ترمینال SSH در اینجا</string>
@@ -31,6 +34,7 @@
     <string name="explorer_filter_placeholder">فیلتر کردن پوشه فعلی</string>
     <string name="explorer_trash_cleaned">سطل بازیافت: %1$d مورد قدیمی پاک شد</string>
     <string name="explorer_cannot_open">باز کردن \u2068%1$s\u2069 ممکن نیست: \u2068%2$s\u2069</string>
+    <string name="explorer_loading_wait">در حال بارگذاری، کمی صبر کنید</string>
     <string name="explorer_permission_denied">دسترسی رد شد</string>
     <string name="explorer_remount_ro_fs">\u200F\u200E%1$s\u200E از نوع \u2068%2$s\u2069 است، یک سیستم فایل فقط‌خواندنی: نمی‌توان آن را با دسترسی خواندن و نوشتن مونت کرد. فایل‌های سیستمی به‌جای آن با یک ماژول Magisk/KernelSU تغییر داده می‌شوند.</string>
     <string name="explorer_root_unavailable">دسترسی روت در دسترس نیست</string>
@@ -106,8 +110,10 @@
     <string name="explorer_customize_bar">سفارشی‌سازی نوار…</string>
     <string name="explorer_cut">برش</string>
     <string name="explorer_copy_to_right_pane">کپی در پنل دیگر</string>
+    <string name="explorer_copy_to_middle_pane">کپی به پنجره میانی</string>
     <string name="explorer_copy_to_left_pane">کپی در پنل دیگر</string>
     <string name="explorer_move_to_right_pane">انتقال به پنل دیگر</string>
+    <string name="explorer_move_to_middle_pane">انتقال به پنجره میانی</string>
     <string name="explorer_move_to_left_pane">انتقال به پنل دیگر</string>
     <string name="explorer_action_asks">\u200F\u2068%1$s\u2069…</string>
     <string name="explorer_more_actions">گزینه‌های بیشتر</string>
@@ -149,6 +155,9 @@
     <string name="explorer_archive_no_encryption">برای رمزگذاری نکردن، خالی بگذارید</string>
     <string name="explorer_archive_zip_aes">\u200FAES-256 (در \u20687-Zip\u2069، WinRAR و… باز می‌شود)</string>
     <string name="explorer_encrypt_names">نام فایل‌ها هم رمزگذاری شود</string>
+    <string name="explorer_archive_no_split">آرشیوهای %1$s را نمی‌توان تقسیم کرد.</string>
+    <string name="explorer_archive_single_stream">%1$s هر بار فقط یک فایل را فشرده می‌کند؛ برای پوشه‌ها قالب TAR را انتخاب کنید.</string>
+    <string name="explorer_archive_single_stream_folder">%1$s نمی‌تواند پوشه‌ها را فشرده کند. قالب TAR را انتخاب کنید.</string>
     <string name="explorer_compress_each">فشرده‌سازی جداگانه هر فایل/پوشه</string>
     <string name="explorer_compress">فشرده‌سازی</string>
     <string name="explorer_encrypt_file">رمزگذاری فایل</string>
@@ -162,6 +171,11 @@
         <item quantity="other">\u200F%d پیوند، هر کدام هم‌نام با مقصدش</item>
     </plurals>
     <string name="explorer_link_parent">پوشه والد</string>
+    <string name="explorer_link_parent_choose">انتخاب پوشه پنجره</string>
+    <string name="explorer_move_to_pane">انتقال به پنجره</string>
+    <string name="explorer_copy_to_pane">کپی به پنجره</string>
+    <string name="explorer_pane_right">پنجره راست</string>
+    <string name="explorer_pane_left">پنجره چپ</string>
     <string name="explorer_linked_to">مقصد پیوند</string>
     <string name="explorer_link_hint">حافظه مشترک (\u200E/sdcard) از پیوند پشتیبانی نمی‌کند؛ با دسترسی روت از پوشه‌ای مانند \u200E/data/local/tmp استفاده کنید.</string>
     <string name="explorer_split_enter_size">اندازه‌ای مانند \u200E700K، \u200E100M یا \u200E1.5G وارد کنید</string>
@@ -212,6 +226,8 @@
         <item quantity="other">\u200F%d تداخل</item>
     </plurals>
     <string name="explorer_add_current_folder">افزودن پوشه فعلی</string>
+    <string name="explorer_add_tree_bookmark">افزودن نشانک پوشه</string>
+    <string name="explorer_bookmark_needs_auth">نیاز به مجوزدهی دوباره</string>
     <string name="explorer_no_bookmarks">هنوز نشانکی ندارید</string>
     <string name="explorer_no_bookmarks_body">پوشه فعلی را از اینجا نشانک‌گذاری کنید، یا فایل‌ها و پوشه‌ها را از منوی خودشان.</string>
     <string name="explorer_delete_bookmark">حذف نشانک</string>
@@ -236,12 +252,42 @@
     <string name="explorer_conflict_replace">جایگزینی (پوشه‌ها ادغام می‌شوند)</string>
     <string name="explorer_checksums">چک‌سام‌ها</string>
     <string name="explorer_computing">در حال محاسبه…</string>
-    <string name="explorer_checksum_native">کتابخانه بومی</string>
-    <string name="explorer_checksum_unavailable">در دسترس نیست</string>
+    <string name="explorer_checksum_verify">بررسی</string>
+    <string name="explorer_checksum_match">مطابق با \u2068%1$s\u2069</string>
+    <string name="explorer_checksum_no_match">مطابقت ندارد</string>
     <string name="explorer_drop_on_folder">روی یک پوشه رها کنید</string>
     <string name="explorer_up_one_folder">یک پوشه بالاتر</string>
     <string name="explorer_drop_into">به داخل \u2068%1$s\u2069</string>
     <string name="explorer_incoming_hidden">\u200FStrata محل ذخیره‌ی \u2068%1$s\u2069 را نمی‌بیند</string>
     <string name="explorer_incoming_save">ذخیره در Download</string>
     <string name="explorer_incoming_unreadable">برنامه‌ی دیگر اجازه‌ی خواندن این فایل را نداد</string>
+    <string name="explorer_merge_split_failed">ادغام بخش‌های تقسیم‌شده ناموفق بود: %1$s</string>
+    <string name="explorer_regex_suffix">(regex)</string>
+    <string name="explorer_restricted_dir_title">دسترسی ندارید</string>
+    <string name="explorer_restricted_dir_body">دسترسی Root یا Shizuku را بدهید</string>
+    <string name="explorer_restricted_own_dirs">پوشه خصوصی ما</string>
+    <string name="explorer_restore_backup">بازیابی نسخه پشتیبان</string>
+    <string name="explorer_rename_conflict_title">نام از قبل وجود دارد</string>
+    <string name="explorer_rename_conflict_message">«%1$s» از قبل وجود دارد. روش ادامه را انتخاب کنید.</string>
+    <string name="explorer_rename_conflict_swap">جابه‌جایی نام دو فایل</string>
+    <string name="explorer_rename_conflict_delete">حذف فایل موجود</string>
+    <string name="explorer_rename_conflict_backup">نگه‌داشتن فایل موجود به‌عنوان پشتیبان</string>
+    <string name="explorer_rename_backup_failed">ایجاد نسخه پشتیبان ممکن نشد</string>
+    <string name="picker_open_file">انتخاب فایل</string>
+    <string name="picker_open_files">انتخاب فایل‌ها</string>
+    <string name="picker_select_folder_title">انتخاب پوشه</string>
+    <string name="picker_select_folder">انتخاب این پوشه</string>
+    <string name="picker_save_file">ذخیره فایل</string>
+    <string name="picker_save_here">ذخیره در اینجا</string>
+    <string name="picker_file_name">نام فایل</string>
+    <string name="picker_overwrite_title">جایگزینی فایل؟</string>
+    <string name="picker_overwrite_message">%1$s از قبل وجود دارد. جایگزین شود؟</string>
+    <string name="picker_exit">خروج</string>
+    <string name="picker_cannot_write">ذخیره در اینجا ممکن نیست: %1$s</string>
+    <string name="picker_close">بستن</string>
+    <string name="picker_confirm_count">تأیید (%1$d)</string>
+    <string name="picker_system_root_title">انتخاب</string>
+    <string name="explorer_tree_provider_title">اعلان</string>
+    <string name="explorer_tree_provider_body">در حال حاضر دسترسی به فضای ذخیره‌سازی ارائه‌شده توسط «%1$s» ممکن نیست. ممکن است برنامه اجرا نشده باشد. اجرا شود؟</string>
+    <string name="explorer_tree_provider_start">اجرای برنامه</string>
 </resources>

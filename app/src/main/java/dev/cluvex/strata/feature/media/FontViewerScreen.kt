@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -43,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.media.FontInfo
 import dev.cluvex.strata.core.media.FontInfoReader
+import dev.cluvex.strata.core.media.MediaFiles
+import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.util.Formatters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -59,11 +62,17 @@ private val CHARSETS = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun FontViewerScreen(path: String, onBack: () -> Unit) {
-    val file = remember(path) { File(path) }
-    val loaded by produceState<Result<LoadedFont>?>(null, path) {
+fun FontViewerScreen(item: FileItem, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val access = item.access
+    val cacheDir = remember { File(context.cacheDir, "media").apply { mkdirs() } }
+    val file = remember(item.path) { File(item.path) }
+    val loaded by produceState<Result<LoadedFont>?>(null, item.path) {
         value = withContext(Dispatchers.IO) {
-            runCatching { LoadedFont(FontInfoReader.read(file), FontFamily(Font(file))) }
+            runCatching {
+                val local = MediaFiles.readable(file, access, cacheDir)
+                LoadedFont(FontInfoReader.read(local), FontFamily(Font(local)))
+            }
         }
     }
     val defaultSample = stringResource(R.string.media_font_sample)

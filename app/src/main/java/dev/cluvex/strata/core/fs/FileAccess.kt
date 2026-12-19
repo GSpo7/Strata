@@ -21,6 +21,33 @@ interface FileAccess {
     fun openWriteChannel(file: File): SeekableByteChannel
 
     fun createSymlink(link: File, target: String)
+
+    /**
+     * Materializes a file so that it is readable by this process.
+     *
+     * The read path below (BitmapFactory, ExoPlayer, Coil, FontInfoReader, ...)
+     * always opens files in the app process, so a file under a restricted
+     * directory (Android/data, Android/obb) is unreadable even when this
+     * FileAccess can reach it through root or Shizuku. We therefore decide by
+     * the local process's readability: when the plain java.io.File is readable
+     * the original path is returned unchanged (no copy), otherwise the file is
+     * streamed through this FileAccess into cacheDir and the temporary copy is
+     * returned.
+     */
+    fun materialize(file: File, cacheDir: File): File {
+        val plain = java.io.File(file.path)
+        if (plain.canRead()) return plain
+
+        cacheDir.mkdirs()
+        val safeName = "vfs_${System.currentTimeMillis()}_${plain.name}"
+        val cached = java.io.File(cacheDir, safeName)
+        openInput(file).use { input ->
+            cached.outputStream().use { output ->
+                input.copyTo(output, 256 * 1024)
+            }
+        }
+        return cached
+    }
 }
 
 object LocalFileAccess : FileAccess {

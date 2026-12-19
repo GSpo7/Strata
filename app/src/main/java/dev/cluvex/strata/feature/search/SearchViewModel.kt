@@ -2,6 +2,7 @@ package dev.cluvex.strata.feature.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.search.NameMatchMode
 import dev.cluvex.strata.core.search.SearchEngine
 import dev.cluvex.strata.core.search.SearchEvent
@@ -13,13 +14,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 
 enum class TypeFilter { ALL, FILES, DIRS }
 
 data class SearchUiState(
     val root: String = "",
     val namePattern: String = "",
-    val nameMode: NameMatchMode = NameMatchMode.GLOB,
+    val nameMode: NameMatchMode = NameMatchMode.CONTAINS,
     val content: String = "",
     val contentRegex: Boolean = false,
     val caseSensitive: Boolean = false,
@@ -40,6 +42,17 @@ class SearchViewModel : ViewModel() {
 
     private var job: Job? = null
 
+    private var listDir: (suspend (String) -> List<FileItem>?)? = null
+    private var readFile: (suspend (FileItem) -> File)? = null
+
+    fun configure(
+        listDir: suspend (String) -> List<FileItem>?,
+        readFile: suspend (FileItem) -> File,
+    ) {
+        this.listDir = listDir
+        this.readFile = readFile
+    }
+
     fun initRoot(root: String) {
         if (_state.value.root.isEmpty()) _state.update { it.copy(root = root) }
     }
@@ -56,6 +69,8 @@ class SearchViewModel : ViewModel() {
     fun start() {
         val s = _state.value
         if (s.root.isEmpty()) return
+        val listDir = listDir ?: return
+        val readFile = readFile ?: return
         job?.cancel()
         val query = SearchQuery(
             root = s.root,
@@ -72,7 +87,7 @@ class SearchViewModel : ViewModel() {
         _state.update { it.copy(running = true, results = emptyList(), scanned = 0, finished = false, stoppedEarly = false) }
         job = viewModelScope.launch {
             val acc = ArrayList<SearchResult>()
-            SearchEngine.search(query).collect { event ->
+            SearchEngine.search(query, listDir, readFile).collect { event ->
                 when (event) {
                     is SearchEvent.Progress -> _state.update { it.copy(scanned = event.scanned) }
                     is SearchEvent.Found -> {

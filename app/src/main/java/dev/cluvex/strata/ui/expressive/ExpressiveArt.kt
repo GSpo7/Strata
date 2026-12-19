@@ -60,6 +60,8 @@ enum class Art(val resource: String) {
     WELCOME("art_welcome"),
     EMPTY_FOLDER("art_empty_folder"),
     EMPTY_BIN("art_empty_bin"),
+    UNKNOWN("art_unkown"),
+    WARNING("art_warning"),
 }
 
 @DrawableRes
@@ -67,6 +69,8 @@ fun Art.drawable(): Int = when (this) {
     Art.WELCOME -> R.drawable.art_welcome
     Art.EMPTY_FOLDER -> R.drawable.art_empty_folder
     Art.EMPTY_BIN -> R.drawable.art_empty_bin
+    Art.UNKNOWN -> R.drawable.art_unkown
+    Art.WARNING -> R.drawable.art_warning
 }
 
 enum class ArtTone { PRIMARY, SECONDARY, TERTIARY, ERROR }
@@ -129,6 +133,7 @@ fun ExpressiveHero(
     tone: ArtTone = ArtTone.PRIMARY,
     size: Dp = 112.dp,
     shapes: List<RoundedPolygon> = HeroShapes.calm,
+    tintArt: Boolean = true,
 ) {
     val colors = tone.colors()
     val moving = LocalAppearance.current.motion != MotionStyle.REDUCED
@@ -162,9 +167,11 @@ fun ExpressiveHero(
         }
         when {
             art != null -> {
-                val filter = remember(colors.deep, colors.light) {
-                    ColorFilter.colorMatrix(ColorMatrix(Duotone.matrix(colors.deep.toArgb(), colors.light.toArgb())))
-                }
+                val filter = if (tintArt) {
+                    remember(colors.deep, colors.light) {
+                        ColorFilter.colorMatrix(ColorMatrix(Duotone.matrix(colors.deep.toArgb(), colors.light.toArgb())))
+                    }
+                } else null
                 Image(painterResource(art.drawable()), contentDescription = null, modifier = bob.fillMaxSize(0.86f), colorFilter = filter)
             }
             picture != null -> Image(picture, contentDescription = null, modifier = bob.fillMaxSize(0.5f).clip(MaterialTheme.shapes.large))
@@ -254,11 +261,12 @@ fun ExpressiveEmptyState(
     maxHero: Dp = 168.dp,
     shapes: List<RoundedPolygon> = HeroShapes.calm,
     action: (@Composable () -> Unit)? = null,
+    tintArt: Boolean = true,
 ) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val hero = if (maxWidth == Dp.Infinity) maxHero else minOf(maxHero, maxWidth * 0.6f)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ExpressiveHero(art = art, icon = icon, tone = tone, size = hero, shapes = shapes)
+            ExpressiveHero(art = art, icon = icon, tone = tone, size = hero, shapes = shapes, tintArt = tintArt)
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,

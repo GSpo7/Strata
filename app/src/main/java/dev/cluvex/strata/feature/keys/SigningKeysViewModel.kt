@@ -2,6 +2,7 @@ package dev.cluvex.strata.feature.keys
 
 import android.app.Application
 import android.net.Uri
+import android.os.Environment
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,11 @@ import dev.cluvex.strata.core.apk.KeystoreFile
 import dev.cluvex.strata.core.apk.KeystoreFormat
 import dev.cluvex.strata.core.apk.SavedKeys
 import dev.cluvex.strata.core.fs.FsUtil
+import dev.cluvex.strata.core.fs.FileAccess
+import dev.cluvex.strata.core.fs.LocalFileAccess
+import dev.cluvex.strata.core.root.RootManager
+import dev.cluvex.strata.core.root.RootPaths
+import dev.cluvex.strata.core.shizuku.ShizukuManager
 import dev.cluvex.strata.core.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +64,15 @@ class SigningKeysViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private suspend fun accessFor(dir: String, write: Boolean): FileAccess {
+        val root = android.os.Environment.getExternalStorageDirectory().path
+        val needsPrivileged = withContext(Dispatchers.IO) { RootPaths.needsRoot(File(dir), root, write) }
+        if (!needsPrivileged) return LocalFileAccess
+        RootManager.access()?.let { return it }
+        ShizukuManager.access()?.let { return it }
+        return LocalFileAccess
+    }
+
     fun generate(name: String, identity: KeyIdentity) = work {
         vault.save(name, KeyStoreFactory.generateKey(identity))
         tr(R.string.keys_generated, name)
@@ -71,8 +86,10 @@ class SigningKeysViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val saved = vault.list().first { it.id == id }
             val bytes = KeystoreFile.export(format, listOf(alias to vault.load(id)), storePassword, keyPassword)
-            val out = FsUtil.uniqueSibling(File(dir, "${safe(saved.name)}.${format.extension}"), isDirectory = false)
-            out.writeBytes(bytes)
+            val access = accessFor(dir, write = true)
+            val dirFile = access.file(dir)
+            val out = FsUtil.uniqueSibling(access.child(dirFile, "${safe(saved.name)}.${format.extension}"), isDirectory = false, access = access)
+            access.openOutput(out).use { it.write(bytes) }
             _state.update { it.copy(created = out.path) }
             tr(R.string.keys_saved_file, out.name)
         } finally {
@@ -84,11 +101,15 @@ class SigningKeysViewModel(app: Application) : AndroidViewModel(app) {
     fun exportPk8(id: String, dir: String) = work {
         val saved = vault.list().first { it.id == id }
         val key = vault.load(id)
+        val access = accessFor(dir, write = true)
+        val dirFile = access.file(dir)
         val base = generateSequence(1) { it + 1 }.map { n -> if (n == 1) safe(saved.name) else "${safe(saved.name)} ($n)" }
-            .first { !File(dir, "$it.pk8").exists() && !File(dir, "$it.x509.pem").exists() }
-        File(dir, "$base.pk8").writeBytes(KeystoreFile.pk8(key))
-        File(dir, "$base.x509.pem").writeText(KeystoreFile.x509Pem(key))
-        _state.update { it.copy(created = File(dir, "$base.pk8").path) }
+            .first { !FsUtil.exists(access.child(dirFile, "$it.pk8"), access) && !FsUtil.exists(access.child(dirFile, "$it.x509.pem"), access) }
+        val pk8 = access.child(dirFile, "$base.pk8")
+        val pem = access.child(dirFile, "$base.x509.pem")
+        access.openOutput(pk8).use { it.write(KeystoreFile.pk8(key)) }
+        access.openOutput(pem).use { it.write(KeystoreFile.x509Pem(key).toByteArray()) }
+        _state.update { it.copy(created = pk8.path) }
         tr(R.string.keys_saved_pk8, base)
     }
 

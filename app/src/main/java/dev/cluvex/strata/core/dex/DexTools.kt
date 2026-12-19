@@ -7,6 +7,9 @@ import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.immutable.ImmutableDexFile
 import com.googlecode.d2j.dex.Dex2jar
+import com.googlecode.d2j.reader.BaseDexFileReader
+import com.googlecode.d2j.reader.DexFileReader
+import com.googlecode.d2j.visitors.DexFileVisitor
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.archive.ZipEditor
 import dev.cluvex.strata.core.build.BuildListener
@@ -15,8 +18,10 @@ import dev.cluvex.strata.core.fs.FsUtil
 import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.i18n.trPlural
 import java.io.File
+import java.nio.file.Paths
 import java.io.IOException
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 data class DexClass(val type: String) {
@@ -40,11 +45,13 @@ object DexTools {
 
     fun dexToJar(input: File, output: File, log: BuildListener = BuildListener.NONE) {
         val classesDir = File(output.parentFile, output.nameWithoutExtension + ".d2j-${System.nanoTime()}")
+        val tempDir = File(output.parentFile, ".dex-${System.nanoTime()}")
         try {
             classesDir.mkdirs()
+            tempDir.mkdirs()
             log.step(tr(R.string.dex_step_dex2jar))
             log.info("${input.name} · ${BuildRun.size(input.length())}")
-            Dex2jar.from(input).topoLogicalSort().skipDebug(false).doTranslate(classesDir.toPath())
+            translateToClasses(input, classesDir, tempDir, log)
             val files = classesDir.walkTopDown().filter { it.isFile }.toList()
             log.info(trPlural(R.plurals.dex_class_files, files.size, BuildRun.number(files.size)))
             log.step(tr(R.string.build_step_write, output.name))
@@ -57,11 +64,80 @@ object DexTools {
                 }
             }
             log.info(BuildRun.size(output.length()))
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             output.delete()
+            if (e is VirtualMachineError && e !is OutOfMemoryError) throw e
             throw IOException(tr(R.string.dex_to_jar_failed, e.message ?: e.javaClass.simpleName), e)
         } finally {
             FsUtil.deleteRecursively(classesDir)
+            FsUtil.deleteRecursively(tempDir)
+        }
+    }
+
+    private fun translateToClasses(input: File, classesDir: File, tempDir: File, log: BuildListener) {
+        val dexNames = runCatching {
+            ZipFile(input).use { zip ->
+                zip.entries().asSequence()
+                    .filter { !it.isDirectory && it.name.endsWith(".dex", ignoreCase = true) }
+                    .map { it.name }
+                    .toList()
+            }
+        }.getOrDefault(emptyList())
+        if (dexNames.isEmpty()) {
+            translateDex(input, classesDir, log)
+            return
+        }
+        ZipFile(input).use { zip ->
+            for ((index, name) in dexNames.withIndex()) {
+                val temp = File(tempDir, "classes-$index.dex")
+                zip.getInputStream(zip.getEntry(name)).use { inputStream ->
+                    temp.outputStream().buffered().use { outputStream -> inputStream.copyTo(outputStream) }
+                }
+                translateDex(temp, classesDir, log)
+                temp.delete()
+                System.gc()
+            }
+        }
+    }
+
+    private fun translateDex(dex: File, classesDir: File, log: BuildListener) {
+        val reader = DexFileReader(dex)
+        val total = reader.classSize
+        if (total <= 0) return
+        var start = 0
+        while (start < total) {
+            val end = minOf(total, start + 1000)
+            Dex2jar.from(SliceDexReader(reader, start, end))
+                .skipDebug(true)
+                .doTranslate(Paths.get(classesDir.path))
+            log.progress(end, total)
+            start = end
+            System.gc()
+        }
+    }
+
+    private class SliceDexReader(
+        private val delegate: DexFileReader,
+        private val from: Int,
+        private val to: Int,
+    ) : BaseDexFileReader {
+        override fun getDexVersion(): Int = delegate.dexVersion
+
+        override fun accept(visitor: DexFileVisitor) {
+            delegate.accept(visitor, from, to)
+        }
+
+        override fun getClassNames(): List<String> = delegate.classNames.subList(from, to)
+
+        override fun accept(visitor: DexFileVisitor, start: Int) {
+            val s = maxOf(start, from)
+            if (s < to) delegate.accept(visitor, s, to)
+        }
+
+        override fun accept(visitor: DexFileVisitor, start: Int, end: Int) {
+            val s = maxOf(start, from)
+            val e = minOf(end, to)
+            if (s < e) delegate.accept(visitor, s, e)
         }
     }
 

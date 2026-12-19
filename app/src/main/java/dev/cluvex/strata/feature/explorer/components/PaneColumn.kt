@@ -1,5 +1,8 @@
 package dev.cluvex.strata.feature.explorer.components
 
+import dev.cluvex.strata.core.model.Pane
+import dev.cluvex.strata.core.fs.RESTRICTED_ANDROID_DIR
+import dev.cluvex.strata.core.fs.isRestrictedAndroidDir
 import dev.cluvex.strata.ui.asPath
 import dev.cluvex.strata.ui.isolated
 import androidx.compose.animation.AnimatedContent
@@ -45,6 +48,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +71,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.layout.boundsInRoot
@@ -88,7 +93,6 @@ import dev.cluvex.strata.core.fs.DropKind
 import dev.cluvex.strata.core.fs.DropRules
 import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.model.ViewMode
-import dev.cluvex.strata.feature.explorer.Pane
 import dev.cluvex.strata.feature.explorer.dnd.DragSession
 import dev.cluvex.strata.feature.explorer.dnd.DropHalo
 import dev.cluvex.strata.feature.explorer.dnd.DropLook
@@ -109,6 +113,10 @@ import dev.cluvex.strata.ui.expressive.ArtTone
 import dev.cluvex.strata.ui.expressive.ExpressiveEmptyState
 import dev.cluvex.strata.ui.expressive.HeroShapes
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalContext
+import dev.cluvex.strata.core.fs.ownAppDirsInRestricted
 
 private data class FolderPage(
     val path: String,
@@ -143,7 +151,7 @@ fun PaneColumn(
     val motion = MaterialTheme.motionScheme
     val activate by rememberUpdatedState(onActivate)
     val scrollMemory = remember { HashMap<String, Pair<Int, Int>>() }
-    val drag = LocalFileDrag.current
+    val drag = LocalFileDrag.current?.takeUnless { state.blocking }
     val paneKey = "pane:${pane.ordinal}"
     val paneHover = drag?.hover?.key == paneKey
     val paneGlow by animateFloatAsState(if (paneHover) 1f else 0f, motion.defaultSpatialSpec(), label = "paneGlow")
@@ -178,7 +186,7 @@ fun PaneColumn(
             display = displayPath,
             rootPath = rootPath,
             highlighted = isActive && showActive,
-            loading = state.loading,
+            loading = state.loading && state.blocking,
             viaRoot = state.viaRoot,
             readOnly = state.readOnly,
             onLongPress = onJumpTo,
@@ -194,35 +202,68 @@ fun PaneColumn(
             reveal = state.reveal,
             revealSeq = state.revealSeq,
         )
-        AnimatedContent(
-            targetState = page,
-            contentKey = { it.path },
-            transitionSpec = {
-                val dir = targetState.direction
-                if (dir == NavDirection.FORWARD || dir == NavDirection.BACK) {
-                    val sign = (if (dir == NavDirection.FORWARD) 1 else -1) * (if (rtl) -1 else 1)
-                    (slideInHorizontally(motion.defaultSpatialSpec()) { w -> sign * w / 3 } + fadeIn(motion.defaultEffectsSpec()))
-                        .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { w -> -sign * w / 3 } + fadeOut(motion.fastEffectsSpec()))
-                } else {
-                    fadeIn(motion.defaultEffectsSpec()).togetherWith(fadeOut(motion.fastEffectsSpec()))
-                }.using(SizeTransform(clip = true))
-            },
-            label = "folderPage",
-            modifier = Modifier.fillMaxSize().clipToBounds(),
-        ) { folder ->
-            val selected = if (folder.path == state.path) state.selected else emptySet()
-            FolderList(
-                folder = folder,
-                selected = selected,
-                scrollMemory = scrollMemory,
-                refreshing = state.loading && folder.path == state.path,
-                onRefresh = onRefresh,
-                onUp = onUp,
-                onOpen = onOpen,
-                onToggleSelect = onToggleSelect,
-                onItemMenu = onItemMenu,
-                pane = pane,
-                drag = drag,
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            AnimatedContent(
+                targetState = page,
+                contentKey = { it.path },
+                transitionSpec = {
+                    val dir = targetState.direction
+                    if (dir == NavDirection.FORWARD || dir == NavDirection.BACK) {
+                        val sign = (if (dir == NavDirection.FORWARD) 1 else -1) * (if (rtl) -1 else 1)
+                        (slideInHorizontally(motion.defaultSpatialSpec()) { w -> sign * w / 3 } + fadeIn(motion.defaultEffectsSpec()))
+                            .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { w -> -sign * w / 3 } + fadeOut(motion.fastEffectsSpec()))
+                    } else {
+                        fadeIn(motion.defaultEffectsSpec()).togetherWith(fadeOut(motion.fastEffectsSpec()))
+                    }.using(SizeTransform(clip = true))
+                },
+                label = "folderPage",
+                modifier = Modifier.fillMaxSize().clipToBounds(),
+            ) { folder ->
+                val selected = if (folder.path == state.path) state.selected else emptySet()
+                FolderList(
+                    folder = folder,
+                    selected = selected,
+                    scrollMemory = scrollMemory,
+                    refreshing = false,
+                    onRefresh = onRefresh,
+                    onUp = onUp,
+                    onOpen = onOpen,
+                    onToggleSelect = onToggleSelect,
+                    onItemMenu = onItemMenu,
+                    pane = pane,
+                    drag = drag,
+                    scrollBarEnabled = !state.loading,
+                )
+            }
+        }
+    }
+    if (state.blocking) {
+        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(if (dark) Color.White.copy(alpha = 0.45f) else Color.Gray.copy(alpha = 0.45f))
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent().changes.forEach { it.consume() }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            LoadingIndicator(Modifier.size(72.dp))
+        }
+        Box(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
+            PathHeader(
+                path = state.path,
+                display = displayPath,
+                rootPath = rootPath,
+                highlighted = isActive && showActive,
+                loading = state.loading && state.blocking,
+                viaRoot = state.viaRoot,
+                readOnly = state.readOnly,
+                onLongPress = onJumpTo,
             )
         }
     }
@@ -266,15 +307,19 @@ private fun FolderList(
     onItemMenu: (FileItem) -> Unit,
     pane: Pane,
     drag: FileDragState?,
+    scrollBarEnabled: Boolean = true,
 ) {
     if (LocalSettings.current.list.viewMode == ViewMode.GRID) {
-        FolderGrid(folder, selected, scrollMemory, refreshing, onRefresh, onUp, onOpen, onToggleSelect, onItemMenu, pane, drag)
+        FolderGrid(folder, selected, scrollMemory, refreshing, onRefresh, onUp, onOpen, onToggleSelect, onItemMenu, pane, drag, scrollBarEnabled)
         return
     }
     val motion = MaterialTheme.motionScheme
     val hasParent = folder.path != "/"
     val offset = if (hasParent) 1 else 0
     val saved = scrollMemory[folder.path]
+    val hasApkInDir = remember(folder.path, folder.items) {
+        folder.items.any { !it.isDirectory && (it.name.endsWith(".apk", ignoreCase = true) || it.name.endsWith(".apk.1", ignoreCase = true)) }
+    }
     val cameFromIndex = folder.cameFrom?.let { from -> folder.items.indexOfFirst { it.path == from } } ?: -1
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = saved?.first ?: (cameFromIndex + offset - 2).coerceAtLeast(0),
@@ -327,6 +372,7 @@ private fun FolderList(
     DisposableEffect(drag, listState) {
         onDispose { if (drag?.scrollers?.get(pane.ordinal)?.owner === listState) drag.scrollers.remove(pane.ordinal) }
     }
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -341,7 +387,7 @@ private fun FolderList(
             }
         }
         if (folder.items.isEmpty()) {
-            item(key = "empty", contentType = "empty") { EmptyFolder(folder.error) }
+            item(key = "empty", contentType = "empty") { EmptyFolder(folder.error, folder.path, onOpen) }
         }
         items(folder.items, key = { it.path }, contentType = { "file" }) { item ->
             FileRow(
@@ -349,7 +395,8 @@ private fun FolderList(
                 selected = item.path in selected,
                 flashKey = if (item.path in flash.paths) flash.seq else 0,
                 flashPulses = flash.pulses,
-                showThumbnail = !folder.viaRoot && !RemoteUri.isRemote(folder.path),
+                showThumbnail = !RemoteUri.isRemote(folder.path),
+                hasApkInDir = hasApkInDir,
                 onClick = { if (selecting) onToggleSelect(item) else onOpen(item) },
                 onLongClick = { onItemMenu(item) },
                 onIconClick = { onToggleSelect(item) },
@@ -362,6 +409,8 @@ private fun FolderList(
                 onDragStart = links.start(item),
             )
         }
+    }
+    ListScrollBar(listState, Modifier.align(Alignment.CenterEnd), scrollBarEnabled)
     }
     }
 }
@@ -380,11 +429,15 @@ private fun FolderGrid(
     onItemMenu: (FileItem) -> Unit,
     pane: Pane,
     drag: FileDragState?,
+    scrollBarEnabled: Boolean = true,
 ) {
     val motion = MaterialTheme.motionScheme
     val hasParent = folder.path != "/"
     val offset = if (hasParent) 1 else 0
     val saved = scrollMemory[folder.path]
+    val hasApkInDir = remember(folder.path, folder.items) {
+        folder.items.any { !it.isDirectory && (it.name.endsWith(".apk", ignoreCase = true) || it.name.endsWith(".apk.1", ignoreCase = true)) }
+    }
     val cameFromIndex = folder.cameFrom?.let { from -> folder.items.indexOfFirst { it.path == from } } ?: -1
     val gridState = rememberLazyGridState(
         initialFirstVisibleItemIndex = saved?.first ?: (cameFromIndex + offset - 2).coerceAtLeast(0),
@@ -426,6 +479,7 @@ private fun FolderGrid(
         onDispose { if (drag?.scrollers?.get(pane.ordinal)?.owner === gridState) drag.scrollers.remove(pane.ordinal) }
     }
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 92.dp),
             state = gridState,
@@ -441,7 +495,7 @@ private fun FolderGrid(
                 item(key = PARENT_KEY, contentType = PARENT_KEY) { ParentTile(onClick = onUp, look = links.parent()) }
             }
             if (folder.items.isEmpty()) {
-                item(key = "empty", contentType = "empty", span = { GridItemSpan(maxLineSpan) }) { EmptyFolder(folder.error) }
+                item(key = "empty", contentType = "empty", span = { GridItemSpan(maxLineSpan) }) { EmptyFolder(folder.error, folder.path, onOpen) }
             }
             items(folder.items, key = { it.path }, contentType = { "file" }) { item ->
                 FileTile(
@@ -450,7 +504,8 @@ private fun FolderGrid(
                     selecting = selecting,
                     flashKey = if (item.path in flash.paths) flash.seq else 0,
                     flashPulses = flash.pulses,
-                    showThumbnail = !folder.viaRoot && !RemoteUri.isRemote(folder.path),
+                    showThumbnail = !RemoteUri.isRemote(folder.path),
+                    hasApkInDir = hasApkInDir,
                     onClick = { if (selecting) onToggleSelect(item) else onOpen(item) },
                     onLongClick = { onItemMenu(item) },
                     onIconClick = { onToggleSelect(item) },
@@ -463,6 +518,8 @@ private fun FolderGrid(
                     onDragStart = links.start(item),
                 )
             }
+        }
+        GridScrollBar(gridState, Modifier.align(Alignment.CenterEnd), scrollBarEnabled)
         }
     }
 }
@@ -580,6 +637,9 @@ private fun PathHeader(
                         .padding(horizontal = 5.dp, vertical = 1.dp),
                 )
             }
+            AnimatedVisibility(visible = loading, enter = fadeIn(motion.fastEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec())) {
+                CircularProgressIndicator(Modifier.padding(start = 6.dp).size(16.dp), strokeWidth = 2.dp)
+            }
             AnimatedVisibility(visible = readOnly, enter = fadeIn(motion.fastEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec())) {
                 Text(
                     stringResource(R.string.explorer_badge_read_only),
@@ -594,20 +654,74 @@ private fun PathHeader(
                         .testTag("read-only-badge"),
                 )
             }
-            AnimatedVisibility(visible = loading, enter = fadeIn(motion.fastEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec())) {
-                CircularProgressIndicator(Modifier.padding(start = 6.dp).size(16.dp), strokeWidth = 2.dp)
-            }
         }
     }
 }
 
 @Composable
-private fun EmptyFolder(error: String?) {
+private fun EmptyFolder(
+    error: String?,
+    path: String,
+    onOpen: (FileItem) -> Unit,
+) {
+    val context = LocalContext.current
+    val settings = LocalSettings.current
+    val restricted = error == RESTRICTED_ANDROID_DIR ||
+        (isRestrictedAndroidDir(path) && !settings.rootAccess && !settings.shizukuAccess)
     val modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp)
-    if (error != null) {
-        ExpressiveEmptyState(error, modifier, icon = Icons.Rounded.FolderOff, tone = ArtTone.ERROR, maxHero = 120.dp, shapes = HeroShapes.alert)
-    } else {
-        ExpressiveEmptyState(stringResource(R.string.explorer_empty_folder), modifier, art = Art.EMPTY_FOLDER, maxHero = 148.dp)
+    when {
+        restricted -> {
+            val ownDirs = remember(path) { ownAppDirsInRestricted(context, path) }
+            ExpressiveEmptyState(
+                title = stringResource(R.string.explorer_restricted_dir_title),
+                modifier = modifier,
+                art = Art.WARNING,
+                body = stringResource(R.string.explorer_restricted_dir_body),
+                maxHero = 168.dp,
+                tintArt = false,
+                tone = ArtTone.ERROR,
+                action = if (ownDirs.isEmpty()) null else {
+                    {
+                        Column(
+                            Modifier.fillMaxWidth().padding(top = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                stringResource(R.string.explorer_restricted_own_dirs),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 4.dp),
+                            )
+                            ownDirs.forEach { dir ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable(onClickLabel = dir.name) { onOpen(dir) }
+                                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.FolderOff,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        dir.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+            )
+        }
+        error != null -> ExpressiveEmptyState(error, modifier, icon = Icons.Rounded.FolderOff, tone = ArtTone.ERROR, maxHero = 120.dp, shapes = HeroShapes.alert)
+        else -> ExpressiveEmptyState(stringResource(R.string.explorer_empty_folder), modifier, art = Art.EMPTY_FOLDER, maxHero = 148.dp)
     }
 }
 

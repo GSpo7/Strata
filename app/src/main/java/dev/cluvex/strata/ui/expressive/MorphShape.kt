@@ -1,7 +1,18 @@
 package dev.cluvex.strata.ui.expressive
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -9,10 +20,15 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
+import dev.cluvex.strata.core.model.MotionStyle
+import dev.cluvex.strata.ui.theme.LocalAppearance
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -68,5 +84,72 @@ class MorphPainter {
     fun DrawScope.draw(morph: PolygonMorph, progress: Float, color: Color, rotation: Float = 0f, scale: Float = 1f, alpha: Float = 1f) {
         morph.fill(progress, size.width, size.height, rotation, scale, path, matrix)
         drawPath(path.asComposePath(), color, alpha = alpha)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+object LoaderShapes {
+    val cycle: List<RoundedPolygon> by lazy {
+        listOf(
+            MaterialShapes.Cookie4Sided,
+            MaterialShapes.Clover4Leaf,
+            MaterialShapes.Cookie6Sided,
+            MaterialShapes.SoftBurst,
+            MaterialShapes.Cookie9Sided,
+            MaterialShapes.Sunny,
+            MaterialShapes.Flower,
+        )
+    }
+}
+
+private fun smooth(from: Float, to: Float, x: Float): Float {
+    val t = ((x - from) / (to - from)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun MorphLoader(
+    modifier: Modifier = Modifier,
+    loaderSize: Dp = 64.dp,
+    color: Color = MaterialTheme.colorScheme.primaryContainer,
+    shapes: List<RoundedPolygon> = LoaderShapes.cycle,
+) {
+    val moving = LocalAppearance.current.motion != MotionStyle.REDUCED
+    val morphs = remember(shapes) { shapes.indices.map { Morph(shapes[it], shapes[(it + 1) % shapes.size]) } }
+    val bounds = remember(morphs) {
+        val out = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
+        for (m in morphs) {
+            val b = m.calculateMaxBounds()
+            out[0] = min(out[0], b[0])
+            out[1] = min(out[1], b[1])
+            out[2] = max(out[2], b[2])
+            out[3] = max(out[3], b[3])
+        }
+        out
+    }
+    val path = remember { android.graphics.Path() }
+    val matrix = remember { android.graphics.Matrix() }
+    val time = rememberInfiniteTransition().animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing)),
+    )
+    Canvas(modifier.size(loaderSize)) {
+        val t = if (moving) time.value else 0.5f
+        val phase = t * morphs.size
+        val index = floor(phase).toInt().mod(morphs.size)
+        val progress = smooth(0.6f, 1f, phase - floor(phase))
+        path.rewind()
+        morphs[index].toPath(progress, path)
+        val w = bounds[2] - bounds[0]
+        val h = bounds[3] - bounds[1]
+        val s = min(size.width / w, size.height / h) * 0.86f
+        matrix.setTranslate(-(bounds[0] + w / 2f), -(bounds[1] + h / 2f))
+        matrix.postScale(s, s)
+        matrix.postRotate(t * 360f)
+        matrix.postTranslate(size.width / 2f, size.height / 2f)
+        path.transform(matrix)
+        drawPath(path.asComposePath(), color)
     }
 }

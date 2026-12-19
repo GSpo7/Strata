@@ -1,8 +1,12 @@
 package dev.cluvex.strata.core.fs
 
 import dev.cluvex.strata.R
+import dev.cluvex.strata.core.data.PasswordStore
 import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.model.FileItem
+import dev.cluvex.strata.core.root.RootCommands
+import dev.cluvex.strata.core.root.RootFileAccess
+import dev.cluvex.strata.core.root.RootManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -90,8 +94,15 @@ object FileOperations {
         for (item in items) {
             currentCoroutineContext().ensureActive()
             emit(OpProgress.Running(item.name, done.toLong(), total.toLong(), done, total))
-            if (runCatching { FsUtil.deleteRecursively(access.file(item.path), access) }.getOrDefault(false)) done++
-            else failed += item.name
+            // Root deletes go through one `rm -rf` call instead of one remote
+            // IPC per entry, which is what makes large trees slow over the root fs.
+            val removed = access is RootFileAccess && RootManager.isGranted &&
+                runCatching { RootManager.exec("rm -rf -- ${RootCommands.quote(item.path)}").code == 0 }.getOrDefault(false)
+            val ok = removed || runCatching { FsUtil.deleteRecursively(access.file(item.path), access) }.getOrDefault(false)
+            if (ok) {
+                PasswordStore.forgetForFile(item.path)
+                done++
+            } else failed += item.name
         }
         emit(OpProgress.Finished(done, failed))
     }.flowOn(Dispatchers.IO)
@@ -148,23 +159,7 @@ object FileOperations {
         emit(OpProgress.Finished(created.size, failed, created = created))
     }.flowOn(Dispatchers.IO)
 
-    fun itemOf(f: File, access: FileAccess = LocalFileAccess): FileItem =
-        if (!access.isRoot) {
-            FileItem.of(f)
-        } else {
-            val dir = f.isDirectory
-            FileItem(
-                name = f.name,
-                path = f.absolutePath,
-                isDirectory = dir,
-                size = if (dir) 0L else f.length(),
-                lastModified = f.lastModified(),
-                isHidden = f.name.startsWith('.'),
-                canRead = f.canRead(),
-                canWrite = f.canWrite(),
-                isSymlink = access.isSymlink(f),
-            )
-        }
+    fun itemOf(f: File, access: FileAccess = LocalFileAccess): FileItem = FileItem.of(f, access)
 
     private fun transfer(
         items: List<FileItem>,

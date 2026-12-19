@@ -7,19 +7,27 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -36,6 +44,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -79,6 +88,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -102,6 +115,8 @@ import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.sound.UiSound
 import dev.cluvex.strata.core.termux.TermuxLanguages
 import dev.cluvex.strata.core.text.EditorLanguage
+import dev.cluvex.strata.core.text.mtsx.MtsxCatalog
+import dev.cluvex.strata.core.text.EncodingChoice
 import dev.cluvex.strata.core.text.LineEnding
 import dev.cluvex.strata.core.text.TextEncoding
 import dev.cluvex.strata.core.util.Formatters
@@ -117,8 +132,10 @@ import java.nio.charset.Charset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.app.Activity
+import android.content.Context
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
@@ -137,6 +154,7 @@ private sealed interface EditorDialog {
     data object LineEndings : EditorDialog
     data object TextSize : EditorDialog
     data object Leave : EditorDialog
+    data object Stats : EditorDialog
     data class PickColor(val at: CursorColor?) : EditorDialog
     data class ProcessText(val selection: EditorSelection) : EditorDialog
 }
@@ -160,6 +178,10 @@ fun TextEditorScreen(
     vm: TextEditorViewModel = viewModel(),
 ) {
     val context = LocalContext.current
+    fun hideKeyboard() {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow((context as? Activity)?.window?.decorView?.windowToken, 0)
+    }
     val state by vm.state.collectAsStateWithLifecycle()
     val controller = remember { EditorController() }
     val snackbar = remember { SnackbarHostState() }
@@ -203,7 +225,10 @@ fun TextEditorScreen(
         }
     }
     DisposableEffect(Unit) {
-        onDispose { vm.stash(controller.text()) }
+        onDispose {
+            hideKeyboard()
+            vm.stash(controller.text())
+        }
     }
     val dark = isDarkBackground(colors.surface)
     val themeId = if (prefs.theme == "auto") autoThemeId(dark) else prefs.theme
@@ -216,15 +241,16 @@ fun TextEditorScreen(
             controller.setColorScheme(StrataColorScheme(ThemeRegistry.getInstance(), model, chrome))
         }
     }
-    LaunchedEffect(state.language?.scopeName, controller.editor) {
+    LaunchedEffect(state.language?.scopeName, controller.editor, themeId) {
         if (controller.editor == null) return@LaunchedEffect
-        val scope = state.language?.scopeName
-        val language = if (scope == null) {
-            EmptyLanguage()
-        } else {
-            withContext(Dispatchers.Default) { runCatching { TextMateEngine.language(scope) }.getOrNull() } ?: EmptyLanguage()
+        val language = state.language
+        val resolved: io.github.rosemoe.sora.lang.Language = when {
+            language == null -> EmptyLanguage()
+            else -> withContext(Dispatchers.Default) {
+                runCatching { TextMateEngine.language(language.scopeName) }.getOrNull()
+            } ?: EmptyLanguage()
         }
-        onMain { controller.setLanguage(language) }
+        onMain { controller.setLanguage(resolved) }
     }
     LaunchedEffect(prefs.wordWrap, controller.editor) { onMain { controller.setWordWrap(prefs.wordWrap) } }
     LaunchedEffect(prefs.lineNumbers, controller.editor) { onMain { controller.setLineNumbers(prefs.lineNumbers) } }
@@ -237,7 +263,7 @@ fun TextEditorScreen(
         when {
             finding -> { finding = false; controller.stopSearch() }
             state.dirty && !state.readOnly -> dialog = EditorDialog.Leave
-            else -> onBack()
+            else -> { hideKeyboard(); onBack() }
         }
     }
     BackHandler { leave() }
@@ -248,23 +274,7 @@ fun TextEditorScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = ::leave) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.common_back)) } },
-                title = {
-                    Column {
-                        Text(
-                            state.name + if (state.dirty) " ●" else "",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            statusLine(state, controller),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+                title = {},
                 actions = {
                     IconButton(onClick = controller::undo, enabled = controller.canUndo && !state.readOnly) {
                         Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = stringResource(R.string.editor_undo))
@@ -326,6 +336,35 @@ fun TextEditorScreen(
                 .consumeWindowInsets(padding)
                 .imePadding(),
         ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { dialog = EditorDialog.Stats }
+                    .testTag("editor-stats"),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            state.name + if (state.dirty) " ●" else "",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            statusLine(state, controller),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                }
+            }
             AnimatedVisibility(finding, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 FindBar(controller, readOnly = state.readOnly, onClose = { finding = false; controller.stopSearch() })
             }
@@ -343,6 +382,8 @@ fun TextEditorScreen(
                 }
                 if (state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                } else {
+                    ScrollProgressOverlay(controller, enabled = !state.loading)
                 }
             }
             if (state.paged) {
@@ -416,10 +457,19 @@ fun TextEditorScreen(
         )
         EditorDialog.Syntax -> {
             val plainText = stringResource(R.string.editor_plain_text)
+            val mtsx = dev.cluvex.strata.core.text.MtsxLanguages.all()
+            val builtin = mtsx + TextMateEngine.catalog.languages
+            val extended = dev.cluvex.strata.core.text.StgxRegistry.allEntries()
+                .filter { it.grammar.highlight }
+                .map {
+                    EditorLanguage(it.grammar.name, it.scope)
+            }
+            val options = listOf<EditorLanguage?>(null) + builtin + extended
+            val selected = options.firstOrNull { it?.scopeName == state.language?.scopeName }
             ChoiceDialog(
                 title = stringResource(R.string.editor_syntax),
-                options = listOf<EditorLanguage?>(null) + TextMateEngine.catalog.languages,
-                selected = state.language,
+                options = options,
+                selected = selected,
                 label = { it?.label ?: plainText },
                 onSelect = { vm.setLanguage(it); dialog = EditorDialog.None },
                 onDismiss = { dialog = EditorDialog.None },
@@ -438,9 +488,13 @@ fun TextEditorScreen(
         }
         EditorDialog.Encoding -> EncodingDialog(
             current = state.charset,
+            currentLabel = state.charsetLabel,
             dirty = state.dirty,
-            onReopen = { cs -> vm.load(path, rootEnabled, charset = cs); dialog = EditorDialog.None },
-            onSaveAs = { cs -> vm.setSaveCharset(cs); dialog = EditorDialog.None },
+            onReopen = { choice ->
+                vm.load(path, rootEnabled, charset = choice.charset, charsetLabel = choice.label)
+                dialog = EditorDialog.None
+            },
+            onSaveAs = { choice -> vm.setSaveCharset(choice); dialog = EditorDialog.None },
             onDismiss = { dialog = EditorDialog.None },
         )
         EditorDialog.LineEndings -> {
@@ -467,6 +521,27 @@ fun TextEditorScreen(
             onSize = { onPrefs(prefs.copy(textSize = it)) },
             onDismiss = { dialog = EditorDialog.None },
         )
+        EditorDialog.Stats -> AlertDialog(
+            onDismissRequest = { dialog = EditorDialog.None },
+            title = { Text(stringResource(R.string.editor_stats_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        state.path,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        statusLine(state, controller),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { dialog = EditorDialog.None }) { Text(stringResource(R.string.common_close)) }
+            },
+        )
         EditorDialog.Leave -> ExpressiveDialog(
             onDismissRequest = { dialog = EditorDialog.None },
             title = stringResource(R.string.common_unsaved_changes),
@@ -476,11 +551,11 @@ fun TextEditorScreen(
             sound = UiSound.ATTENTION,
             text = { Text(stringResource(R.string.editor_save_before_closing, state.name)) },
             confirmButton = {
-                TextButton(onClick = { dialog = EditorDialog.None; save { onBack() } }) { Text(stringResource(R.string.common_save)) }
+                TextButton(onClick = { dialog = EditorDialog.None; hideKeyboard(); save { onBack() } }) { Text(stringResource(R.string.common_save)) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { dialog = EditorDialog.None; onBack() }) {
+                    TextButton(onClick = { dialog = EditorDialog.None; hideKeyboard(); onBack() }) {
                         Text(stringResource(R.string.common_discard), color = MaterialTheme.colorScheme.error)
                     }
                     TextButton(onClick = { dialog = EditorDialog.None }) { Text(stringResource(R.string.common_cancel)) }
@@ -508,8 +583,8 @@ fun TextEditorScreen(
     if (state.encodingProblem) {
         AlertDialog(
             onDismissRequest = vm::dismissEncodingProblem,
-            title = { Text(stringResource(R.string.editor_cant_save_as, state.charset.displayName())) },
-            text = { Text(stringResource(R.string.editor_cant_encode, state.charset.displayName())) },
+            title = { Text(stringResource(R.string.editor_cant_save_as, state.charsetLabel)) },
+            text = { Text(stringResource(R.string.editor_cant_encode, state.charsetLabel)) },
             confirmButton = {
                 TextButton(onClick = { vm.setSaveCharset(Charsets.UTF_8); save() }) { Text(stringResource(R.string.editor_save_as_utf8)) }
             },
@@ -521,10 +596,116 @@ fun TextEditorScreen(
 private suspend fun onMain(block: () -> Unit) = withContext(Dispatchers.Main.immediate) { block() }
 
 @Composable
+private fun ScrollProgressOverlay(controller: EditorController, enabled: Boolean = true) {
+    Box(Modifier.fillMaxSize()) {
+        if (controller.scrollMaxY > 0) {
+            VerticalProgressBar(controller, enabled, Modifier.align(Alignment.CenterEnd))
+        }
+        if (controller.scrollMaxX > 0) {
+            HorizontalProgressBar(controller, enabled, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+private val SCROLL_BAR_INSET = 10.dp
+private const val SCROLL_BAR_THUMB_FRACTION = 0.12f
+
+@Composable
+private fun VerticalProgressBar(controller: EditorController, enabled: Boolean, modifier: Modifier) {
+    val track = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+    val thumb = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+    Canvas(
+        modifier
+            .fillMaxHeight()
+            .width(20.dp)
+            .pointerInput(controller, enabled) {
+                awaitEachGesture {
+                    if (!enabled) return@awaitEachGesture
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    fun move(y: Float) {
+                        val inset = SCROLL_BAR_INSET.toPx()
+                        val height = size.height.toFloat()
+                        val thumbHeight = maxOf(height * SCROLL_BAR_THUMB_FRACTION, 4.dp.toPx())
+                        val usable = (height - inset * 2 - thumbHeight).coerceAtLeast(1f)
+                        controller.scrollToFraction(((y - inset - thumbHeight / 2f) / usable).coerceIn(0f, 1f), controller.scrollFractionX)
+                    }
+                    move(down.position.y)
+                    drag(down.id) { change ->
+                        move(change.position.y)
+                        change.consume()
+                    }
+                }
+            },
+    ) {
+        val thickness = 3.dp.toPx()
+        val inset = SCROLL_BAR_INSET.toPx()
+        val x = (size.width - thickness) / 2f
+        val trackHeight = size.height - inset * 2f
+        drawRoundRect(track, Offset(x, inset), Size(thickness, trackHeight), CornerRadius(thickness / 2f))
+        val thumbHeight = maxOf(trackHeight * SCROLL_BAR_THUMB_FRACTION, thickness)
+        val fraction = controller.scrollFractionY
+        drawRoundRect(
+            thumb,
+            Offset(x, inset + (trackHeight - thumbHeight) * fraction),
+            Size(thickness, thumbHeight),
+            CornerRadius(thickness / 2f),
+        )
+    }
+}
+
+@Composable
+private fun HorizontalProgressBar(controller: EditorController, enabled: Boolean, modifier: Modifier) {
+    val track = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+    val thumb = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(20.dp)
+            .pointerInput(controller, enabled) {
+                awaitEachGesture {
+                    if (!enabled) return@awaitEachGesture
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    fun move(x: Float) {
+                        val inset = SCROLL_BAR_INSET.toPx()
+                        val width = size.width.toFloat()
+                        val thumbWidth = maxOf(width * SCROLL_BAR_THUMB_FRACTION, 4.dp.toPx())
+                        val usable = (width - inset * 2 - thumbWidth).coerceAtLeast(1f)
+                        controller.scrollToFraction(controller.scrollFractionY, ((x - inset - thumbWidth / 2f) / usable).coerceIn(0f, 1f))
+                    }
+                    move(down.position.x)
+                    drag(down.id) { change ->
+                        move(change.position.x)
+                        change.consume()
+                    }
+                }
+            },
+    ) {
+        val thickness = 3.dp.toPx()
+        val inset = SCROLL_BAR_INSET.toPx()
+        val y = size.height - inset - thickness
+        val trackWidth = size.width - inset * 2f
+        drawRoundRect(track, Offset(inset, y), Size(trackWidth, thickness), CornerRadius(thickness / 2f))
+        val thumbWidth = maxOf(trackWidth * SCROLL_BAR_THUMB_FRACTION, thickness)
+        val fraction = controller.scrollFractionX
+        drawRoundRect(
+            thumb,
+            Offset(inset + (trackWidth - thumbWidth) * fraction, y),
+            Size(thumbWidth, thickness),
+            CornerRadius(thickness / 2f),
+        )
+    }
+}
+
+@Composable
 private fun statusLine(state: EditorUiState, controller: EditorController): String = buildList {
     if (!state.loading && !state.tooLarge) add(stringResource(R.string.editor_status_position, controller.line + state.pageFirstLine, controller.column))
     if (state.paged) add(stringResource(R.string.editor_status_page, state.page + 1, state.pageCount))
-    add(state.charset.displayName() + if (state.bom) " BOM" else "")
+    if (!state.loading && !state.tooLarge) {
+        val lines = if (state.paged) state.totalLines else controller.lineCount.toLong()
+        add(stringResource(R.string.editor_status_lines, lines))
+        add(Formatters.size(state.size))
+    }
+    add(state.charsetLabel + if (state.bom) " BOM" else "")
     add(state.lineEnding.label)
     add(state.language?.label ?: stringResource(R.string.editor_plain_text))
     if (state.readOnly) add(stringResource(R.string.editor_read_only))
@@ -793,9 +974,10 @@ private fun <T> ChoiceDialog(
 @Composable
 private fun EncodingDialog(
     current: Charset,
+    currentLabel: String,
     dirty: Boolean,
-    onReopen: (Charset) -> Unit,
-    onSaveAs: (Charset) -> Unit,
+    onReopen: (EncodingChoice) -> Unit,
+    onSaveAs: (EncodingChoice) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var saveMode by remember { mutableStateOf(false) }
@@ -817,17 +999,18 @@ private fun EncodingDialog(
                     )
                 }
                 Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
-                    TextEncoding.choices.forEach { cs ->
+                    TextEncoding.choices.forEach { choice ->
+                        val selected = choice.label == currentLabel
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .selectable(selected = cs == current, role = Role.RadioButton, onClick = { if (saveMode) onSaveAs(cs) else onReopen(cs) })
+                                .selectable(selected = selected, role = Role.RadioButton, onClick = { if (saveMode) onSaveAs(choice) else onReopen(choice) })
                                 .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = cs == current, onClick = null)
-                            Text(cs.displayName(), modifier = Modifier.padding(start = 8.dp))
+                            RadioButton(selected = selected, onClick = null)
+                            Text(choice.label, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }

@@ -34,6 +34,8 @@
     <string name="editor_cant_encode">文本包含 %1$s 无法存储的字符。改为以 UTF-8 保存吗？</string>
     <string name="editor_save_as_utf8">以 UTF-8 保存</string>
     <string name="editor_status_position">行 %1$d，列 %2$d</string>
+    <string name="editor_stats_title">文件信息</string>
+    <string name="editor_status_lines">%1$d 行</string>
     <string name="editor_status_page">第 %1$d/%2$d 页</string>
     <string name="editor_read_only">只读</string>
     <string name="editor_preview">预览</string>
@@ -159,6 +161,11 @@
     <string name="markdown_anchor_unsupported">暂不支持页内链接</string>
     <string name="markdown_link_unsupported">无法打开此链接：%1$s</string>
     <string name="markdown_preview">Markdown 预览</string>
+    <string name="markdown_outline">目录</string>
+    <string name="markdown_outline_empty">暂无标题</string>
+    <string name="markdown_text_size">文字大小</string>
+    <string name="markdown_text_smaller">缩小</string>
+    <string name="markdown_text_larger">放大</string>
     <string name="markdown_open_in_editor">在编辑器中打开</string>
     <string name="markdown_remote_image">远程图片（未加载）</string>
     <string name="markdown_too_large">文件过大，无法预览（%1$d MB），请在编辑器中打开</string>

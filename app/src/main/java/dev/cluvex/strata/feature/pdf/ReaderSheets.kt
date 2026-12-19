@@ -1,5 +1,6 @@
 package dev.cluvex.strata.feature.pdf
 
+import dev.cluvex.strata.core.util.primaryLocale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -199,7 +200,7 @@ private fun pdfDate(raw: String, locale: Locale): String {
 
 @Composable
 fun InfoDialog(title: String, path: String?, meta: PdfMeta, pageCount: Int, width: Float, height: Float, onDismiss: () -> Unit) {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = LocalConfiguration.current.primaryLocale()
     val yes = stringResource(R.string.common_yes)
     val no = stringResource(R.string.common_no)
     val rows = buildList {

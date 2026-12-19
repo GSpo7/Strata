@@ -26,6 +26,8 @@
     <string name="apk_checking_signature">正在检查签名…</string>
     <string name="apk_cloning_progress">正在克隆 APK（新包名，重新签名）…</string>
     <string name="apk_installing_root">正在通过 Root 权限安装…</string>
+    <string name="apk_installing_shizuku">正在通过 Shizuku 安装…</string>
+    <string name="apk_installing_dhizuku">正在通过 Dhizuku（设备所有者）安装…</string>
     <string name="apk_waiting_installer">正在等待系统安装程序…</string>
     <string name="apk_function">功能</string>
     <string name="apk_clone_coexist">克隆 APK（应用共存）</string>
@@ -265,4 +267,27 @@
     <plurals name="keys_entries">
         <item quantity="other">%d 个条目</item>
     </plurals>
+    <string name="install_reason_root_denied">未获取 Root 授权</string>
+    <string name="install_reason_shizuku_not_running">Shizuku 服务未运行</string>
+    <string name="install_reason_shizuku_not_installed">Shizuku 未安装</string>
+    <string name="install_reason_shizuku_denied">未授予 Shizuku 权限</string>
+    <string name="install_reason_dhizuku_unavailable">Dhizuku 未安装或未激活</string>
+    <string name="install_reason_dhizuku_android">Dhizuku 需要 Android 8.0 及以上</string>
+    <string name="install_reason_dhizuku_denied">未授予 Dhizuku 权限</string>
+    <string name="install_reason_dhizuku_blocked">未授予 Dhizuku 权限</string>
+    <string name="apps_control_lift_hint">如果解控失败，请逐个权限尝试或使用自动模式。</string>
+    <string name="apps_permission_title">应用列表访问权限</string>
+    <string name="apps_permission_message">Strata 需要访问已安装应用才能显示和管理它们。如果列表为空或不完整，请在系统设置中允许应用列表访问。</string>
+    <string name="apps_permission_exit">退出</string>
+    <string name="apps_permission_reapply">重新申请</string>
+    <string name="apps_permission_refresh">刷新</string>
+    <string name="apps_permission_open_settings">打开设置</string>
+    <string name="apps_self_badge">本应用</string>
+    <string name="apk_installing_third_party">正在把 APK 交给 %1$s…</string>
+    <string name="apk_third_party_title">已交给安装器</string>
+    <string name="apk_third_party_body">%1$s 将完成安装。安装完成后回到 Strata 即可。</string>
+    <string name="install_reason_third_party_unavailable">无法打开第三方安装器（%1$s）</string>
+    <string name="apk_sdk_target">目标系统</string>
+    <string name="apk_sdk_min">最低系统</string>
+    <string name="apk_sdk_line">Android %1$s (API %2$d)</string>
 </resources>

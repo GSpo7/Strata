@@ -1,0 +1,27 @@
+{
+    // @author: A4-Tacks
+    // @email: wdsjxhno1001@163.com
+    name: ["CSV", ".csv"]
+    defines: [
+        // 字段从文件开头或分隔符后开始，兼容保留 BOM 的输入。
+        "fieldStart": /(?:\A\uFEFF?|(?<=[,\r\n]))/
+    ]
+    contains: [
+        {
+            start: {match: include("fieldStart") + /"/}
+            end: {match: /"/}
+            style: "string"
+            // 引号字段允许跨行；双写引号优先于结束符，反斜杠没有转义含义。
+            contains: [
+                {match: /""/, 0: "strEscape"}
+                <EndMatcher>
+            ]
+        }
+        // 仅高亮完整的十进制数字字段，避免拆分日期、编号和普通文本。
+        {
+            match: include("fieldStart") + /[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?=[,\r\n]|\z)/
+            0: "number"
+        }
+        {match: /,/, 0: "keyword"}
+    ]
+}

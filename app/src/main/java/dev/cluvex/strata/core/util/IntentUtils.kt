@@ -6,12 +6,18 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import dev.cluvex.strata.core.media.MediaFiles
 import dev.cluvex.strata.core.model.FileItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 object IntentUtils {
     fun mayShare(context: Context, file: File): Boolean {
-        val private = listOfNotNull(File(context.applicationInfo.dataDir), context.createDeviceProtectedStorageContext().dataDir)
+        val private = buildList {
+            add(File(context.applicationInfo.dataDir))
+            add(context.createDeviceProtectedStorageContext().dataDir)
+        }
         return SharePolicy.mayShare(file, private, listOf(context.cacheDir))
     }
 
@@ -46,14 +52,27 @@ object IntentUtils {
         context.startActivity(Intent.createChooser(intent, item.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    fun share(context: Context, items: List<FileItem>) {
+    /**
+     * Shares files through FileProvider content URIs. Files this process cannot
+     * read directly (restricted directories such as Android/data reached through
+     * root or Shizuku) are first streamed into the app cache, so the receiving
+     * app can actually read the granted URI.
+     */
+    suspend fun share(context: Context, items: List<FileItem>) {
         if (items.isEmpty()) return
-        val uris = ArrayList(items.filter { !it.isDirectory }.mapNotNull { uriFor(context, File(it.path)) })
+        val files = items.filter { !it.isDirectory }
+        val cache = File(context.cacheDir, "share")
+        val uris = withContext(Dispatchers.IO) {
+            ArrayList(files.mapNotNull { item ->
+                val resolved = runCatching { MediaFiles.shareCopy(File(item.path), item.access, cache, item.size) }.getOrNull() ?: return@mapNotNull null
+                uriFor(context, resolved)
+            })
+        }
         if (uris.isEmpty()) return
         val intent = if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).apply {
                 putExtra(Intent.EXTRA_STREAM, uris.first())
-                type = mimeType(items.first())
+                type = mimeType(files.first())
             }
         } else {
             Intent(Intent.ACTION_SEND_MULTIPLE).apply {
@@ -64,6 +83,9 @@ object IntentUtils {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val app = context.applicationContext
+        withContext(Dispatchers.Main) {
+            app.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 }

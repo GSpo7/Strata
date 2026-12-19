@@ -19,11 +19,20 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.cluvex.strata.MainActivity
 import dev.cluvex.strata.R
+import dev.cluvex.strata.core.data.SettingsRepository
+import dev.cluvex.strata.core.fs.FileAccess
+import dev.cluvex.strata.core.fs.LocalFileAccess
 import dev.cluvex.strata.core.i18n.tr
+import dev.cluvex.strata.core.fs.isInRestrictedAndroidDir
+import dev.cluvex.strata.core.fs.isRestrictedAndroidDir
+import dev.cluvex.strata.core.root.RootManager
 import dev.cluvex.strata.core.share.FtpShareConfig
 import dev.cluvex.strata.core.share.LanFtpServer
 import dev.cluvex.strata.core.share.LanHttpServer
-import dev.cluvex.strata.core.share.SafeRoot
+import dev.cluvex.strata.core.share.ShareFs
+import dev.cluvex.strata.core.shizuku.ShizukuManager
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,18 +54,42 @@ sealed interface ShareRequest {
 }
 
 object LanAddress {
+    private fun isPrivateV4(address: java.net.InetAddress): Boolean =
+        address is Inet4Address && address.isSiteLocalAddress && !address.isLoopbackAddress && !address.isLinkLocalAddress
+
+    private fun interfaceRank(name: String?): Int = when {
+        name == null -> 5
+        name.startsWith("ap") || name.startsWith("swlan") -> 0
+        name == "wlan0" -> 1
+        name.startsWith("wlan") -> 2
+        name == "eth0" -> 3
+        name.startsWith("eth") -> 4
+        else -> 5
+    }
+
     fun current(context: Context): String? {
         val cm = context.getSystemService(ConnectivityManager::class.java)
+        val activeName = runCatching { cm.getLinkProperties(cm.activeNetwork)?.interfaceName }.getOrNull()
         @Suppress("DEPRECATION")
         val fromNetworks = cm.allNetworks.asSequence().filter { n ->
-            cm.getNetworkCapabilities(n)?.let { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) } == true
-        }.mapNotNull { n -> cm.getLinkProperties(n)?.linkAddresses?.map { it.address }?.filterIsInstance<Inet4Address>()?.firstOrNull() }.firstOrNull()
-        if (fromNetworks != null) return fromNetworks.hostAddress
+            cm.getNetworkCapabilities(n)?.let {
+                !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                    (it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+            } == true
+        }.mapNotNull { n ->
+            cm.getLinkProperties(n)?.let { props ->
+                props.interfaceName to props.linkAddresses.map { it.address }.filter(::isPrivateV4)
+            }
+        }.flatMap { (name, addresses) -> addresses.asSequence().map { name to it } }
+            .sortedWith(compareBy({ interfaceRank(it.first) }, { if (it.first == activeName) 0 else 1 }))
+            .firstOrNull()
+        if (fromNetworks != null) return fromNetworks.second.hostAddress
         return runCatching {
             NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback && (it.name.startsWith("wlan") || it.name.startsWith("ap") || it.name.startsWith("swlan") || it.name.startsWith("eth")) }
+                .sortedBy { interfaceRank(it.name) }
                 .flatMap { it.inetAddresses.toList() }
-                .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
+                .firstOrNull(::isPrivateV4)?.hostAddress
         }.getOrNull()
     }
 }
@@ -90,18 +123,36 @@ class ShareService : Service() {
             afterChange()
             return
         }
+        val folder = when (r) {
+            is ShareRequest.Ftp -> r.folder
+            is ShareRequest.Web -> r.folder
+        }
+        val access = accessFor(File(folder))
+        val rootFile = access.file(File(folder).path)
+        if (!access.isRoot && !File(folder).isDirectory) {
+            val restricted = isRestrictedAndroidDir(folder) || isInRestrictedAndroidDir(folder)
+            status.update { it.copy(error = tr(if (restricted) R.string.share_cant_read_folder else R.string.share_no_such_folder)) }
+            afterChange()
+            return
+        }
         try {
             when (r) {
                 is ShareRequest.Ftp -> {
                     stopFtp()
-                    val server = LanFtpServer(FtpShareConfig(File(r.folder), r.port, r.user, r.password, r.guests, r.readOnly, bindAddress = ip))
+                    val server = LanFtpServer(FtpShareConfig(File(r.folder), r.port, r.user, r.password, r.guests, r.readOnly, bindAddress = ip, access = access))
                     val port = server.start()
                     ftp = server
                     status.update { it.copy(error = null, ftp = RunningShare("ftp://$ip:$port", r.folder, r.readOnly, r.user, r.password, r.guests)) }
                 }
                 is ShareRequest.Web -> {
                     stopWeb()
-                    val server = LanHttpServer(SafeRoot(File(r.folder)), r.password, LanHttpServer.page(), r.readOnly)
+                    val server = LanHttpServer(
+                        ShareFs(rootFile, access),
+                        r.password,
+                        LanHttpServer.page(),
+                        r.readOnly,
+                        File(cacheDir, "share-http"),
+                    )
                     val port = server.start(ip, r.port)
                     web = server
                     status.update { it.copy(error = null, web = RunningShare("http://$ip:$port", r.folder, r.readOnly, null, r.password)) }
@@ -112,6 +163,19 @@ class ShareService : Service() {
             status.update { it.copy(error = if ("bind" in why.lowercase() || "in use" in why.lowercase()) tr(R.string.share_error_port_taken) else tr(R.string.share_error_start, why)) }
         }
         afterChange()
+    }
+
+    private fun accessFor(folder: File): FileAccess {
+        if (folder.isDirectory && folder.canRead()) return LocalFileAccess
+        val settings = runBlocking { SettingsRepository(applicationContext).settings.first() }
+        val privileged = runBlocking {
+            if (settings.rootAccess) RootManager.access()?.let { return@runBlocking it }
+            if (settings.shizukuAccess) ShizukuManager.access()?.let { return@runBlocking it }
+            if (RootManager.isGranted) RootManager.access()?.let { return@runBlocking it }
+            if (ShizukuManager.isReady) ShizukuManager.access()?.let { return@runBlocking it }
+            null
+        }
+        return privileged ?: LocalFileAccess
     }
 
     private fun stopFtp() {

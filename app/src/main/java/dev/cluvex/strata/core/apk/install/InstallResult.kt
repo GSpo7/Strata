@@ -23,6 +23,11 @@ enum class InstallFailure(@StringRes val message: Int) {
 sealed interface InstallResult {
     data class Success(val packageName: String?) : InstallResult
     data class Failure(val reason: InstallFailure, val detail: String = "") : InstallResult
+
+    data class ThirdPartyDispatched(
+        val packageName: String?,
+        val installerPackage: String,
+    ) : InstallResult
 }
 
 object InstallStatus {

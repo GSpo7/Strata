@@ -1,19 +1,26 @@
 package dev.cluvex.strata.core.fs
 
 import android.annotation.SuppressLint
+import android.os.Build
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.i18n.tr
 import java.io.File
 import java.io.IOException
 
 object FsUtil {
+    private const val COPY_BUFFER = 256 * 1024
+
     fun isSymlink(file: File): Boolean = nioIsSymlink(file) ?: canonicalIsSymlink(file)
 
     @SuppressLint("NewApi")
-    private fun nioIsSymlink(file: File): Boolean? = try {
-        java.nio.file.Files.isSymbolicLink(file.toPath())
-    } catch (_: Throwable) {
+    private fun nioIsSymlink(file: File): Boolean? = if (Build.VERSION.SDK_INT < 26) {
         null
+    } else {
+        try {
+            java.nio.file.Files.isSymbolicLink(file.toPath())
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private fun canonicalIsSymlink(file: File): Boolean = try {
@@ -33,10 +40,12 @@ object FsUtil {
     fun createSymlink(link: File, target: String) {
         if (exists(link)) throw IOException(tr(R.string.files_name_taken))
         if (target.isEmpty() || target.contains('\u0000')) throw IOException(tr(R.string.files_link_invalid_target))
-        val created = try {
+        val created = if (Build.VERSION.SDK_INT >= 26) try {
             nioSymlink(link, target)
             true
         } catch (_: LinkageError) {
+            false
+        } else {
             false
         }
         if (!created) {
@@ -120,12 +129,41 @@ object FsUtil {
             if (!overwrite || dst.isDirectory) return false
         }
         dst.parentFile?.let { if (!it.isDirectory) it.mkdirs() }
-        from.openInput(src).use { input ->
-            to.openOutput(dst).use { output -> input.copyTo(output, 64 * 1024) }
-        }
+        if (!copyFile(src, dst, from, to)) return false
         if (keepTime) dst.setLastModified(src.lastModified())
         return true
     }
+
+    /**
+     * Copies one file. Same-process copies use a kernel channel transfer so the
+     * bytes never pass through the app heap; other backends (root/Shizuku) stream
+     * through a large buffer to cut down on IPC round-trips.
+     */
+    private fun copyFile(src: File, dst: File, from: FileAccess, to: FileAccess): Boolean {
+        if (from === LocalFileAccess && to === LocalFileAccess && channelCopy(src, dst)) return true
+        val length = src.length()
+        val buffer = if (length > 0 && length < COPY_BUFFER.toLong()) length.toInt() else COPY_BUFFER
+        return runCatching {
+            from.openInput(src).use { input ->
+                to.openOutput(dst).use { output -> input.copyTo(output, buffer) }
+            }
+        }.isSuccess
+    }
+
+    private fun channelCopy(src: File, dst: File): Boolean = runCatching {
+        java.io.FileInputStream(src).channel.use { inCh ->
+            java.io.FileOutputStream(dst).channel.use { outCh ->
+                val size = inCh.size()
+                var pos = 0L
+                while (pos < size) {
+                    val n = inCh.transferTo(pos, size - pos, outCh)
+                    if (n <= 0) break
+                    pos += n
+                }
+                pos == size
+            }
+        }
+    }.getOrDefault(false)
 
     fun move(src: File, dst: File, from: FileAccess = LocalFileAccess, to: FileAccess = from): Boolean {
         if (from.sameProcessAs(to) && src.renameTo(dst)) return true

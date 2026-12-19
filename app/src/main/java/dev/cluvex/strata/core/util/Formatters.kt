@@ -147,4 +147,8 @@ object Formatters {
         val dot = name.lastIndexOf('.')
         return if (dot <= 0) name else name.substring(0, dot)
     }
+
+    fun isoTime(millis: Long): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US)
+            .format(java.util.Date(millis))
 }

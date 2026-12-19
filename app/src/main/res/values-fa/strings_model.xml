@@ -136,6 +136,9 @@
     <string name="model_level_store">بدون فشرده‌سازی</string>
     <string name="model_level_fastest">سریع‌ترین</string>
     <string name="model_level_fast">سریع</string>
+    <string name="model_level_6">سطح 6</string>
+    <string name="model_level_9">سطح 9</string>
+    <string name="model_level_15">سطح 15</string>
     <string name="model_level_normal">معمولی</string>
     <string name="model_level_maximum">حداکثر</string>
     <string name="model_level_ultra">فوق‌العاده</string>
@@ -163,6 +166,7 @@
     <string name="model_opener_archive">نمایشگر آرشیو</string>
     <string name="model_opener_text">ویرایشگر متن</string>
     <string name="model_opener_markdown">پیش‌نمایش مارک‌داون</string>
+    <string name="model_opener_html">پیش‌نمایش HTML</string>
     <string name="model_opener_pdf">پی‌دی‌اف‌خوان</string>
     <string name="model_opener_image">نمایشگر تصویر</string>
     <string name="model_opener_nine_patch">ویرایشگر \u20689-patch\u2069</string>

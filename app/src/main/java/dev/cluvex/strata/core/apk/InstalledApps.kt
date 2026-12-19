@@ -24,6 +24,7 @@ data class InstalledApp(
     val system: Boolean,
     val enabled: Boolean,
     val launchable: Boolean,
+    val suspended: Boolean = false,
 ) {
     val apkPaths: List<String> get() = listOf(sourceDir) + splitSourceDirs
     val isSplit: Boolean get() = splitSourceDirs.isNotEmpty()
@@ -48,14 +49,17 @@ enum class VersionRelation(@StringRes val label: Int) {
 
 class InstalledApps(private val pm: PackageManager) {
 
+    private val matchSuspended: Int =
+        0x00002000
+
     fun find(packageName: String): InstalledApp? = runCatching {
         @Suppress("DEPRECATION")
-        pm.getPackageInfo(packageName, 0).toInstalled()
+        pm.getPackageInfo(packageName, matchSuspended).toInstalled()
     }.getOrNull()
 
     fun list(includeSystem: Boolean): List<InstalledApp> {
         @Suppress("DEPRECATION")
-        val packages = pm.getInstalledPackages(0)
+        val packages = pm.getInstalledPackages(matchSuspended)
         return packages.mapNotNull { runCatching { it.toInstalled() }.getOrNull() }
             .filter { includeSystem || !it.system }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
@@ -78,6 +82,7 @@ class InstalledApps(private val pm: PackageManager) {
             firstInstall = firstInstallTime,
             lastUpdate = lastUpdateTime,
             system = (app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0,
+            suspended = (app.flags and ApplicationInfo.FLAG_SUSPENDED) != 0,
             enabled = app.enabled,
             launchable = pm.getLaunchIntentForPackage(packageName) != null,
         )

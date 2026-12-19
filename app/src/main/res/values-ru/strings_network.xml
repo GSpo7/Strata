@@ -130,7 +130,7 @@
     <string name="share_title">Доступ по Wi-Fi</string>
     <string name="share_this_phone">Этот телефон в сети: %1$s</string>
     <string name="share_not_on_wifi">Нет подключения к Wi-Fi — подключитесь к сети или включите точку доступа</string>
-    <string name="share_footer">Оба протокола простые и не шифруются: открывайте доступ только в доверенных сетях. Подключиться могут лишь устройства из той же локальной сети и только к выбранной папке.</string>
+    <string name="share_footer">Эти протоколы простые и не шифруются: открывайте доступ только в доверенных сетях. Подключиться могут лишь устройства из той же локальной сети и только к выбранной папке.</string>
     <string name="share_user_value">Пользователь: %1$s</string>
     <string name="share_password_value">Пароль: %1$s</string>
     <string name="share_guests_value">Гости: анонимно, только чтение</string>
@@ -170,7 +170,7 @@
     <string name="plugin_text_body">В редакторе кода выделите текст → меню → «Обработать текст с помощью…». Это умеют такие приложения (переводчики, смена регистра…); результат заменит выделение, и это можно отменить.</string>
     <string name="plugin_no_text_apps">Нет приложений с этой функцией.</string>
     <string name="plugin_writing_title">Как написать плагин</string>
-    <string name="plugin_writing_body">Обычное Android-приложение с activity для действия %1$s. Оно читает файл по content URI из Intent и возвращает текст, файл (content URI, к которому даёт доступ) или сообщение. Strata никогда не загружает код плагина. Протокол описан в docs/plugins.md в исходном коде Strata.</string>
+    <string name="plugin_writing_body">Обычное Android-приложение с activity для действия %1$s. Оно читает файл по content URI из Intent и возвращает текст, файл (content URI, к которому даёт доступ) или сообщение. Strata никогда не загружает код плагина. Протокол описан в docs/plugin/plugin.md в исходном коде Strata.</string>
     <string name="plugin_any_file">Любой файл</string>
     <string name="plugin_newer_api">для более новой версии Strata (API %1$d)</string>
     <string name="plugin_status_new">Ещё не запускался — Strata спросит перед первым запуском</string>
@@ -306,4 +306,11 @@
     <string name="termux_couldnt_run">Termux не смог выполнить команду</string>
     <string name="termux_no_result">Termux не прислал результат</string>
     <string name="termux_unreachable">Не удалось связаться с Termux</string>
+    <string name="termux_error_timeout">Termux не ответил за 60 с</string>
+    <string name="termux_error_not_installed">Termux не установлен</string>
+    <string name="termux_error_no_permission">У Strata нет разрешения RUN_COMMAND</string>
+    <string name="termux_error_opened">Открыто в Termux</string>
+    <string name="share_web_allow_upload">Разрешить приём файлов</string>
+    <string name="share_web_pair_code">Код сопряжения: %1$s</string>
+    <string name="share_web_qr_hint">Отсканируйте код камерой или приложением QR, чтобы открыть эту страницу.</string>
 </resources>

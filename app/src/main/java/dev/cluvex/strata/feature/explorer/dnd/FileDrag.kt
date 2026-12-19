@@ -1,5 +1,6 @@
 package dev.cluvex.strata.feature.explorer.dnd
 
+import dev.cluvex.strata.core.model.Pane
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.indication
@@ -40,7 +41,6 @@ import dev.cluvex.strata.core.fs.DropKind
 import dev.cluvex.strata.core.fs.DropRules
 import dev.cluvex.strata.core.fs.DropSpot
 import dev.cluvex.strata.core.model.FileItem
-import dev.cluvex.strata.feature.explorer.Pane
 
 class DragSession(
     val pane: Pane,

@@ -11,6 +11,7 @@ data class Bookmark(
     val name: String,
     val path: String,
     val group: String = Bookmarks.DEFAULT_GROUP,
+    val treeUri: String? = null,
 )
 
 object Bookmarks {
@@ -49,7 +50,7 @@ object Bookmarks {
             return Result.failure(IllegalArgumentException(tr(R.string.files_bookmark_exists)))
         }
         val group = edited.group.trim()
-        val replaced = Bookmark(name, newPath, group)
+        val replaced = Bookmark(name, newPath, group, edited.treeUri)
         val current = list[index]
         if (current.group == group) return Result.success(list.toMutableList().also { it[index] = replaced })
         return Result.success(list.filterIndexed { i, _ -> i != index } + replaced)

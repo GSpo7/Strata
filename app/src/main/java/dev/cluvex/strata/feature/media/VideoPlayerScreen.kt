@@ -63,7 +63,9 @@ import androidx.media3.ui.compose.material3.buttons.PlaybackSpeedToggleButton
 import androidx.media3.ui.compose.material3.buttons.RepeatButton
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
 import dev.cluvex.strata.R
+import dev.cluvex.strata.core.media.MediaFiles
 import dev.cluvex.strata.core.media.MediaSiblings
+import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.util.FileKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -79,18 +81,23 @@ class VideoPlayerViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var opened: String? = null
 
-    fun open(path: String, showHidden: Boolean) {
-        if (opened == path) return
-        opened = path
+    fun open(item: FileItem, showHidden: Boolean) {
+        if (opened == item.path) return
+        opened = item.path
         viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) { MediaSiblings.of(File(path), FileKind.VIDEO, showHidden) }
+            val access = item.access
+            val cacheDir = File(getApplication<Application>().cacheDir, "media").apply { mkdirs() }
+            val list = withContext(Dispatchers.IO) { MediaSiblings.of(access.file(item.path), FileKind.VIDEO, showHidden) }
+            val items = withContext(Dispatchers.IO) {
+                list.files.map { mediaItem(it, MediaFiles.readable(it, access, cacheDir)) }
+            }
             val p = ExoPlayer.Builder(getApplication()).build()
             p.addListener(object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     title = mediaItem?.mediaMetadata?.displayTitle?.toString().orEmpty()
                 }
             })
-            p.setMediaItems(list.files.map(::mediaItem), list.start, 0L)
+            p.setMediaItems(items, list.start, 0L)
             p.prepare()
             p.playWhenReady = true
             title = list.current.name
@@ -104,18 +111,18 @@ class VideoPlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
-        fun mediaItem(file: File): MediaItem = MediaItem.Builder()
-            .setUri(Uri.fromFile(file))
-            .setMediaId(file.path)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(file.nameWithoutExtension).setDisplayTitle(file.name).build())
+        fun mediaItem(source: File, local: File): MediaItem = MediaItem.Builder()
+            .setUri(Uri.fromFile(local))
+            .setMediaId(source.path)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(source.nameWithoutExtension).setDisplayTitle(source.name).build())
             .build()
     }
 }
 
 @androidx.annotation.OptIn(ExperimentalApi::class, androidx.media3.common.util.UnstableApi::class)
 @Composable
-fun VideoPlayerScreen(path: String, showHidden: Boolean, onBack: () -> Unit, vm: VideoPlayerViewModel = viewModel()) {
-    LaunchedEffect(path) { vm.open(path, showHidden) }
+fun VideoPlayerScreen(item: FileItem, showHidden: Boolean, onBack: () -> Unit, vm: VideoPlayerViewModel = viewModel()) {
+    LaunchedEffect(item.path) { vm.open(item, showHidden) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.player?.pause() }
     var controls by remember { mutableStateOf(true) }
     var fill by remember { mutableStateOf(false) }

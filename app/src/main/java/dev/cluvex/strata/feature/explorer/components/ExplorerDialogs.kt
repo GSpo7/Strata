@@ -68,6 +68,7 @@ fun InputDialog(
     confirmText: String = stringResource(R.string.common_ok),
     select: InputSelection = InputSelection.END,
     ltr: Boolean = false,
+    leadingAction: (@Composable () -> Unit)? = null,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -79,25 +80,42 @@ fun InputDialog(
         keyboard?.show()
     }
     val confirm = { if (value.text.isNotBlank()) onConfirm(value.text.trim()) }
+    val dismissButton: (@Composable () -> Unit)? = if (leadingAction == null) {
+        { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } }
+    } else {
+        null
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                label = { Text(label) },
-                singleLine = true,
-                textStyle = if (ltr) LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current.copy(textDirection = TextDirection.Content),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { confirm() }),
-                modifier = Modifier.focusRequester(focus),
-            )
+            Column {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    label = { Text(label) },
+                    singleLine = true,
+                    textStyle = if (ltr) LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { confirm() }),
+                    modifier = Modifier.focusRequester(focus),
+                )
+            }
         },
         confirmButton = {
-            TextButton(onClick = confirm, enabled = value.text.isNotBlank()) { Text(confirmText) }
+            if (leadingAction == null) {
+                TextButton(onClick = confirm, enabled = value.text.isNotBlank()) { Text(confirmText) }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    leadingAction()
+                    Row {
+                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+                        TextButton(onClick = confirm, enabled = value.text.isNotBlank()) { Text(confirmText) }
+                    }
+                }
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
+        dismissButton = dismissButton,
     )
 }
 

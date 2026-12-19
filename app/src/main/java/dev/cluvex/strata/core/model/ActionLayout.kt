@@ -45,6 +45,7 @@ enum class SelectionAction(@StringRes val label: Int, val asks: Boolean = false)
     PROPERTIES(R.string.model_selection_properties),
     SELECT_ALL(R.string.model_browse_select_all),
     INVERT(R.string.model_selection_invert),
+    EXPORT(R.string.export_list_menu),
 }
 
 enum class SheetGroup(@StringRes val title: Int) {
@@ -75,6 +76,7 @@ enum class SheetAction(@StringRes val label: Int, val group: SheetGroup) {
     LINK(R.string.model_sheet_link, SheetGroup.ORGANIZE),
     VAULT(R.string.model_move_to_vault, SheetGroup.ORGANIZE),
     RESTORE(R.string.model_restore, SheetGroup.ORGANIZE),
+    EXPORT(R.string.export_list_menu, SheetGroup.TOOLS),
     PROPERTIES(R.string.model_selection_properties, SheetGroup.ORGANIZE),
 }
 
@@ -135,7 +137,8 @@ val SheetAction.hint: Int?
         SheetAction.VIEW -> R.string.model_hint_archives
         SheetAction.APK_INFO -> R.string.model_hint_apks
         SheetAction.EXTRACT -> R.string.model_hint_local_archives
-        SheetAction.COMPRESS, SheetAction.BOOKMARK, SheetAction.LINK, SheetAction.PROPERTIES -> R.string.model_hint_local_items
+        SheetAction.COMPRESS, SheetAction.BOOKMARK, SheetAction.LINK, SheetAction.EXPORT -> R.string.model_hint_local_items
+        SheetAction.PROPERTIES -> R.string.model_hint_local_items
         SheetAction.SIGN_APK -> R.string.model_hint_local_apks
         SheetAction.SMALI_TO_DEX -> R.string.model_hint_local_smali
         SheetAction.JAR_TO_DEX -> R.string.model_hint_local_jars
@@ -160,6 +163,7 @@ fun SelectionAction.available(c: SelectionContext): Boolean = when (this) {
     SelectionAction.SELECT_ALL, SelectionAction.INVERT -> true
     SelectionAction.RENAME -> c.count == 1
     SelectionAction.BATCH_RENAME, SelectionAction.COMPRESS, SelectionAction.LINKS, SelectionAction.SHARE,
+    SelectionAction.EXPORT -> true
     SelectionAction.PROPERTIES -> !c.remote
     SelectionAction.COPY_CLIPBOARD, SelectionAction.CUT_CLIPBOARD -> c.dual
     SelectionAction.MERGE -> !c.remote && c.files >= 2
@@ -177,7 +181,8 @@ fun SheetAction.available(c: SheetContext): Boolean = when (this) {
     SheetAction.VIEW -> c.file && c.archiveViewable
     SheetAction.APK_INFO -> c.apk
     SheetAction.EXTRACT -> c.local && c.file && c.extractable
-    SheetAction.COMPRESS, SheetAction.BOOKMARK, SheetAction.LINK, SheetAction.PROPERTIES -> c.local
+    SheetAction.COMPRESS, SheetAction.BOOKMARK, SheetAction.LINK, SheetAction.EXPORT -> true
+    SheetAction.PROPERTIES -> c.local
     SheetAction.SIGN_APK -> c.local && c.apk
     SheetAction.SMALI_TO_DEX -> c.local && !c.file && c.smaliFolder
     SheetAction.JAR_TO_DEX -> c.local && c.file && c.jar
@@ -295,7 +300,7 @@ data class ActionLayout(
                     SelectionAction.RENAME, SelectionAction.BATCH_RENAME, SelectionAction.COPY_CLIPBOARD, SelectionAction.CUT_CLIPBOARD,
                     SelectionAction.COMPRESS, SelectionAction.MERGE, SelectionAction.COMPARE, SelectionAction.SMALI_TO_DEX,
                     SelectionAction.JAR_TO_DEX, SelectionAction.BOOKMARK, SelectionAction.LINKS, SelectionAction.VAULT, SelectionAction.SHARE,
-                    SelectionAction.PROPERTIES, SelectionAction.SELECT_ALL, SelectionAction.INVERT,
+                    SelectionAction.PROPERTIES, SelectionAction.SELECT_ALL, SelectionAction.INVERT, SelectionAction.EXPORT,
                 ),
                 emptyList(),
             ),
@@ -308,7 +313,7 @@ data class ActionLayout(
                     SheetAction.RESTORE, SheetAction.OPEN_AS_TEXT, SheetAction.HEX, SheetAction.VIEW, SheetAction.APK_INFO, SheetAction.EXTRACT,
                     SheetAction.COMPRESS, SheetAction.SIGN_APK, SheetAction.SMALI_TO_DEX, SheetAction.JAR_TO_DEX, SheetAction.CHECKSUM,
                     SheetAction.SPLIT, SheetAction.CIPHER, SheetAction.SELECT, SheetAction.BOOKMARK,
-                    SheetAction.LINK, SheetAction.VAULT, SheetAction.PROPERTIES,
+                    SheetAction.LINK, SheetAction.VAULT, SheetAction.EXPORT, SheetAction.PROPERTIES,
                 ),
                 emptyList(),
             ),

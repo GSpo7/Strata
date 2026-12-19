@@ -1,24 +1,9 @@
 package dev.cluvex.strata.core.share
 
-import java.io.File
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
-
-class SafeRoot(root: File) {
-    val root: File = root.canonicalFile
-
-    fun resolve(clientPath: String?): File? {
-        val p = clientPath ?: "/"
-        if ('\u0000' in p) return null
-        val parts = p.split('/').filter { it.isNotEmpty() && it != "." }
-        if (parts.any { it == ".." }) return null
-        val f = parts.fold(root) { dir, name -> File(dir, name) }
-        val canonical = f.canonicalFile
-        return f.takeIf { canonical == root || canonical.path.startsWith(root.path + File.separator) }
-    }
-}
 
 fun safeChildName(raw: String?): String? =
     raw?.takeIf { it.isNotEmpty() && it != "." && it != ".." && it.length <= 255 && it.none { c -> c == '/' || c == '\\' || c == '\u0000' } }

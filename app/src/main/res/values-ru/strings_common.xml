@@ -10,6 +10,7 @@
     <string name="common_more">Ещё</string>
     <string name="common_rename">Переименовать</string>
     <string name="common_password">Пароль</string>
+    <string name="common_remember_password">Запомнить пароль</string>
     <string name="common_discard">Не сохранять</string>
     <string name="common_copy">Копировать</string>
     <string name="common_move">Переместить</string>

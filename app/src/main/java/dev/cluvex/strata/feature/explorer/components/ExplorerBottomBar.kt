@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.West
 import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.Icon
@@ -45,6 +47,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -109,9 +113,12 @@ class BottomBarActions(
     val onCustomize: (ToolbarTab) -> Unit = {},
     val onMoveToVault: () -> Unit = {},
     val onRestore: () -> Unit = {},
+    val onExportList: () -> Unit = {},
+    /** Reports the window centre of the copy/move button so the slider can align with it. */
+    val onTransferAnchor: (move: Boolean, centerX: Float) -> Unit = { _, _ -> },
 )
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExplorerBottomBar(
     selectionCount: Int,
@@ -119,6 +126,10 @@ fun ExplorerBottomBar(
     canForward: Boolean,
     activeIsLeft: Boolean,
     dual: Boolean,
+    activeIsCenter: Boolean = false,
+    triple: Boolean = false,
+    canSwap: Boolean = true,
+    transferEnabled: Boolean = true,
     clipboardCount: Int,
     clipboardIsMove: Boolean,
     actions: BottomBarActions,
@@ -160,10 +171,10 @@ fun ExplorerBottomBar(
         ) { selecting ->
             if (selecting) {
                 val context = SelectionContext(selectionCount, selectedFiles, dual, remote, smaliFolder, jarFile, vault)
-                SelectionActions(selectionCount, context, activeIsLeft, selection, actions)
+                SelectionActions(selectionCount, context, activeIsLeft, activeIsCenter, triple, transferEnabled, selection, actions)
             } else {
                 val context = BrowseContext(clipboard = clipboardCount > 0, termux = !remote, project = projectLabel != null)
-                BrowseActions(canBack, canForward, clipboardCount, clipboardIsMove, context, projectLabel, browse, showHidden, actions)
+                BrowseActions(canBack, canForward, clipboardCount, clipboardIsMove, context, projectLabel, browse, showHidden, canSwap, actions)
             }
         }
     }
@@ -171,8 +182,14 @@ fun ExplorerBottomBar(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+private fun BarButton(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes(), modifier = modifier) {
         Icon(icon, contentDescription = description)
     }
 }
@@ -218,6 +235,7 @@ private fun BrowseActions(
     projectLabel: String?,
     browse: Zoned<BrowseAction>,
     showHidden: Boolean,
+    canSwap: Boolean,
     a: BottomBarActions,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -226,6 +244,7 @@ private fun BrowseActions(
     fun enabled(action: BrowseAction) = when (action) {
         BrowseAction.BACK -> canBack
         BrowseAction.FORWARD -> canForward
+        BrowseAction.SWAP -> canSwap
         else -> true
     }
     val newEntries = buildList {
@@ -233,7 +252,8 @@ private fun BrowseActions(
         add(MenuEntry(stringResource(R.string.common_new_file), Icons.AutoMirrored.Rounded.NoteAdd) { newMenu = false; more = false; a.onNewFile() })
         if (context.termux) add(MenuEntry(stringResource(R.string.explorer_new_project), Icons.Rounded.Code) { newMenu = false; more = false; a.onNewProject() })
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
         for (action in browse.zones[0]) {
             when (action) {
                 BrowseAction.PASTE -> AnimatedVisibility(
@@ -288,10 +308,13 @@ private fun BrowseActions(
 }
 
 @Composable
-private fun SelectionAction.text(dual: Boolean, activeIsLeft: Boolean): String = when (this) {
+private fun SelectionAction.text(dual: Boolean, activeIsLeft: Boolean, activeIsCenter: Boolean = false, triple: Boolean = false): String = when (this) {
     SelectionAction.COPY -> stringResource(
         when {
             !dual -> R.string.common_copy
+            triple && activeIsCenter -> R.string.explorer_copy_to_pane
+            triple -> R.string.explorer_copy_to_middle_pane
+            activeIsCenter -> R.string.explorer_copy_to_pane
             activeIsLeft -> R.string.explorer_copy_to_right_pane
             else -> R.string.explorer_copy_to_left_pane
         },
@@ -299,6 +322,9 @@ private fun SelectionAction.text(dual: Boolean, activeIsLeft: Boolean): String =
     SelectionAction.MOVE -> stringResource(
         when {
             !dual -> R.string.explorer_cut
+            triple && activeIsCenter -> R.string.explorer_move_to_pane
+            triple -> R.string.explorer_move_to_middle_pane
+            activeIsCenter -> R.string.explorer_move_to_pane
             activeIsLeft -> R.string.explorer_move_to_right_pane
             else -> R.string.explorer_move_to_left_pane
         },
@@ -327,6 +353,7 @@ private fun SelectionAction.run(a: BottomBarActions, dual: Boolean) = when (this
     SelectionAction.PROPERTIES -> a.onProperties()
     SelectionAction.SELECT_ALL -> a.onSelectAll()
     SelectionAction.INVERT -> a.onInvert()
+    SelectionAction.EXPORT -> a.onExportList()
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -335,26 +362,41 @@ private fun SelectionActions(
     count: Int,
     context: SelectionContext,
     activeIsLeft: Boolean,
+    activeIsCenter: Boolean,
+    triple: Boolean,
+    transferEnabled: Boolean,
     selection: Zoned<SelectionAction>,
     a: BottomBarActions,
 ) {
     var more by remember { mutableStateOf(false) }
     val dual = context.dual
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
         BarButton(Icons.Rounded.Close, stringResource(R.string.common_clear_selection), onClick = a.onClearSelection)
         Text(Formatters.number(count.toLong()), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 2.dp))
         for (action in selection.zones[0]) {
             if (!action.available(context)) continue
-            if (dual && (action == SelectionAction.COPY || action == SelectionAction.MOVE)) {
-                DirectionalAction(action.icon, toRight = activeIsLeft, description = action.text(true, activeIsLeft)) { action.run(a, true) }
+            if (dual && !activeIsCenter && (action == SelectionAction.COPY || action == SelectionAction.MOVE)) {
+                DirectionalAction(action.icon, toRight = activeIsLeft, enabled = transferEnabled, description = action.text(true, activeIsLeft, activeIsCenter, triple)) { action.run(a, true) }
             } else {
-                BarButton(action.icon, action.text(dual, activeIsLeft)) { action.run(a, dual) }
+                val transfer = dual && activeIsCenter && (action == SelectionAction.COPY || action == SelectionAction.MOVE)
+                val anchor = if (transfer) {
+                    Modifier.onGloballyPositioned { coordinates ->
+                        a.onTransferAnchor(
+                            action == SelectionAction.MOVE,
+                            coordinates.positionInWindow().x + coordinates.size.width / 2f,
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+                BarButton(action.icon, action.text(dual, activeIsLeft, activeIsCenter, triple), enabled = transferEnabled, onClick = { action.run(a, dual) }, modifier = anchor)
             }
         }
         Box {
             BarButton(Icons.Rounded.MoreVert, stringResource(R.string.explorer_more_actions)) { more = true }
             val entries = selection.zones[1].filter { it.available(context) }.map { action ->
-                MenuEntry(action.text(dual, activeIsLeft), action.icon) { more = false; action.run(a, dual) }
+                MenuEntry(action.text(dual, activeIsLeft, activeIsCenter, triple), action.icon) { more = false; action.run(a, dual) }
             }
             val tools = listOf(MenuEntry(stringResource(R.string.explorer_customize_bar), Icons.Rounded.DashboardCustomize) { more = false; a.onCustomize(ToolbarTab.SELECTION) })
             ExpressiveMenu(expanded = more, onDismiss = { more = false }, groups = listOf(entries, tools))
@@ -364,9 +406,9 @@ private fun SelectionActions(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DirectionalAction(icon: ImageVector, toRight: Boolean, description: String, onClick: () -> Unit) {
+private fun DirectionalAction(icon: ImageVector, toRight: Boolean, enabled: Boolean = true, description: String, onClick: () -> Unit) {
     val rightOnScreen = toRight != (LocalLayoutDirection.current == LayoutDirection.Rtl)
-    IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
+    IconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
         Box {
             Icon(icon, contentDescription = description)
             Icon(

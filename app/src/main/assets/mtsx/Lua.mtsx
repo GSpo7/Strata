@@ -1,0 +1,373 @@
+{
+    name: ["Lua", ".lua"]
+    codeFormatter: #BUILT_IN_LUA_FORMATTER#
+    comment: {startsWith: "--", addToContains: false}
+    // 词法配色与结构分组分开；只追踪语句和表达式边界，不承担格式化器的语法校验。
+    defines: [
+        // 扩展词法接受非 ASCII 名称，BOM 仍只属于文件头。
+        "name": /[_a-zA-Z\u0080-\uFEFE\uFF00-\x{10FFFF}][_a-zA-Z0-9\u0080-\uFEFE\uFF00-\x{10FFFF}]*/
+        // 扩展关键字共用名称边界，不能截取非 ASCII 标识符中的同名片段。
+        "wordStart": /(?<![_a-zA-Z0-9\u0080-\uFEFE\uFF00-\x{10FFFF}])/
+        "wordEnd": /(?![_a-zA-Z0-9\u0080-\uFEFE\uFF00-\x{10FFFF}])/
+        "goto": include("wordStart") + /goto/ + include("wordEnd")
+        "when": include("wordStart") + /when/ + include("wordEnd")
+        "functionComment": /--\[(?<functionComment>=*)\[(?:(?!\]\k<functionComment>\])[\s\S])*+\]\k<functionComment>\]|--(?!\[=*\[)[^\r\n]*/
+        "functionTrivia": /(?:[ \t\f\x0B\r\n]++|/ + include("functionComment") + /)*+/
+        // 后继名称与数字分开；十六进制的 p/P 仍属于指数，0x 不能回退成十进制 0。
+        "decimalNumber": /(?!0[xX])(?:[0-9]++(?:\.[0-9]*+)?|\.[0-9]++)(?:[eE][+-]?[0-9]++)?(?![0-9a-fA-F.])/
+        "hexNumber": /0[xX](?:[0-9a-fA-F]++(?:\.[0-9a-fA-F]*+)?|\.[0-9a-fA-F]++)(?:[pP][+-]?[0-9]++)?(?![0-9a-fA-FpP.])/
+        "numberStart": /(?:(?<![\w.\u0080-\x{10FFFF}])|(?<=\.\.)(?<!\.\.\.)(?!\.))/
+        // 参数只识别名称、逗号和注释，不把正文中的数值括号猜成参数列表。
+        "functionParameters": /\((?:[ \t\f\x0B\r\n]++|(?>/ + include("name") + /)|,|\.\.\.|--\[(?<parameterComment>=*)\[(?:(?!\]\k<parameterComment>\])[\s\S])*+\]\k<parameterComment>\]|--(?!\[=*\[)[^\r\n]*)*+\)/
+        // AndroLua 的 lambda 参数只接受普通名称，正文关键字不能被当成省略括号的参数。
+        "lambdaName": /(?!/ + keywordsToRegex("and break case continue default do else elseif end false for function goto if in lambda local nil not or repeat return switch then true until when while") + include("wordEnd") + /)/ + include("name")
+        // 词法配色独立于上下文；名称子匹配使用完整边界，成员和声明名保留默认配色。
+        "wordStyles": [
+            {match: /\A__[_a-zA-Z\d]+\z/, 0: "keyword2"}
+            {match: keywordsToRegex("local global boolean number userdata"), 0: "type"}
+            {match: keywordsToRegex("true false nil"), 0: "constant"}
+            {match: keywordsToRegex("return then while and break continue do else elseif end for function if in not or repeat until thread table switch case default lambda goto when"), 0: "keyword"}
+        ]
+        "nameStyles": [
+            {match: /\A__[_a-zA-Z\d]+\z/, 0: "keyword2"}
+            {match: /\A(?:/ + keywordsToRegex("local global boolean number userdata") + /)\z/, 0: "type"}
+            {match: /\A(?:/ + keywordsToRegex("true false nil") + /)\z/, 0: "constant"}
+            {match: /\A(?:/ + keywordsToRegex("return then while and break continue do else elseif end for function if in not or repeat until thread table switch case default lambda goto when") + /)\z/, 0: "keyword"}
+        ]
+        "trivia": {match: include("functionTrivia"), 0: {match: include("functionComment"), 0: "comment"}}
+        "literals": [
+            // 动态 end 有 4096 字符上限；超长分隔符回退到必达闭合处或 EOF 的单次匹配。
+            {match: /--\[(={4000,})\[(?:(?!\]\1\])[\s\S])*(?:\]\1\]|\z)/, 0: "comment"}
+            // 长括号按起始等号数闭合；编辑中的未闭合正文仍保留注释作用域。
+            {
+                start: {match: /--\[(=*)\[/, export: 1 => "level"}
+                end: {match: /\]/ + var("level") + /\]/}
+                style: "comment"
+            }
+            {match: /--(?!\[=*\[)[^\r\n]*/, 0: "comment"}
+            // @ 与 :: 均可作标签标记，尾部标记可省略或混用。
+            {match: /(?:@|::)[ \t\f\x0B\r\n]*+/ + include("name") + /(?:[ \t\f\x0B\r\n]*+(?:@|::))?/, 0: "label"}
+            // 跳转目标沿用标签配色，避免 continue 等软关键字被误判为控制语句。
+            {match: /(/ + include("goto") + /)[ \t\f\x0B\r\n]+(/ + include("name") + /)/, 1: "keyword", 2: "label"}
+            // 转义必须先于行尾结束匹配，允许反斜杠换行和 \z 吞掉跨行空白。
+            {
+                start: {match: /(["'])/, export: 1 => "quote"}
+                end: {match: var("quote") + /|(?=[\r\n])/}
+                style: "string"
+                contains: [
+                    {match: /\\(?:z[ \t\f\x0B\r\n]*+|\r\n|\n\r|[\r\n])/, 0: "strEscape"}
+                    {match: /\\(?:[abfnrtv\\"']|x[0-9a-fA-F]{2}|u\{0*(?:[0-9a-fA-F]{1,7}|[0-7][0-9a-fA-F]{7})\}|u[0-9a-fA-F]{1,6}|25[0-5]|2[0-4][0-9]|[01][0-9]{2}|[0-9]{1,2}(?![0-9]))/, 0: "strEscape"}
+                    {match: /\\(?:[0-9]{1,3}|[^\r\n])/, 0: "error"}
+                ]
+            }
+            {match: /\[(={4000,})\[(?:(?!\]\1\])[\s\S])*(?:\]\1\]|\z)/, 0: "string"}
+            {
+                start: {match: /\[(=*)\[/, export: 1 => "level"}
+                end: {match: /\]/ + var("level") + /\]/}
+                style: "string"
+            }
+        ]
+        "numbers": [
+            // 关键字可紧贴点开头的小数；单独匹配以保留关键字配色和标识符边界。
+            {
+                match: /(/ + keywordsToRegex("return if elseif while until in and or not switch case") + /|/ + include("when") + /)(\.[0-9]++(?:[eE][+-]?[0-9]++)?(?![0-9a-fA-F.]))(/ + include("name") + /)?/
+                1: "keyword"
+                2: "number"
+                3: {match: /\A(?:/ + keywordsToRegex("return then while and break continue do else elseif end for function if in not or repeat until thread table switch case default lambda goto when") + /)\z/, 0: "keyword"}
+                3: {match: /\A(?:/ + keywordsToRegex("local global boolean number userdata") + /)\z/, 0: "type"}
+                3: {match: /\A(?:/ + keywordsToRegex("true false nil") + /)\z/, 0: "constant"}
+            }
+            // Lua 的连接符可紧贴数字；单个点和省略号不能充当数字的左边界。
+            {
+                match: include("numberStart") + /((?:/ + include("hexNumber") + /|/ + include("decimalNumber") + /))(/ + include("name") + /)?/
+                1: "number"
+                2: {match: /\A(?:/ + keywordsToRegex("return then while and break continue do else elseif end for function if in not or repeat until thread table switch case default lambda goto when") + /)\z/, 0: "keyword"}
+                2: {match: /\A(?:/ + keywordsToRegex("local global boolean number userdata") + /)\z/, 0: "type"}
+                2: {match: /\A(?:/ + keywordsToRegex("true false nil") + /)\z/, 0: "constant"}
+            }
+        ]
+        // 声明列表按 token 消费，共用注释和空白规则，避免跨行注释打断结构识别。
+        "localNameStyles": [
+            {match: /\A__[_a-zA-Z\d]+\z/, 0: "keyword2"}
+            {match: /\A(?:/ + keywordsToRegex("global boolean number userdata") + /)\z/, 0: "type"}
+            {match: /\A(?:thread|table)\z/, 0: "keyword"}
+        ]
+        "localNameToken": {match: /(?!function/ + include("wordEnd") + /)/ + include("name"), 0: {include: "localNameStyles"}}
+        "localAttribute": {
+            group: linkAll
+            contains: [
+                {match: /</}
+                {include: "trivia"}
+                {match: /(?:const|close)/ + include("wordEnd"), 0: "keyword2"}
+                {include: "trivia"}
+                {match: />/}
+            ]
+        }
+        "optionalAttribute": [{include: "localAttribute"}, {match: /(?=)/}]
+        "localDeclaredName": {group: linkAll, contains: [{include: "trivia"}, {include: "localNameToken"}, {include: "trivia"}, {include: "optionalAttribute"}]}
+        "localNamesTail": {group: linkAll, contains: [{include: "trivia"}, {include: "commaToken"}, {include: "localDeclaredName"}, {include: "optionalLocalNamesTail"}]}
+        "optionalLocalNamesTail": [{include: "localNamesTail"}, {match: /(?=)/}]
+        "localVariables": {group: linkAll, contains: [{include: "localKeyword"}, {include: "localDeclaredName"}, {include: "optionalLocalNamesTail"}]}
+        "valueName": {match: /(?!/ + keywordsToRegex("and break do else elseif end false for function goto if in local nil not or repeat return then true until while") + include("wordEnd") + /)/ + include("name"), 0: {include: "nameStyles"}}
+        "declarationName": {match: include("name")}
+        "declName": {group: linkAll, contains: [{include: "trivia"}, {include: "declarationName"}]}
+        "parameters": {match: /(?:/ + include("functionParameters") + /)?/, 0: {match: include("name"), 0: {include: "nameStyles"}}, 0: {match: include("functionComment"), 0: "comment"}}
+        // 函数头先消费参数，再进入语句正文；endBody 只从已消费函数头的位置进入。
+        "functionTail": {group: linkAll, contains: [{include: "trivia"}, {include: "parameters"}, {include: "trivia"}, {include: "functionBody"}]}
+        "braceBody": {
+            start: {match: /\{/}
+            end: {match: /\}/}
+            contains: [
+                {include: "statements"}
+            ]
+        }
+        "endBody": {
+            start: {match: /(?!\{)(?=[\s\S])/}
+            end: {match: /end/ + include("wordEnd"), 0: "keyword"}
+            contains: [
+                {include: "statements"}
+            ]
+        }
+        "functionBody": [{include: "braceBody"}, {include: "endBody"}]
+        "functionKeywordToken": {match: /function/ + include("wordEnd"), 0: "keyword"}
+        "functionKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "functionKeywordToken"}]}
+        "anonymousFunction": {group: link, contains: [{include: "functionKeyword"}, {include: "functionTail"}]}
+        "namedFunction": {
+            group: linkAll
+            contains: [
+                {include: "functionKeyword"}
+                {include: "declName"}
+                {include: "optionalNameSuffix"}
+                {include: "functionTail"}
+            ]
+        }
+        "localKeywordToken": {match: /local/ + include("wordEnd"), 0: "type"}
+        "localKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "localKeywordToken"}]}
+        "localFunction": {group: linkAll, contains: [{include: "localKeyword"}, {include: "namedFunction"}]}
+        "round": {
+            start: {match: /\(/}
+            end: {match: /\)/}
+            contains: [
+                {include: "expressionList"}
+                {include: "lexical"}
+            ]
+        }
+        "square": {
+            start: {match: /\[/}
+            end: {match: /\]/}
+            contains: [
+                {include: "expressionList"}
+                {include: "lexical"}
+            ]
+        }
+        "table": {
+            start: {match: /\{/}
+            end: {match: /\}/}
+            contains: [
+                {include: "expressionList"}
+                {include: "lexical"}
+            ]
+        }
+        "numberValue": {match: /(?:/ + include("hexNumber") + /|/ + include("decimalNumber") + /)/, 0: "number"}
+        "constantValue": {match: /(?:true|false|nil)/ + include("wordEnd"), 0: "constant"}
+        "varargs": {match: /\.\.\./}
+        "lambdaStart": {match: /(/ + include("wordStart") + /lambda/ + include("wordEnd") + /)|(\\)/, 1: "keyword", 2: "operator"}
+        "lambdaParameterName": {match: include("lambdaName")}
+        "lambdaParameterNames": {group: linkAll, contains: [{include: "lambdaParameterName"}, {include: "optionalLambdaParameterTail"}]}
+        "lambdaParameterTail": {group: linkAll, contains: [{include: "trivia"}, {include: "commaToken"}, {include: "trivia"}, {include: "lambdaParameterList"}]}
+        "optionalLambdaParameterTail": [{include: "lambdaParameterTail"}, {match: /(?=)/}]
+        "lambdaParameterList": [{include: "varargs"}, {include: "lambdaParameterNames"}]
+        "optionalLambdaParameterList": [{include: "lambdaParameterList"}, {match: /(?=)/}]
+        "lambdaParenthesizedParameters": {
+            group: linkAll
+            contains: [
+                {match: /\(/}
+                {include: "trivia"}
+                {include: "optionalLambdaParameterList"}
+                {include: "trivia"}
+                {match: /\)/}
+            ]
+        }
+        "lambdaParameters": [{include: "lambdaParenthesizedParameters"}, {include: "lambdaParameterList"}, {match: /(?=)/}]
+        "lambdaIntro": {group: linkAll, contains: [{include: "lambdaStart"}, {include: "trivia"}, {include: "lambdaParameters"}, {include: "trivia"}]}
+        "lambdaHeader": {group: linkAll, contains: [{include: "lambdaIntro"}, {match: /:|->/, 0: "operator"}]}
+        "lambdaExpression": {group: link, contains: [{include: "lambdaHeader"}, {include: "expressionList"}]}
+        "lambdaStatementHeader": {group: linkAll, contains: [{include: "lambdaIntro"}, {match: /(?:=>)?/, 0: "operator"}]}
+        "lambdaStatement": {group: linkAll, contains: [{include: "lambdaStatementHeader"}, {include: "singleBody"}]}
+        "unaryToken": {match: /(?:not/ + include("wordEnd") + /|[!#~]|-(?!-))/, 0: {match: /not/, 0: "keyword"}, 0: {match: /[!#]/, 0: "operator"}}
+        "unary": {group: linkAll, contains: [{include: "unaryToken"}, {include: "expression"}]}
+        // 表、括号和实参递归进入表达式；此处的 function 一律是匿名函数。
+        "atoms": [{include: "literals"}, {include: "anonymousFunction"}, {include: "lambdaExpression"}, {include: "lambdaStatement"}, {include: "unary"}, {include: "table"}, {include: "square"}, {include: "numberValue"}, {include: "constantValue"}, {include: "varargs"}]
+        "operand": {group: linkAll, contains: [{include: "trivia"}, {include: "atoms"}]}
+        "member": {group: linkAll, contains: [{match: /\./, 0: "namespace"}, {include: "declName"}]}
+        "method": {group: linkAll, contains: [{match: /:/, 0: "variable"}, {include: "trivia"}, {match: include("name"), 0: "variable"}]}
+        "functionNameSuffix": {group: linkAll, contains: [{include: "trivia"}, {include: "memberOrMethod"}, {include: "optionalNameSuffix"}]}
+        "memberOrMethod": [{include: "member"}, {include: "method"}]
+        "optionalNameSuffix": [{include: "functionNameSuffix"}, {match: /(?=)/}]
+        "binaryOperator": {match: /(?:and|or)/ + include("wordEnd") + /|\.\.(?!\.)|\/\/|<<|>>|<=|>=|~=|==|!=|&&|\|\||[+*\/%^<>&|~]|-(?!-)/, 0: {match: /and|or/, 0: "keyword"}, 0: {match: /&&|\|\||!=/, 0: "operator"}}
+        "binary": {group: linkAll, contains: [{include: "binaryOperator"}, {include: "expression"}]}
+        "continuations": [{include: "member"}, {include: "method"}, {include: "round"}, {include: "square"}, {include: "table"}, {include: "literals"}, {include: "binary"}]
+        "continuation": {group: link, contains: [{group: linkAll, contains: [{include: "trivia"}, {include: "continuations"}]}, {include: "continuation"}]}
+        // 这里只追踪表达式边界，不计算优先级；后缀和运算符连续消费，独立语句留给外层。
+        "valueExpression": {group: link, contains: [{include: "operand"}, {group: linkAll, contains: [{include: "trivia"}, {include: "binary"}]}]}
+        "prefixOperand": {group: linkAll, contains: [{include: "trivia"}, {include: "prefixAtoms"}]}
+        "prefixAtoms": [{include: "round"}, {include: "valueName"}]
+        "prefixExpression": {group: link, contains: [{include: "prefixOperand"}, {include: "continuation"}]}
+        "expression": [{include: "valueExpression"}, {include: "prefixExpression"}]
+        "commaToken": {match: /,/}
+        "listTail": {group: linkAll, contains: [{include: "trivia"}, {include: "commaToken"}, {include: "expressionList"}]}
+        "expressionList": {group: link, contains: [{include: "expression"}, {include: "listTail"}]}
+        "assignToken": {match: /=(?!=)/}
+        "assignment": {group: linkAll, contains: [{include: "trivia"}, {include: "assignToken"}, {include: "expressionList"}]}
+        "localStatement": {group: link, contains: [{include: "localVariables"}, {include: "assignment"}]}
+        "expressionStatement": {group: link, contains: [{include: "prefixExpression"}, {include: "assignment"}]}
+        "returnKeywordToken": {match: /return/ + include("wordEnd"), 0: "keyword"}
+        "returnKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "returnKeywordToken"}]}
+        "ifKeywordToken": {match: /if/ + include("wordEnd"), 0: "keyword"}
+        "ifKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "ifKeywordToken"}]}
+        "elseifKeywordToken": {match: /elseif/ + include("wordEnd"), 0: "keyword"}
+        "elseifKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "elseifKeywordToken"}]}
+        "whileKeywordToken": {match: /while/ + include("wordEnd"), 0: "keyword"}
+        "whileKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "whileKeywordToken"}]}
+        "switchKeywordToken": {match: /switch/ + include("wordEnd"), 0: "keyword"}
+        "switchKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "switchKeywordToken"}]}
+        "caseKeywordToken": {match: /case/ + include("wordEnd"), 0: "keyword"}
+        "caseKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "caseKeywordToken"}]}
+        "repeatKeywordToken": {match: /repeat/ + include("wordEnd"), 0: "keyword"}
+        "repeatKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "repeatKeywordToken"}]}
+        "untilKeywordToken": {match: /until/ + include("wordEnd"), 0: "keyword"}
+        "untilKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "untilKeywordToken"}]}
+        "doKeywordToken": {match: /do/ + include("wordEnd"), 0: "keyword"}
+        "doKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "doKeywordToken"}]}
+        "whenKeywordToken": {match: /when/ + include("wordEnd"), 0: "keyword"}
+        "whenKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "whenKeywordToken"}]}
+        "optionalThen": {match: /(?:then/ + include("wordEnd") + /)?/, 0: "keyword"}
+        "optionalDo": {match: /(?:do/ + include("wordEnd") + /)?/, 0: "keyword"}
+        "ifHeader": {group: link, contains: [{include: "ifKeyword"}, {include: "expression"}, {include: "trivia"}, {include: "optionalThen"}]}
+        "whileHeader": {group: link, contains: [{include: "whileKeyword"}, {include: "expression"}, {include: "trivia"}, {include: "optionalDo"}]}
+        "switchHeader": {group: link, contains: [{include: "switchKeyword"}, {include: "expression"}, {include: "trivia"}, {include: "optionalDo"}]}
+        "forKeywordToken": {match: /for/ + include("wordEnd"), 0: "keyword"}
+        "forKeyword": {group: linkAll, contains: [{include: "trivia"}, {include: "forKeywordToken"}]}
+        "declNamesTail": {group: linkAll, contains: [{include: "trivia"}, {include: "commaToken"}, {include: "declName"}, {include: "optionalDeclNamesTail"}]}
+        "optionalDeclNamesTail": [{include: "declNamesTail"}, {match: /(?=)/}]
+        "forNames": {group: linkAll, contains: [{include: "forKeyword"}, {include: "declName"}, {include: "optionalDeclNamesTail"}]}
+        "forSeparator": {match: /(?:=|in/ + include("wordEnd") + /)?/, 0: {match: /in/, 0: "keyword"}}
+        "forHeader": {
+            group: link
+            contains: [
+                {include: "forNames"}
+                {include: "trivia"}
+                {include: "forSeparator"}
+                {include: "expressionList"}
+                {include: "trivia"}
+                {include: "optionalDo"}
+            ]
+        }
+        "ifBlock": {
+            start: {include: "ifHeader"}
+            end: {match: /end/ + include("wordEnd"), 0: "keyword"}
+            contains: [
+                {include: "statements"}
+            ]
+        }
+        "whileBlock": {
+            start: {include: "whileHeader"}
+            end: {match: /end/ + include("wordEnd"), 0: "keyword"}
+            contains: [
+                {include: "statements"}
+            ]
+        }
+        "switchBlock": {
+            start: {include: "switchHeader"}
+            end: {match: /end/ + include("wordEnd"), 0: "keyword"}
+            contains: [
+                {include: "statements"}
+            ]
+        }
+        "forBlock": {
+            start: {include: "forHeader"}
+            end: {match: /end/ + include("wordEnd"), 0: "keyword"}
+            contains: [
+                {include: "statements"}
+            ]
+        }
+        "doBlock": {
+            start: {include: "doKeyword"}
+            end: {match: /end/ + include("wordEnd"), 0: "keyword"}
+            contains: [
+                {include: "statements"}
+            ]
+        }
+        "untilHeader": {group: link, contains: [{include: "untilKeyword"}, {include: "expression"}]}
+        "repeatBlock": {
+            start: {include: "repeatKeyword"}
+            end: {include: "untilHeader"}
+            contains: [
+                {include: "statements"}
+            ]
+        }
+        "elseifHeader": {group: link, contains: [{include: "elseifKeyword"}, {include: "expression"}, {include: "trivia"}, {include: "optionalThen"}]}
+        "caseHeader": {group: link, contains: [{include: "caseKeyword"}, {include: "expressionList"}, {include: "trivia"}, {include: "optionalThen"}]}
+        "optionalReturnValues": [{include: "expressionList"}, {match: /(?=)/}]
+        "returnTerminator": {group: linkAll, contains: [{include: "trivia"}, {match: /;?/}]}
+        "returnStatement": {group: linkAll, contains: [{include: "returnKeyword"}, {include: "optionalReturnValues"}, {include: "returnTerminator"}]}
+        "whenHeader": {group: link, contains: [{include: "whenKeyword"}, {include: "expression"}]}
+        "shortIfHeader": {group: link, contains: [{match: /\?/, 0: "operator"}, {include: "expression"}]}
+        // 单语句条件必须连同分支正文消费，lambda 才能在完整语句之后返回外层表达式。
+        "singleBody": {group: linkAll, contains: [{include: "trivia"}, {include: "statements"}]}
+        // 条件分支中的空 return 不能把下一条 case/default 读成返回值。
+        "conditionalReturnValues": {group: linkAll, contains: [{include: "trivia"}, {match: /(?!/ + keywordsToRegex("case default") + include("wordEnd") + /)/}, {include: "expressionList"}]}
+        "optionalConditionalReturnValues": [{include: "conditionalReturnValues"}, {match: /(?=)/}]
+        "conditionalReturn": {group: linkAll, contains: [{include: "returnKeyword"}, {include: "optionalConditionalReturnValues"}, {include: "returnTerminator"}]}
+        "conditionalStatements": [{include: "conditionalReturn"}, {include: "statements"}]
+        "conditionalBody": {group: linkAll, contains: [{include: "trivia"}, {include: "conditionalStatements"}]}
+        "whenCase": {group: linkAll, contains: [{include: "caseKeyword"}, {include: "expression"}, {include: "conditionalBody"}, {include: "optionalWhenCases"}]}
+        "optionalWhenCases": [{include: "whenCase"}, {match: /(?=)/}]
+        "whenElse": {group: linkAll, contains: [{include: "trivia"}, {match: /else/ + include("wordEnd"), 0: "keyword"}, {include: "conditionalBody"}]}
+        "optionalWhenElse": [{include: "whenElse"}, {match: /(?=)/}]
+        "whenStatement": {group: link, contains: [{include: "whenHeader"}, {include: "conditionalBody"}, {include: "optionalWhenCases"}, {include: "optionalWhenElse"}]}
+        "shortIfElse": {group: linkAll, contains: [{include: "trivia"}, {match: /`/, 0: "operator"}, {include: "conditionalBody"}]}
+        "optionalShortIfElse": [{include: "shortIfElse"}, {match: /(?=)/}]
+        "shortIfStatement": {group: link, contains: [{include: "shortIfHeader"}, {include: "conditionalBody"}, {include: "optionalShortIfElse"}]}
+        "lexical": [
+            {include: "literals"}
+            {include: "numbers"}
+            {match: /(?<!\.)(\.)/ + include("name"), 1: "namespace"}
+            {match: /(?<!:):/ + include("name"), 0: "variable"}
+            {match: /&&|\|\||!=|!|->|=>|\\|\?|`/, 0: "operator"}
+            {include: "wordStyles"}
+            {match: /#(?=[_a-zA-Z\u0080-\uFEFE\uFF00-\x{10FFFF}])/, 0: "operator"}
+        ]
+        // 语句入口才识别具名函数；控制结构独立配对，不能借用内层函数或表的结束符。
+        "statements": [
+            {include: "literals"}
+            {match: /;/}
+            {include: "localFunction"}
+            {include: "localStatement"}
+            {include: "namedFunction"}
+            {include: "ifBlock"}
+            {include: "whileBlock"}
+            {include: "forBlock"}
+            {include: "switchBlock"}
+            {include: "doBlock"}
+            {include: "repeatBlock"}
+            {include: "elseifHeader"}
+            {include: "caseHeader"}
+            {include: "returnStatement"}
+            {include: "whenStatement"}
+            {include: "shortIfStatement"}
+            {include: "lambdaExpression"}
+            {include: "lambdaStatement"}
+            {include: "expressionStatement"}
+            // 未完成片段仍识别独立的函数和容器，不把数字片段猜成调用。
+            {include: "table"}
+            {include: "square"}
+            {include: "anonymousFunction"}
+            {include: "lexical"}
+        ]
+    ]
+    contains: [
+        {match: /\A\uFEFF?#[^\n]*/, 0: "comment"}
+        {include: "statements"}
+    ]
+}

@@ -27,12 +27,14 @@ object ShizukuManager {
 
     @Volatile private var appContext: Context? = null
     @Volatile private var remoteFs: FileSystemManager? = null
+    @Volatile private var service: IShizukuFileService? = null
     private val bindMutex = Mutex()
     private const val PERMISSION_CODE = 4211
 
     private val onBinderReceived = Shizuku.OnBinderReceivedListener { refresh() }
     private val onBinderDead = Shizuku.OnBinderDeadListener {
         remoteFs = null
+        service = null
         _state.value = Status.NOT_RUNNING
     }
 
@@ -110,16 +112,19 @@ object ShizukuManager {
             suspendCancellableCoroutine { cont ->
                 val connection = object : ServiceConnection {
                     override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                        val fs = binder?.takeIf { it.pingBinder() }?.let {
-                            runCatching {
-                                FileSystemManager.getRemote(IShizukuFileService.Stub.asInterface(it).fileSystemService)
-                            }.getOrNull()
+                        val svc = binder?.takeIf { it.pingBinder() }?.let {
+                            runCatching { IShizukuFileService.Stub.asInterface(it) }.getOrNull()
+                        }
+                        if (svc != null) service = svc
+                        val fs = svc?.let {
+                            runCatching { FileSystemManager.getRemote(it.fileSystemService) }.getOrNull()
                         }
                         if (cont.isActive) cont.resume(fs)
                     }
 
                     override fun onServiceDisconnected(name: ComponentName?) {
                         remoteFs = null
+                        service = null
                         _state.value = Status.NOT_RUNNING
                     }
                 }
@@ -128,5 +133,14 @@ object ShizukuManager {
                 }
             }
         }
+    }
+
+    suspend fun exec(cmd: String): String? {
+        if (!ensurePermission()) return null
+        val svc = service ?: run {
+            fileSystem()
+            service
+        } ?: return null
+        return runCatching { svc.exec(cmd) }.getOrNull()
     }
 }

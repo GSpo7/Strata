@@ -41,7 +41,12 @@ import dev.cluvex.strata.core.apk.KeystoreFile
 import dev.cluvex.strata.core.apk.OpenedKeystore
 import dev.cluvex.strata.core.apk.SavedKeys
 import dev.cluvex.strata.core.apk.SigningKey
+import dev.cluvex.strata.core.data.PasswordStore
+import dev.cluvex.strata.core.fs.FsUtil
+import dev.cluvex.strata.core.fs.LocalFileAccess
 import dev.cluvex.strata.core.i18n.tr
+import dev.cluvex.strata.core.root.RootManager
+import dev.cluvex.strata.core.shizuku.ShizukuManager
 import dev.cluvex.strata.core.util.Formatters
 import dev.cluvex.strata.feature.explorer.components.PasswordField
 import kotlinx.coroutines.Dispatchers
@@ -62,11 +67,11 @@ object KeyFiles {
 
 @Composable
 fun ImportKeyDialog(path: String, onDone: (message: String?) -> Unit) {
-    val file = remember(path) { File(path) }
+    val originalFile = remember(path) { File(path) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pk8 = remember(path) { KeyFiles.isPk8(file.name) }
-    val pair = remember(path) { if (pk8) KeystoreFile.pk8Pair(file) else null }
+    val pk8 = remember(path) { KeyFiles.isPk8(originalFile.name) }
+    val pair = remember(path) { if (pk8) KeystoreFile.pk8Pair(originalFile) else null }
 
     var storePw by remember { mutableStateOf("") }
     var opened by remember { mutableStateOf<OpenedKeystore?>(null) }
@@ -75,7 +80,7 @@ fun ImportKeyDialog(path: String, onDone: (message: String?) -> Unit) {
     var alias by remember { mutableStateOf<String?>(null) }
     var samePassword by remember { mutableStateOf(true) }
     var keyPw by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf(file.name.substringBefore('.')) }
+    var name by remember { mutableStateOf(originalFile.name.substringBefore('.')) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
@@ -85,16 +90,43 @@ fun ImportKeyDialog(path: String, onDone: (message: String?) -> Unit) {
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    if (pk8) {
-                        val (k, c) = pair ?: error(tr(R.string.keys_pk8_pair_missing, file.name.substringBefore('.')))
-                        KeystoreFile.fromPk8(k.readBytes(), c.readBytes(), storePw.takeIf { it.isNotEmpty() }?.toCharArray())
-                    } else {
-                        KeystoreFile.open(file, storePw.toCharArray())
+                    val access = if (originalFile.canRead()) LocalFileAccess
+                        else RootManager.access() ?: (if (ShizukuManager.isReady) ShizukuManager.access() else null) ?: LocalFileAccess
+
+                    val cacheDir = File(context.cacheDir, "key_import").apply { mkdirs() }
+                    val localFile = access.materialize(originalFile, cacheDir)
+
+                    try {
+                        if (pk8) {
+                            val originalBase = originalFile.name.substringBefore('.')
+                            val pemName = "$originalBase.x509.pem"
+                            val pemFile = File(originalFile.parentFile, pemName)
+                            if (!pemFile.exists() && !pemFile.canRead()) {
+                                val pemAccess = if (pemFile.canRead()) LocalFileAccess
+                                    else RootManager.access() ?: (if (ShizukuManager.isReady) ShizukuManager.access() else null) ?: LocalFileAccess
+                                if (!FsUtil.exists(pemAccess.file(pemFile.path), pemAccess)) {
+                                    throw IllegalArgumentException(tr(R.string.keys_pk8_pair_missing, originalBase))
+                                }
+                            }
+                            val pemAccess = if (pemFile.canRead()) LocalFileAccess
+                                else RootManager.access() ?: (if (ShizukuManager.isReady) ShizukuManager.access() else null) ?: LocalFileAccess
+                            val localPem = pemAccess.materialize(pemFile, cacheDir)
+                            try {
+                                KeystoreFile.fromPk8(localFile.readBytes(), localPem.readBytes(), storePw.takeIf { it.isNotEmpty() }?.toCharArray())
+                            } finally {
+                                if (localPem != pemFile) localPem.delete()
+                            }
+                        } else {
+                            KeystoreFile.open(localFile, storePw.toCharArray())
+                        }
+                    } finally {
+                        if (localFile != originalFile) localFile.delete()
                     }
                 }
             }
             busy = false
             result.onSuccess { r ->
+                if (storePw.isNotEmpty()) PasswordStore.remember(path, storePw)
                 when (r) {
                     is SigningKey -> pk8Key = r
                     is OpenedKeystore -> {
@@ -109,7 +141,10 @@ fun ImportKeyDialog(path: String, onDone: (message: String?) -> Unit) {
             }
         }
     }
-    LaunchedEffect(path) { if (pk8) open() }
+    LaunchedEffect(path) {
+        PasswordStore.get(path)?.takeIf { it.isNotEmpty() }?.let { storePw = it }
+        if (pk8) open()
+    }
 
     fun import() {
         busy = true
@@ -134,7 +169,7 @@ fun ImportKeyDialog(path: String, onDone: (message: String?) -> Unit) {
         title = { Text(stringResource(R.string.keys_import_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(isolated(file.name), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                Text(isolated(originalFile.name), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 val store = opened
                 val key = pk8Key
                 when {

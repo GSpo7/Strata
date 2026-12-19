@@ -1,7 +1,6 @@
 package dev.cluvex.strata.core.share
 
 import dev.cluvex.strata.R
-import dev.cluvex.strata.core.fs.FsUtil
 import dev.cluvex.strata.core.i18n.tr
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
@@ -14,7 +13,6 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
-import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.httpMethod
@@ -24,13 +22,18 @@ import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
-import io.ktor.server.response.respondFile
+import io.ktor.server.response.respondBytesWriter
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import io.ktor.server.cio.CIO
 import io.ktor.util.cio.writeChannel
-import io.ktor.utils.io.copyAndClose
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.copyTo
+import io.ktor.utils.io.discard
+import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -44,10 +47,11 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 class LanHttpServer(
-    private val root: SafeRoot,
+    private val fs: ShareFs,
     private val password: String,
     private val indexHtml: ByteArray,
     private val readOnly: Boolean = false,
+    private val tempDir: File,
 ) {
     private val sessions = ConcurrentHashMap.newKeySet<String>()
     private val throttle = LoginThrottle()
@@ -121,10 +125,10 @@ class LanHttpServer(
                 call.respond(HttpStatusCode.NoContent)
             }
             get("/api/info") {
-                call.respondText(buildJsonObject { put("readOnly", readOnly); put("name", root.root.name) }.toString(), ContentType.Application.Json)
+                call.respondText(buildJsonObject { put("readOnly", readOnly); put("name", fs.root.name) }.toString(), ContentType.Application.Json)
             }
             get("/api/list") {
-                val dir = root.resolve(call.request.queryParameters["path"])?.takeIf { it.isDirectory }
+                val dir = fs.resolve(call.request.queryParameters["path"])?.takeIf { it.isDirectory }
                     ?: return@get call.respond(HttpStatusCode.NotFound)
                 val json = buildJsonArray {
                     dir.listFiles().orEmpty().sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) })).forEach { f ->
@@ -139,7 +143,7 @@ class LanHttpServer(
                 call.respondText(json.toString(), ContentType.Application.Json)
             }
             get("/api/download") {
-                val f = root.resolve(call.request.queryParameters["path"])?.takeIf { it.isFile }
+                val f = fs.resolve(call.request.queryParameters["path"])?.takeIf { it.isFile }
                     ?: return@get call.respond(HttpStatusCode.NotFound)
                 val ascii = f.name.map { if (it.code in 0x20..0x7E && it != '"' && it != '\\') it else '_' }.joinToString("")
                 call.response.header(
@@ -149,24 +153,88 @@ class LanHttpServer(
                         .withParameter(ContentDisposition.Parameters.FileNameAsterisk, f.name, encodeValue = true)
                         .toString(),
                 )
-                call.respondFile(f)
+                val length = f.length()
+                val etag = "\"${length.toString(16)}-${f.lastModified().toString(16)}\""
+                call.response.header(HttpHeaders.AcceptRanges, "bytes")
+                call.response.header(HttpHeaders.ETag, etag)
+                if (call.request.headers[HttpHeaders.IfNoneMatch] == etag) {
+                    return@get call.respond(HttpStatusCode.NotModified)
+                }
+                var start = 0L
+                var end = length - 1
+                var partial = false
+                val range = call.request.headers[HttpHeaders.Range]
+                if (range != null && range.startsWith("bytes=") && length > 0) {
+                    val spec = range.removePrefix("bytes=").substringBefore(',').trim()
+                    val dash = spec.indexOf('-')
+                    if (dash < 0) {
+                        call.response.header(HttpHeaders.ContentRange, "bytes */$length")
+                        return@get call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+                    }
+                    val first = spec.substring(0, dash).trim().toLongOrNull()
+                    val last = spec.substring(dash + 1).trim().toLongOrNull()
+                    when {
+                        first == null && last != null -> {
+                            start = (length - last).coerceAtLeast(0L)
+                            end = length - 1
+                        }
+                        first != null -> {
+                            start = first
+                            end = last?.coerceAtMost(length - 1) ?: (length - 1)
+                        }
+                        else -> {
+                            call.response.header(HttpHeaders.ContentRange, "bytes */$length")
+                            return@get call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+                        }
+                    }
+                    if (start !in 0 until length || end < start) {
+                        call.response.header(HttpHeaders.ContentRange, "bytes */$length")
+                        return@get call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+                    }
+                    partial = start > 0 || end < length - 1
+                    if (partial) call.response.header(HttpHeaders.ContentRange, "bytes $start-$end/$length")
+                }
+                val count = if (partial) end - start + 1 else length
+                call.respondBytesWriter(
+                    ContentType.Application.OctetStream,
+                    if (partial) HttpStatusCode.PartialContent else null,
+                    count,
+                ) {
+                    fs.access.openInput(f).use { input ->
+                        var skip = start
+                        while (skip > 0) {
+                            val n = input.skip(skip)
+                            if (n <= 0) break
+                            skip -= n
+                        }
+                        val buf = ByteArray(1024 * 1024)
+                        var left = count
+                        while (left > 0) {
+                            val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                            if (n < 0) break
+                            writeFully(buf, 0, n)
+                            left -= n
+                        }
+                    }
+                }
             }
             post("/api/upload") {
-                val dir = root.resolve(call.request.queryParameters["dir"])?.takeIf { it.isDirectory }
+                val dir = fs.resolve(call.request.queryParameters["dir"])?.takeIf { it.isDirectory }
                     ?: return@post call.respond(HttpStatusCode.NotFound)
+                tempDir.mkdirs()
                 val saved = ArrayList<String>()
                 var clash = false
                 call.receiveMultipart(formFieldLimit = Long.MAX_VALUE).forEachPart { part ->
                     try {
                         if (part is PartData.FileItem) {
                             val name = uploadName(part.originalFileName) ?: return@forEachPart
-                            val tmp = File(dir, ".$name.part")
-                            try {
-                                part.provider().copyAndClose(tmp.writeChannel())
-                                val target = File(dir, name)
-                                if (target.exists() || !tmp.renameTo(target)) clash = true else saved += name
-                            } finally {
-                                tmp.delete()
+                            val target = fs.child(dir, name)
+                            if (target.exists()) {
+                                clash = true
+                                part.provider().discard()
+                            } else {
+                                fs.access.openWriteChannel(target).use { channel -> part.provider().copyTo(channel) }
+                                saved += name
                             }
                         }
                     } finally {
@@ -177,22 +245,23 @@ class LanHttpServer(
                 call.respondText(body, ContentType.Application.Json, if (clash) HttpStatusCode.Conflict else HttpStatusCode.OK)
             }
             post("/api/mkdir") {
-                val parent = root.resolve(call.request.queryParameters["dir"])?.takeIf { it.isDirectory }
+                val parent = fs.resolve(call.request.queryParameters["dir"])?.takeIf { it.isDirectory }
                 val name = safeChildName(call.request.queryParameters["name"])
                 if (parent == null || name == null) return@post call.respond(HttpStatusCode.BadRequest)
-                call.respond(if (File(parent, name).mkdir()) HttpStatusCode.Created else HttpStatusCode.Conflict)
+                call.respond(if (fs.child(parent, name).mkdir()) HttpStatusCode.Created else HttpStatusCode.Conflict)
             }
             post("/api/rename") {
-                val from = root.resolve(call.request.queryParameters["path"])?.takeIf { it.exists() && it.canonicalFile != root.root }
+                val from = fs.resolve(call.request.queryParameters["path"])?.takeIf { it.exists() && it.absolutePath != fs.root.absolutePath }
                 val name = safeChildName(call.request.queryParameters["to"])
-                if (from == null || name == null) return@post call.respond(HttpStatusCode.BadRequest)
-                val to = File(from.parentFile, name)
+                val parent = from?.parentFile
+                if (from == null || parent == null || name == null) return@post call.respond(HttpStatusCode.BadRequest)
+                val to = fs.child(parent, name)
                 call.respond(if (!to.exists() && from.renameTo(to)) HttpStatusCode.NoContent else HttpStatusCode.Conflict)
             }
             post("/api/delete") {
-                val f = root.resolve(call.request.queryParameters["path"])?.takeIf { it.exists() && it.canonicalFile != root.root }
+                val f = fs.resolve(call.request.queryParameters["path"])?.takeIf { it.exists() && it.absolutePath != fs.root.absolutePath }
                     ?: return@post call.respond(HttpStatusCode.NotFound)
-                call.respond(if (FsUtil.deleteRecursively(f)) HttpStatusCode.NoContent else HttpStatusCode.InternalServerError)
+                call.respond(if (fs.delete(f)) HttpStatusCode.NoContent else HttpStatusCode.InternalServerError)
             }
         }
     }

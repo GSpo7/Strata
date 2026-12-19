@@ -31,6 +31,7 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream
 import org.apache.commons.compress.compressors.gzip.GzipParameters
+import org.apache.commons.compress.compressors.lz4.FramedLZ4CompressorOutputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorOutputStream
 import org.tukaani.xz.LZMA2Options
 import org.tukaani.xz.XZOutputStream
@@ -49,7 +50,21 @@ enum class ArchiveFormat(val label: String, val extension: String, val supportsP
     TAR_BZ2("TAR.BZ2", ".tar.bz2", supportsPassword = false, supportsLevel = true),
     TAR_XZ("TAR.XZ", ".tar.xz", supportsPassword = false, supportsLevel = true),
     TAR_ZST("TAR.ZST", ".tar.zst", supportsPassword = false, supportsLevel = true),
+    TAR_LZ4("TAR.LZ4", ".tar.lz4", supportsPassword = false, supportsLevel = false),
+    XZ("XZ", ".xz", supportsPassword = false, supportsLevel = true),
+    GZIP("GZIP", ".gz", supportsPassword = false, supportsLevel = true),
+    BZIP2("BZIP2", ".bz2", supportsPassword = false, supportsLevel = true),
+    LZ4("LZ4", ".lz4", supportsPassword = false, supportsLevel = false),
+    ZSTD("ZSTD", ".zst", supportsPassword = false, supportsLevel = true),
+    DSHZ("DSHZ", ".dshz", supportsPassword = true, supportsLevel = true),
+    TAR_DSHZ("TAR.DSHZ", ".tar.dshz", supportsPassword = true, supportsLevel = true),
     ;
+
+    val singleStream: Boolean
+        get() = this == GZIP || this == BZIP2 || this == XZ || this == LZ4 || this == ZSTD
+
+    val supportsSplit: Boolean
+        get() = !singleStream
 
     fun defaultName(item: FileItem): String {
         val dot = item.name.lastIndexOf('.')
@@ -65,13 +80,13 @@ enum class ArchiveFormat(val label: String, val extension: String, val supportsP
     }
 }
 
-enum class CompressionLevel(@StringRes val label: Int) {
-    STORE(R.string.model_level_store),
-    FASTEST(R.string.model_level_fastest),
-    FAST(R.string.model_level_fast),
-    NORMAL(R.string.model_level_normal),
-    MAXIMUM(R.string.model_level_maximum),
-    ULTRA(R.string.model_level_ultra),
+enum class CompressionLevel(@StringRes val label: Int, val strength: Int) {
+    STORE(R.string.model_level_store, 0),
+    FASTEST(R.string.model_level_fastest, 1),
+    FAST(R.string.model_level_fast, 3),
+    NORMAL(R.string.model_level_normal, 12),
+    MAXIMUM(R.string.model_level_maximum, 19),
+    ULTRA(R.string.model_level_ultra, 22),
 }
 
 data class ArchiveOptions(
@@ -79,6 +94,10 @@ data class ArchiveOptions(
     val level: CompressionLevel = CompressionLevel.NORMAL,
     val password: CharArray? = null,
     val encryptNames: Boolean = false,
+    val splitSize: Long = 0L,
+    val recoveryPct: Int = 0,
+    val recoveryVols: Int = 0,
+    val context: android.content.Context? = null,
 ) {
     val encrypted: Boolean get() = password != null && password.isNotEmpty() && format.supportsPassword
 }
@@ -138,13 +157,69 @@ object ArchiveCreator {
             when (options.format) {
                 ArchiveFormat.ZIP -> if (options.encrypted) zipAes(work, dest, options, from, to) else zip(work, dest, options, from, to)
                 ArchiveFormat.SEVEN_Z -> sevenZ(work, dest, options, from, to)
-                else -> tar(work, dest, options, from, to)
+                ArchiveFormat.TAR, ArchiveFormat.TAR_GZ, ArchiveFormat.TAR_BZ2,
+                ArchiveFormat.TAR_XZ, ArchiveFormat.TAR_ZST, ArchiveFormat.TAR_LZ4 -> tar(work, dest, options, from, to)
+                ArchiveFormat.GZIP, ArchiveFormat.BZIP2, ArchiveFormat.XZ, ArchiveFormat.LZ4, ArchiveFormat.ZSTD -> singleStream(work, dest, options, from, to)
+                ArchiveFormat.DSHZ, ArchiveFormat.TAR_DSHZ -> dshz(work, dest, options, from, to)
             }
         } catch (e: Throwable) {
             runCatching { FsUtil.deleteRecursively(dest, to) }
             throw e
         }
+
+        val selfSplit = options.format == ArchiveFormat.DSHZ || options.format == ArchiveFormat.TAR_DSHZ
+        if (options.splitSize > 0 && options.format.supportsSplit && !selfSplit && dest.exists() && !dest.isDirectory) {
+            splitFile(dest, options.splitSize, to)
+        }
         return work.size
+    }
+
+    private fun FlowCollector<OpProgress>.dshz(work: List<Work>, dest: File, o: ArchiveOptions, from: FileAccess, to: FileAccess) {
+        val sources = work.map { DshzArchive.Source(it.entryName, it.file, it.isDir) }
+        DshzArchive.create(
+            sources, dest, from, to,
+            level = dshzLevel(o.level),
+            splitSize = o.splitSize,
+            password = o.password,
+            recoveryPct = o.recoveryPct,
+            recoveryVols = o.recoveryVols,
+        )
+    }
+
+    private fun dshzLevel(level: CompressionLevel): Int = level.strength
+
+    private suspend fun FlowCollector<OpProgress>.splitFile(source: File, chunkSize: Long, to: FileAccess) {
+        val total = source.length()
+        if (total <= chunkSize) return
+
+        val buffer = ByteArray(BUFFER)
+        var part = 1
+        var remaining = total
+
+        to.openInput(source).use { input ->
+            while (remaining > 0) {
+                currentCoroutineContext().ensureActive()
+                val suffix = String.format(".%03d", part)
+                val chunkFile = File(source.parentFile, ArchiveVolumes.partName(source.name, part))
+                val chunkAccess = to.file(chunkFile.absolutePath)
+
+                val toWrite = minOf(remaining, chunkSize)
+                var written = 0L
+
+                to.openOutput(chunkAccess).use { output ->
+                    while (written < toWrite) {
+                        val read = input.read(buffer, 0, minOf(buffer.size.toLong(), toWrite - written).toInt())
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        written += read
+                    }
+                }
+                remaining -= written
+                part++
+                emit(OpProgress.Running(source.name + suffix, total - remaining, total, part, Int.MAX_VALUE))
+            }
+        }
+        FsUtil.deleteRecursively(source, to)
     }
 
     private suspend fun FlowCollector<OpProgress>.progress(i: Int, total: Int, w: Work) {
@@ -153,7 +228,7 @@ object ArchiveCreator {
     }
 
     private suspend fun FlowCollector<OpProgress>.zip(work: List<Work>, dest: File, o: ArchiveOptions, from: FileAccess, to: FileAccess) {
-        ZipArchiveOutputStream(to.openOutput(dest).buffered()).use { zos ->
+        ZipArchiveOutputStream(to.openOutput(dest).buffered(BUFFER)).use { zos ->
             zos.setLevel(deflateLevel(o.level))
             work.forEachIndexed { i, w ->
                 progress(i, work.size, w)
@@ -170,7 +245,7 @@ object ArchiveCreator {
     }
 
     private suspend fun FlowCollector<OpProgress>.zipAes(work: List<Work>, dest: File, o: ArchiveOptions, from: FileAccess, to: FileAccess) {
-        ZipOutputStream(to.openOutput(dest).buffered(), o.password).use { zos ->
+        ZipOutputStream(to.openOutput(dest).buffered(BUFFER), o.password).use { zos ->
             work.forEachIndexed { i, w ->
                 progress(i, work.size, w)
                 val params = ZipParameters().apply {
@@ -182,7 +257,7 @@ object ArchiveCreator {
                         encryptionMethod = EncryptionMethod.AES
                         aesKeyStrength = AesKeyStrength.KEY_STRENGTH_256
                     }
-                    w.file?.let { lastModifiedFileTime = it.lastModified() }
+                                        w.file?.let { lastModifiedFileTime = it.lastModified() }
                 }
                 zos.putNextEntry(params)
                 if (!w.isDir && w.file != null) from.openInput(w.file).use { it.copyTo(zos, BUFFER) }
@@ -215,13 +290,14 @@ object ArchiveCreator {
     }
 
     private suspend fun FlowCollector<OpProgress>.tar(work: List<Work>, dest: File, o: ArchiveOptions, from: FileAccess, to: FileAccess) {
-        val raw = to.openOutput(dest).buffered()
+        val raw = to.openOutput(dest).buffered(BUFFER)
         val compressed: OutputStream = try {
             when (o.format) {
-                ArchiveFormat.TAR_GZ -> GzipCompressorOutputStream(raw, GzipParameters().apply { compressionLevel = deflateLevel(o.level) })
+                ArchiveFormat.TAR_GZ -> GzipCompressorOutputStream(raw, GzipParameters().apply { compressionLevel = deflateLevel(o.level); bufferSize = BUFFER })
                 ArchiveFormat.TAR_BZ2 -> BZip2CompressorOutputStream(raw, bzip2BlockSize(o.level))
                 ArchiveFormat.TAR_XZ -> XZOutputStream(raw, lzma2Options(o.level))
                 ArchiveFormat.TAR_ZST -> ZstdCompressorOutputStream.builder().setOutputStream(raw).setLevel(zstdLevel(o.level)).get()
+                ArchiveFormat.TAR_LZ4 -> FramedLZ4CompressorOutputStream(raw)
                 else -> raw
             }
         } catch (e: Throwable) {
@@ -242,6 +318,30 @@ object ArchiveCreator {
                 tar.closeArchiveEntry()
             }
             tar.finish()
+        }
+    }
+
+    private suspend fun FlowCollector<OpProgress>.singleStream(work: List<Work>, dest: File, o: ArchiveOptions, from: FileAccess, to: FileAccess) {
+        val w = work.singleOrNull()?.takeIf { !it.isDir && it.file != null }
+            ?: throw IOException(tr(R.string.explorer_archive_single_stream_folder, o.format.label))
+        progress(0, 1, w)
+        val file = w.file ?: return
+        val raw = to.openOutput(dest).buffered(BUFFER)
+        val compressed: OutputStream = try {
+            when (o.format) {
+                ArchiveFormat.GZIP -> GzipCompressorOutputStream(raw, GzipParameters().apply { compressionLevel = deflateLevel(o.level); bufferSize = BUFFER })
+                ArchiveFormat.BZIP2 -> BZip2CompressorOutputStream(raw, bzip2BlockSize(o.level))
+                ArchiveFormat.XZ -> XZOutputStream(raw, lzma2Options(o.level))
+                ArchiveFormat.LZ4 -> FramedLZ4CompressorOutputStream(raw)
+                ArchiveFormat.ZSTD -> ZstdCompressorOutputStream.builder().setOutputStream(raw).setLevel(zstdLevel(o.level)).get()
+                else -> raw
+            }
+        } catch (e: Throwable) {
+            raw.close()
+            throw e
+        }
+        compressed.use { out ->
+            from.openInput(file).use { it.copyTo(out, BUFFER) }
         }
     }
 
@@ -306,7 +406,7 @@ object ArchiveCreator {
         CompressionLevel.ULTRA -> 19
     }
 
-    private const val BUFFER = 64 * 1024
+    private const val BUFFER = 256 * 1024
 
     private class KeepOpen(private val inner: SeekableByteChannel) : SeekableByteChannel {
         override fun read(dst: ByteBuffer): Int = inner.read(dst)

@@ -9,4 +9,12 @@ class ShizukuFsService : IShizukuFileService.Stub() {
     }
 
     override fun getFileSystemService(): IBinder = FileSystemManager.getService()
+
+    override fun exec(cmd: String): String = runCatching {
+        val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
+        val out = p.inputStream.bufferedReader().readText()
+        val err = p.errorStream.bufferedReader().readText()
+        p.waitFor()
+        (out + err).trim()
+    }.getOrDefault("")
 }

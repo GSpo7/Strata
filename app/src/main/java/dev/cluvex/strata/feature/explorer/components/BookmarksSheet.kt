@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -38,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.bookmarks.Bookmark
+import dev.cluvex.strata.core.bookmarks.BookmarkTrees
 import dev.cluvex.strata.core.bookmarks.Bookmarks
 import dev.cluvex.strata.ui.asPath
 import dev.cluvex.strata.ui.expressive.ArtTone
@@ -55,6 +58,8 @@ import dev.cluvex.strata.ui.expressive.ExpressiveEmptyState
 class BookmarkActions(
     val onOpen: (Bookmark) -> Unit,
     val onAddCurrent: () -> Unit,
+    val onAddTree: () -> Unit,
+    val onReauthorize: (Bookmark) -> Unit,
     val onUpdate: (path: String, edited: Bookmark) -> Unit,
     val onMove: (path: String, offset: Int) -> Unit,
     val onDelete: (path: String) -> Unit,
@@ -78,6 +83,9 @@ fun BookmarksSheet(bookmarks: List<Bookmark>, actions: BookmarkActions, onDismis
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.common_bookmarks), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            IconButton(onClick = actions.onAddTree) {
+                Icon(Icons.Rounded.CreateNewFolder, contentDescription = stringResource(R.string.explorer_add_tree_bookmark))
+            }
             TextButton(onClick = actions.onAddCurrent) {
                 Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                 Text(stringResource(R.string.explorer_add_current_folder))
@@ -111,6 +119,7 @@ fun BookmarksSheet(bookmarks: List<Bookmark>, actions: BookmarkActions, onDismis
                         isFirst = b == members.first(),
                         isLast = b == members.last(),
                         onOpen = { actions.onOpen(b) },
+                        onReauthorize = { actions.onReauthorize(b) },
                         onEdit = { editing = b },
                         onMove = { offset -> actions.onMove(b.path, offset) },
                         onDelete = { deleting = b },
@@ -186,16 +195,28 @@ private fun BookmarkRow(
     isFirst: Boolean,
     isLast: Boolean,
     onOpen: () -> Unit,
+    onReauthorize: () -> Unit,
     onEdit: () -> Unit,
     onMove: (Int) -> Unit,
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val needsAuth = BookmarkTrees.isTree(bookmark) && !BookmarkTrees.isAuthorized(context, bookmark.treeUri)
     val description = stringResource(R.string.explorer_bookmark_cd, bookmark.name)
     ListItem(
         content = { Text(bookmark.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
-            Text(bookmark.path, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall.asPath())
+            Column {
+                Text(bookmark.path, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall.asPath())
+                if (needsAuth) {
+                    Text(
+                        stringResource(R.string.explorer_bookmark_needs_auth),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
         },
         leadingContent = { Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = {
@@ -211,7 +232,7 @@ private fun BookmarkRow(
         },
         modifier = Modifier
             .semantics { contentDescription = description }
-            .clickable(onClick = onOpen),
+            .clickable(onClick = if (needsAuth) onReauthorize else onOpen),
     )
 }
 
@@ -250,7 +271,7 @@ fun BookmarkEditDialog(bookmark: Bookmark, groups: List<String>, onSave: (Bookma
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(Bookmark(name.trim(), path.trim(), group.trim())) }, enabled = valid) { Text(stringResource(R.string.common_save)) }
+            TextButton(onClick = { onSave(Bookmark(name.trim(), path.trim(), group.trim(), bookmark.treeUri)) }, enabled = valid) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )

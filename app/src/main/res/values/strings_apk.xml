@@ -26,6 +26,8 @@
     <string name="apk_checking_signature">Checking the signature…</string>
     <string name="apk_cloning_progress">Cloning APK (new package, re-signing)…</string>
     <string name="apk_installing_root">Installing with root…</string>
+    <string name="apk_installing_shizuku">Installing via Shizuku…</string>
+    <string name="apk_installing_dhizuku">Installing via Dhizuku (device owner)…</string>
     <string name="apk_waiting_installer">Waiting for the system installer…</string>
     <string name="apk_function">Function</string>
     <string name="apk_clone_coexist">Clone APK (co-exist)</string>
@@ -270,4 +272,27 @@
         <item quantity="one">%d entry</item>
         <item quantity="other">%d entries</item>
     </plurals>
+    <string name="install_reason_root_denied">Root permission not granted</string>
+    <string name="install_reason_shizuku_not_running">Shizuku service is not running</string>
+    <string name="install_reason_shizuku_not_installed">Shizuku not installed</string>
+    <string name="install_reason_shizuku_denied">Shizuku permission not granted</string>
+    <string name="install_reason_dhizuku_unavailable">Dhizuku not installed or not activated</string>
+    <string name="install_reason_dhizuku_android">Dhizuku requires Android 8.0 or newer</string>
+    <string name="install_reason_dhizuku_denied">Dhizuku permission not granted</string>
+    <string name="install_reason_dhizuku_blocked">Dhizuku permission not granted</string>
+    <string name="apps_control_lift_hint">If lifting the limit fails, try different permissions or use Auto mode.</string>
+    <string name="apps_permission_title">App list access</string>
+    <string name="apps_permission_message">Strata needs access to your installed apps to show and manage them. If the list is empty or incomplete, allow app list access in system settings.</string>
+    <string name="apps_permission_exit">Exit</string>
+    <string name="apps_permission_reapply">Reapply</string>
+    <string name="apps_permission_refresh">Refresh</string>
+    <string name="apps_permission_open_settings">Settings</string>
+    <string name="apps_self_badge">This app</string>
+    <string name="apk_installing_third_party">Handing the APK to %1$s…</string>
+    <string name="apk_third_party_title">Handed to the installer</string>
+    <string name="apk_third_party_body">%1$s will finish installing the app. Come back to Strata when it\'s done.</string>
+    <string name="install_reason_third_party_unavailable">Could not open the third-party installer (%1$s)</string>
+    <string name="apk_sdk_target">Target system</string>
+    <string name="apk_sdk_min">Minimum system</string>
+    <string name="apk_sdk_line">Android %1$s (API %2$d)</string>
 </resources>

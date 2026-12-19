@@ -1,6 +1,8 @@
 package dev.cluvex.strata.feature.editor
 
 import android.graphics.Typeface
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -13,6 +15,7 @@ import dev.cluvex.strata.core.data.EditorPrefs
 import dev.cluvex.strata.core.i18n.tr
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
+import io.github.rosemoe.sora.event.ScrollEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.text.LineSeparator
@@ -51,6 +54,20 @@ class EditorController {
         private set
     var matchIndex by mutableIntStateOf(-1)
         private set
+    var scrollX by mutableIntStateOf(0)
+        private set
+    var scrollY by mutableIntStateOf(0)
+        private set
+    var scrollMaxX by mutableIntStateOf(0)
+        private set
+    var scrollMaxY by mutableIntStateOf(0)
+        private set
+    val scrollFractionX: Float get() = if (scrollMaxX > 0) scrollX.toFloat() / scrollMaxX else 0f
+    val scrollFractionY: Float get() = if (scrollMaxY > 0) scrollY.toFloat() / scrollMaxY else 0f
+
+    private var scrollListener: ViewTreeObserver.OnScrollChangedListener? = null
+    private var layoutListener: View.OnLayoutChangeListener? = null
+    private var preDrawListener: ViewTreeObserver.OnPreDrawListener? = null
 
     var onEdited: () -> Unit = {}
 
@@ -59,6 +76,7 @@ class EditorController {
         view.subscribeAlways<ContentChangeEvent> { e ->
             refreshUndo()
             lineCount = view.text.lineCount
+            readScroll(view)
             if (e.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) onEdited()
         }
         view.subscribeAlways<SelectionChangeEvent> { e ->
@@ -67,9 +85,51 @@ class EditorController {
             refreshSearch(view.searcher)
         }
         view.subscribeAlways<PublishSearchResultEvent> { refreshSearch(view.searcher) }
+        view.subscribeAlways<ScrollEvent> { readScroll(view) }
+        val listener = ViewTreeObserver.OnScrollChangedListener { readScroll(view) }
+        scrollListener = listener
+        view.viewTreeObserver.addOnScrollChangedListener(listener)
+        val layout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> readScroll(view) }
+        layoutListener = layout
+        view.addOnLayoutChangeListener(layout)
+        val preDraw = ViewTreeObserver.OnPreDrawListener {
+            readScroll(view)
+            true
+        }
+        preDrawListener = preDraw
+        view.viewTreeObserver.addOnPreDrawListener(preDraw)
+        readScroll(view)
+    }
+
+    private fun readScroll(view: CodeEditor) {
+        scrollX = view.offsetX
+        scrollY = view.offsetY
+        scrollMaxX = view.scrollMaxX
+        scrollMaxY = view.scrollMaxY
+    }
+
+    fun scrollToFraction(vertical: Float, horizontal: Float) {
+        val e = editor ?: return
+        val maxY = e.scrollMaxY
+        val maxX = e.scrollMaxX
+        val targetY = (maxY * vertical.coerceIn(0f, 1f)).toInt()
+        val targetX = (maxX * horizontal.coerceIn(0f, 1f)).toInt()
+        val scroller = e.scroller
+        scroller.forceFinished(true)
+        scroller.startScroll(e.offsetX, e.offsetY, targetX - e.offsetX, targetY - e.offsetY, 0)
+        scroller.computeScrollOffset()
+        readScroll(e)
+        e.invalidate()
     }
 
     fun detach() {
+        val view = editor
+        scrollListener?.let { listener -> runCatching { view?.viewTreeObserver?.removeOnScrollChangedListener(listener) } }
+        layoutListener?.let { listener -> runCatching { view?.removeOnLayoutChangeListener(listener) } }
+        preDrawListener?.let { listener -> runCatching { view?.viewTreeObserver?.removeOnPreDrawListener(listener) } }
+        scrollListener = null
+        layoutListener = null
+        preDrawListener = null
         editor = null
     }
 
@@ -77,6 +137,7 @@ class EditorController {
         val e = editor ?: return
         e.setText(text)
         lineCount = e.text.lineCount
+        readScroll(e)
         refreshUndo()
     }
 

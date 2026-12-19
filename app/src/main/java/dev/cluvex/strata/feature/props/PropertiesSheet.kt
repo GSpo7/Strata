@@ -12,11 +12,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -24,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -35,10 +41,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -56,8 +64,12 @@ import dev.cluvex.strata.core.util.DateTimeText
 import dev.cluvex.strata.core.util.Formatters
 import dev.cluvex.strata.ui.asPath
 import dev.cluvex.strata.ui.isolated
+import dev.cluvex.strata.ui.rememberSheetState
 import dev.cluvex.strata.ui.rememberTextClipboard
 import java.text.NumberFormat
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,10 +86,18 @@ fun PropertiesSheet(
     var showTime by remember { mutableStateOf(false) }
     var showOwner by remember { mutableStateOf(false) }
     val clipboard = rememberTextClipboard()
+    val context = LocalContext.current
+    val ownerLabel by produceState<String?>(null, ui.stat?.uid) {
+        value = ui.stat?.uid?.let { uid -> withContext(Dispatchers.IO) { appLabelForUid(context, uid) } }
+    }
+    val groupLabel by produceState<String?>(null, ui.stat?.gid) {
+        value = ui.stat?.gid?.let { gid -> withContext(Dispatchers.IO) { appLabelForUid(context, gid) } }
+    }
 
     LaunchedEffect(ui.changes) { if (ui.changes > 0) onChanged() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetState = rememberSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
@@ -128,8 +148,8 @@ fun PropertiesSheet(
             ui.stat?.let { st ->
                 val type = PermissionMode.typeChar(st.mode)
                 InfoRow(stringResource(R.string.common_permissions), "${PermissionMode.toSymbolic(st.mode, type)}  (${PermissionMode.toOctal(st.mode)})", mono = true)
-                InfoRow(stringResource(R.string.common_owner), "${ui.owner ?: "?"} (${st.uid})", ltr = true)
-                InfoRow(stringResource(R.string.common_group), "${ui.group ?: "?"} (${st.gid})", ltr = true)
+                InfoRow(stringResource(R.string.common_owner), "${ui.owner ?: "?"} (${st.uid})", ltr = true, subtitle = ownerLabel)
+                InfoRow(stringResource(R.string.common_group), "${ui.group ?: "?"} (${st.gid})", ltr = true, subtitle = groupLabel)
             }
             ui.statError?.let { InfoRow(stringResource(R.string.props_info), it) }
 
@@ -208,7 +228,7 @@ fun PropertiesSheet(
 }
 
 @Composable
-private fun InfoRow(label: String, value: String, modifier: Modifier = Modifier, mono: Boolean = false, ltr: Boolean = mono) {
+private fun InfoRow(label: String, value: String, modifier: Modifier = Modifier, mono: Boolean = false, ltr: Boolean = mono, subtitle: String? = null) {
     Column(modifier.padding(vertical = 6.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         SelectionContainer {
@@ -217,6 +237,9 @@ private fun InfoRow(label: String, value: String, modifier: Modifier = Modifier,
                 style = if (ltr) MaterialTheme.typography.bodyMedium.asPath() else MaterialTheme.typography.bodyMedium,
                 fontFamily = if (mono) FontFamily.Monospace else null,
             )
+        }
+        subtitle?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -332,6 +355,7 @@ fun OwnerEditorDialog(
     var group by remember { mutableStateOf(initialGroup) }
     var subFiles by remember { mutableStateOf(false) }
     var subDirs by remember { mutableStateOf(false) }
+    var pickTarget by remember { mutableStateOf<String?>(null) }
     val uid = AndroidIds.idOf(owner)
     val gid = AndroidIds.idOf(group)
     AlertDialog(
@@ -347,6 +371,11 @@ fun OwnerEditorDialog(
                     isError = uid == null,
                     singleLine = true,
                     textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                    trailingIcon = {
+                        IconButton(onClick = { pickTarget = "owner" }) {
+                            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.props_pick))
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -357,6 +386,11 @@ fun OwnerEditorDialog(
                     isError = gid == null,
                     singleLine = true,
                     textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                    trailingIcon = {
+                        IconButton(onClick = { pickTarget = "group" }) {
+                            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.props_pick))
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 )
                 if (hasDirectories) {
@@ -373,6 +407,18 @@ fun OwnerEditorDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
+
+    val target = pickTarget
+    if (target != null) {
+        OwnerPickerDialog(
+            title = stringResource(if (target == "owner") R.string.common_owner else R.string.common_group),
+            onPick = { id ->
+                if (target == "owner") owner = id.toString() else group = id.toString()
+                pickTarget = null
+            },
+            onDismiss = { pickTarget = null },
+        )
+    }
 }
 
 @Composable
@@ -406,3 +452,86 @@ fun ModifyTimeDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
+
+@Composable
+private fun OwnerPickerDialog(
+    title: String,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val entries by produceState<List<Pair<String, Int>>>(emptyList()) {
+        value = withContext(Dispatchers.IO) { ownerSuggestions(context) }
+    }
+    val filtered = remember(entries, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) entries else entries.filter {
+            it.first.lowercase().contains(q) || it.second.toString().contains(q) || AndroidIds.name(it.second).lowercase().contains(q)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(stringResource(R.string.props_search)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (filtered.isEmpty()) {
+                    Text(
+                        stringResource(R.string.search_nothing_found),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                } else {
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                        items(filtered, key = { it.second }) { (label, id) ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(label, style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        "${AndroidIds.name(id)} ($id)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
+    )
+}
+
+private fun ownerSuggestions(context: Context): List<Pair<String, Int>> {
+    val system = AndroidIds.suggestions()
+    val apps = LinkedHashMap<Int, String>()
+    runCatching {
+        val pm = context.packageManager
+        @Suppress("DEPRECATION")
+        pm.getInstalledApplications(0).forEach { ai ->
+            val id = ai.uid
+            if (id >= 10000) apps.putIfAbsent(id, ai.loadLabel(pm).toString())
+        }
+    }
+    return (system.map { it.second to it.first } + apps.entries.map { it.value to it.key }).distinctBy { it.second }.sortedBy { it.first.lowercase() }
+}
+
+private fun appLabelForUid(context: Context, id: Int): String? = runCatching {
+    val pm = context.packageManager
+    pm.getPackagesForUid(id)?.firstOrNull()?.let { pkg ->
+        runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrNull()
+    }
+}.getOrNull()

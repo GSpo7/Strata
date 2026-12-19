@@ -3,11 +3,11 @@ package dev.cluvex.strata.feature.markdown
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.mikepenz.markdown.model.State
-import com.mikepenz.markdown.model.parseMarkdown
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.fs.LocalFileAccess
 import dev.cluvex.strata.core.i18n.tr
+import dev.cluvex.strata.core.markdown.MarkdownHeading
+import dev.cluvex.strata.core.markdown.MarkdownHtml
 import dev.cluvex.strata.core.root.RootManager
 import dev.cluvex.strata.core.text.TextEncoding
 import kotlinx.coroutines.Dispatchers
@@ -21,17 +21,21 @@ import java.io.File
 data class MarkdownUiState(
     val path: String = "",
     val loading: Boolean = true,
-    val document: State? = null,
+    val html: String? = null,
+    val title: String = "",
+    val outline: List<MarkdownHeading> = emptyList(),
     val error: String? = null,
 )
+
+private fun markdownBase(path: String): String = fileUrl((File(path).parent ?: "/") + "/")
 
 class MarkdownViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _state = MutableStateFlow(MarkdownUiState())
     val state: StateFlow<MarkdownUiState> = _state.asStateFlow()
 
-    fun load(path: String, rootEnabled: Boolean) {
-        _state.value = MarkdownUiState(path = path, loading = true, document = _state.value.document.takeIf { _state.value.path == path })
+    fun load(path: String, rootEnabled: Boolean, dark: Boolean = true) {
+        _state.value = MarkdownUiState(path = path, loading = true, html = _state.value.html.takeIf { _state.value.path == path })
         viewModelScope.launch {
             val result = runCatching {
                 val text = withContext(Dispatchers.IO) {
@@ -41,11 +45,11 @@ class MarkdownViewModel(app: Application) : AndroidViewModel(app) {
                     if (file.length() > MAX_BYTES) throw TooLarge(file.length())
                     TextEncoding.decode(access.openInput(file).use { it.readBytes() }).text
                 }
-                withContext(Dispatchers.Default) { parseMarkdown(text) }
+                withContext(Dispatchers.Default) { MarkdownHtml.render(text, dark, markdownBase(path)) }
             }
             if (_state.value.path != path) return@launch
             _state.value = result.fold(
-                onSuccess = { MarkdownUiState(path = path, loading = false, document = it) },
+                onSuccess = { MarkdownUiState(path = path, loading = false, html = it.html, title = it.title, outline = it.outline) },
                 onFailure = { e ->
                     MarkdownUiState(
                         path = path,

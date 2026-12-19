@@ -136,6 +136,9 @@
     <string name="model_level_store">Без сжатия</string>
     <string name="model_level_fastest">Скоростной</string>
     <string name="model_level_fast">Быстрый</string>
+    <string name="model_level_6">Уровень 6</string>
+    <string name="model_level_9">Уровень 9</string>
+    <string name="model_level_15">Уровень 15</string>
     <string name="model_level_normal">Нормальный</string>
     <string name="model_level_maximum">Максимальный</string>
     <string name="model_level_ultra">Ультра</string>
@@ -163,6 +166,7 @@
     <string name="model_opener_archive">Просмотр архивов</string>
     <string name="model_opener_text">Текстовый редактор</string>
     <string name="model_opener_markdown">Просмотр Markdown</string>
+    <string name="model_opener_html">Просмотр HTML</string>
     <string name="model_opener_pdf">Просмотр PDF</string>
     <string name="model_opener_image">Просмотр изображений</string>
     <string name="model_opener_nine_patch">Редактор 9-patch</string>

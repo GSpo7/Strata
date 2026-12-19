@@ -13,6 +13,7 @@ enum class Opener(@StringRes val label: Int) {
     ARCHIVE_VIEWER(R.string.model_opener_archive),
     TEXT_EDITOR(R.string.model_opener_text),
     MARKDOWN_VIEWER(R.string.model_opener_markdown),
+    HTML_VIEWER(R.string.model_opener_html),
     PDF_READER(R.string.model_opener_pdf),
     HEX_EDITOR(R.string.model_sheet_hex),
     IMAGE_VIEWER(R.string.model_opener_image),
@@ -23,6 +24,7 @@ enum class Opener(@StringRes val label: Int) {
     FONT_VIEWER(R.string.model_opener_font),
     DEX_EDITOR(R.string.model_opener_dex),
     ARSC_EDITOR(R.string.model_opener_arsc),
+    DB_EDITOR(R.string.db_title),
 }
 
 sealed interface OpenTarget {
@@ -51,30 +53,37 @@ sealed interface OpenTarget {
 object OpenResolver {
     val splitBundles = setOf("apks", "xapk", "apkm")
 
-    private val browsable = setOf("zip", "jar", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz", "zst", "zstd", "war", "aar")
+    internal val browsable = setOf("zip", "mtz", "jar", "7z", "rar", "tar", "gz", "tgz", "tbz2", "bz2", "txz", "xz", "zst", "zstd", "tzst", "lz4", "tlz4", "war", "aar", "dshz", "strp")
 
     val markdown = setOf("md", "markdown", "mdown", "mkd", "mkdn")
 
+    val html = setOf("html", "htm", "xhtml", "mhtml", "mht")
+
     private val keyFiles = setOf("jks", "keystore", "bks", "p12", "pfx", "pk8")
 
-    private val fonts = setOf("ttf", "otf", "ttc")
+    private val databases = setOf("db", "sqlite", "sqlite3", "db3")
+
+    internal val fonts = setOf("ttf", "otf", "ttc")
 
     fun builtIn(item: FileItem): Opener? {
         if (item.isDirectory) return null
         val ext = item.extension
         return when {
+            item.name.endsWith(".apk.1", ignoreCase = true) -> Opener.APK_VIEWER
             ext == "apk" -> Opener.APK_VIEWER
             ext in splitBundles -> Opener.SPLIT_APK_INSTALLER
             ext == "dex" || ext == "odex" -> Opener.DEX_EDITOR
             ext == "arsc" -> Opener.ARSC_EDITOR
-            ext in browsable -> Opener.ARCHIVE_VIEWER
+            ext in databases -> Opener.DB_EDITOR
+            ext in browsable || dev.cluvex.strata.core.plugin.PluginRuntime.isArchive(item.name) -> Opener.ARCHIVE_VIEWER
             ext in fonts -> Opener.FONT_VIEWER
             ext in markdown -> Opener.MARKDOWN_VIEWER
+            ext in html -> Opener.HTML_VIEWER
             ext == "pdf" -> Opener.PDF_READER
             item.name.endsWith(".9.png", ignoreCase = true) -> Opener.NINE_PATCH_EDITOR
             ext in keyFiles || item.name.endsWith(".x509.pem", ignoreCase = true) -> Opener.SIGNING_KEY
             else -> when (FileKinds.of(item)) {
-                FileKind.TEXT, FileKind.CODE -> Opener.TEXT_EDITOR
+                FileKind.TEXT, FileKind.CODE, FileKind.SHELL, FileKind.PYTHON, FileKind.JSON -> Opener.TEXT_EDITOR
                 FileKind.IMAGE -> Opener.IMAGE_VIEWER
                 FileKind.AUDIO -> Opener.MUSIC_PLAYER
                 FileKind.VIDEO -> Opener.VIDEO_PLAYER
@@ -90,9 +99,9 @@ object OpenResolver {
     }
 
     private val anyFile = listOf(
-        Opener.TEXT_EDITOR, Opener.MARKDOWN_VIEWER, Opener.PDF_READER, Opener.HEX_EDITOR, Opener.ARCHIVE_VIEWER, Opener.IMAGE_VIEWER, Opener.NINE_PATCH_EDITOR,
+        Opener.TEXT_EDITOR, Opener.MARKDOWN_VIEWER, Opener.HTML_VIEWER, Opener.PDF_READER, Opener.HEX_EDITOR, Opener.ARCHIVE_VIEWER, Opener.IMAGE_VIEWER, Opener.NINE_PATCH_EDITOR,
         Opener.MUSIC_PLAYER, Opener.VIDEO_PLAYER, Opener.FONT_VIEWER, Opener.APK_VIEWER,
-        Opener.SPLIT_APK_INSTALLER, Opener.DEX_EDITOR, Opener.ARSC_EDITOR, Opener.SIGNING_KEY,
+        Opener.SPLIT_APK_INSTALLER, Opener.DEX_EDITOR, Opener.ARSC_EDITOR, Opener.DB_EDITOR, Opener.SIGNING_KEY,
     )
 
     fun candidates(item: FileItem): List<Opener> = (listOfNotNull(builtIn(item)) + anyFile).distinct()

@@ -21,6 +21,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -39,6 +40,7 @@ import dev.cluvex.strata.core.apk.KeyIdentity
 import dev.cluvex.strata.core.apk.KeystoreSpec
 import dev.cluvex.strata.core.apk.SavedKeys
 import dev.cluvex.strata.core.apk.SignOptions
+import dev.cluvex.strata.core.data.PasswordStore
 import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.feature.explorer.components.PasswordField
 import dev.cluvex.strata.feature.keys.commonName
@@ -96,6 +98,14 @@ fun SignApkDialog(item: FileItem, onConfirm: (SignRequest) -> Unit, onDismiss: (
     var v1 by remember { mutableStateOf(true) }
     var v2 by remember { mutableStateOf(true) }
     var v3 by remember { mutableStateOf(true) }
+
+    LaunchedEffect(ksPath) {
+        val key = ksPath.trim()
+        if (key.isNotEmpty() && ksStorePw.isEmpty()) {
+            ksStorePw = PasswordStore.get(key) ?: ""
+            ksKeyPw = PasswordStore.get(key + "::key") ?: ""
+        }
+    }
 
     val valid = when (mode) {
         SignMode.QUICK -> true
@@ -222,6 +232,11 @@ fun SignApkDialog(item: FileItem, onConfirm: (SignRequest) -> Unit, onDismiss: (
                             ),
                             options = options,
                         )
+                    }
+                    if (mode == SignMode.KEYSTORE) {
+                        val key = ksPath.trim()
+                        PasswordStore.remember(key, ksStorePw)
+                        if (ksKeyPw.isNotEmpty()) PasswordStore.remember(key + "::key", ksKeyPw) else PasswordStore.forget(key + "::key")
                     }
                     onConfirm(request)
                 },

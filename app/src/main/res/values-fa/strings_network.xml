@@ -126,7 +126,7 @@
     <string name="share_title">اشتراک‌گذاری با Wi-Fi</string>
     <string name="share_this_phone">این گوشی در شبکه: \u200E%1$s\u200E</string>
     <string name="share_not_on_wifi">به Wi-Fi متصل نیستید — به یک شبکه وصل شوید یا نقطه اتصال را روشن کنید</string>
-    <string name="share_footer">هر دو پروتکل ساده و بدون رمزگذاری‌اند: فقط در شبکه‌های مورد اعتماد به اشتراک بگذارید. فقط دستگاه‌های همان شبکه محلی می‌توانند وصل شوند، آن هم فقط به پوشه‌ای که انتخاب می‌کنید.</string>
+    <string name="share_footer">این پروتکل‌ها ساده و بدون رمزگذاری‌اند: فقط در شبکه‌های مورد اعتماد به اشتراک بگذارید. فقط دستگاه‌های همان شبکه محلی می‌توانند وصل شوند، آن هم فقط به پوشه‌ای که انتخاب می‌کنید.</string>
     <string name="share_user_value">کاربر: \u200E%1$s\u200E</string>
     <string name="share_password_value">رمز عبور: \u200E%1$s\u200E</string>
     <string name="share_guests_value">مهمان‌ها: ناشناس، فقط خواندنی</string>
@@ -166,7 +166,7 @@
     <string name="plugin_text_body">در ویرایشگر کد، متنی را انتخاب کنید ← منو ← پردازش متن با… این برنامه‌ها این کار را انجام می‌دهند (مترجم‌ها، ابزارهای تغییر حروف…)؛ نتیجه جای متن انتخاب‌شده را می‌گیرد و قابل واگرد است.</string>
     <string name="plugin_no_text_apps">هیچ برنامه‌ای این امکان را ارائه نمی‌دهد.</string>
     <string name="plugin_writing_title">نوشتن افزونه</string>
-    <string name="plugin_writing_body">یک برنامه معمولی Android با یک activity برای کنش \u200E%1$s\u200E. فایل را از content URI موجود در Intent می‌خواند و متن، فایل (یک content URI که اجازه دسترسی به آن را می‌دهد) یا پیامی برمی‌گرداند. Strata هرگز کد افزونه را درون خودش اجرا نمی‌کند. پروتکل در \u200Edocs/plugins.md\u200E در کد منبع Strata آمده است.</string>
+    <string name="plugin_writing_body">یک برنامه معمولی Android با یک activity برای کنش \u200E%1$s\u200E. فایل را از content URI موجود در Intent می‌خواند و متن، فایل (یک content URI که اجازه دسترسی به آن را می‌دهد) یا پیامی برمی‌گرداند. Strata هرگز کد افزونه را درون خودش اجرا نمی‌کند. پروتکل در \u200Edocs/plugin/plugin.md\u200E در کد منبع Strata آمده است.</string>
     <string name="plugin_any_file">هر فایلی</string>
     <string name="plugin_newer_api">ساخته‌شده برای نسخه جدیدتر Strata (API %1$d)</string>
     <string name="plugin_status_new">هنوز اجرا نشده — Strata پیش از اولین اجرا می‌پرسد</string>
@@ -300,4 +300,11 @@
     <string name="termux_couldnt_run">\u200FTermux نتوانست فرمان را اجرا کند</string>
     <string name="termux_no_result">\u200FTermux نتیجه‌ای نفرستاد</string>
     <string name="termux_unreachable">ارتباط با Termux برقرار نشد</string>
+    <string name="termux_error_timeout">Termux در ۶۰ ثانیه پاسخ نداد</string>
+    <string name="termux_error_not_installed">Termux نصب نیست</string>
+    <string name="termux_error_no_permission">Strata مجوز RUN_COMMAND ندارد</string>
+    <string name="termux_error_opened">در Termux باز شد</string>
+    <string name="share_web_allow_upload">اجازه دریافت فایل</string>
+    <string name="share_web_pair_code">کد جفت‌سازی: %1$s</string>
+    <string name="share_web_qr_hint">برای باز کردن این صفحه، کد را با دوربین یا برنامه QR اسکن کنید.</string>
 </resources>

@@ -1,6 +1,8 @@
 package dev.cluvex.strata.core.data
 
 import android.content.Context
+import dev.cluvex.strata.core.apk.install.PRIVILEGED_BACKENDS
+import dev.cluvex.strata.core.apk.install.InstallBackend
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -11,16 +13,25 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.cluvex.strata.core.color.RecentColors
+import dev.cluvex.strata.core.bookmarks.BookmarkRepository
+import dev.cluvex.strata.core.bookmarks.Bookmarks
+import dev.cluvex.strata.core.termux.CommandFavoriteRepository
+import dev.cluvex.strata.core.termux.CommandFavorites
 import dev.cluvex.strata.core.model.ActionLayout
+import dev.cluvex.strata.core.model.ActionMenu
 import dev.cluvex.strata.core.model.AppearancePrefs
+import dev.cluvex.strata.core.model.BackupPrefs
 import dev.cluvex.strata.core.model.BehaviorPrefs
 import dev.cluvex.strata.core.model.ConflictChoice
+import dev.cluvex.strata.core.model.DrawerBoxEntry
+import dev.cluvex.strata.core.model.DrawerComponent
 import dev.cluvex.strata.core.model.ContrastLevel
 import dev.cluvex.strata.core.model.CornerStyle
 import dev.cluvex.strata.core.model.DateStyle
 import dev.cluvex.strata.core.model.FolderSorts
 import dev.cluvex.strata.core.model.IconShape
 import dev.cluvex.strata.core.model.ListPrefs
+import dev.cluvex.strata.core.model.NameMode
 import dev.cluvex.strata.core.model.LockDelay
 import dev.cluvex.strata.core.model.MotionStyle
 import dev.cluvex.strata.core.model.OperationPrefs
@@ -29,6 +40,7 @@ import dev.cluvex.strata.core.model.ReaderTheme
 import dev.cluvex.strata.core.model.SecurityPrefs
 import dev.cluvex.strata.core.model.SizeUnits
 import dev.cluvex.strata.core.model.SortBy
+import dev.cluvex.strata.core.model.PaneMode
 import dev.cluvex.strata.core.model.SortOrder
 import dev.cluvex.strata.core.model.StartFolder
 import dev.cluvex.strata.core.model.ThemeMode
@@ -77,32 +89,50 @@ data class EditorPrefs(
 data class StrataSettings(
     val sortOrder: SortOrder = SortOrder(),
     val folderSorts: Map<String, SortOrder> = emptyMap(),
-    val showHidden: Boolean = false,
+    val showHidden: Boolean = true,
     val appearance: AppearancePrefs = AppearancePrefs(),
     val list: ListPrefs = ListPrefs(),
     val behavior: BehaviorPrefs = BehaviorPrefs(),
     val operations: OperationPrefs = OperationPrefs(),
+    val backup: BackupPrefs = BackupPrefs(),
     val security: SecurityPrefs = SecurityPrefs(),
-    val dualPanePreferred: Boolean = true,
+    val paneMode: PaneMode = PaneMode.DUAL,
     val trashByDefault: Boolean = true,
     val trashAutoCleanDays: Int = 0,
     val rootAccess: Boolean = false,
     val shizukuAccess: Boolean = false,
+    val dhizukuAccess: Boolean = false,
     val uiDensity: UiDensity = UiDensity.DEFAULT,
     val openDefaults: Map<String, OpenTarget> = emptyMap(),
     val verifyBeforeInstall: Boolean = true,
-    val installWithRoot: Boolean = true,
+    val installWithRoot: Boolean = false,
+    val installWithShizuku: Boolean = false,
+    val installWithDhizuku: Boolean = false,
+    val installPriority: List<InstallBackend> = PRIVILEGED_BACKENDS,
+    val useThirdPartyInstaller: Boolean = false,
+    val thirdPartyInstallerPackage: String = "",
     val editor: EditorPrefs = EditorPrefs(),
     val apkExtractDir: String = "",
     val apkNamePattern: String = "{A}_{V}",
     val runCommands: Map<String, String> = emptyMap(),
     val reader: ReaderPrefs = ReaderPrefs(),
     val actions: ActionLayout = ActionLayout(),
+    val longPressMenu: List<ActionMenu> = ActionMenu.entries,
+    val controlBackend: String = "AUTO",
+    val drawerBox: List<DrawerBoxEntry> = DrawerBoxEntry.defaults(),
+    val updateAutoCheck: Boolean = true,
+    val updateAutoDownload: Boolean = false,
+    val updateCheckMirror: Boolean = true,
+    val updateCheckMirrorUrl: String = dev.cluvex.strata.core.update.UpdateRepository.DEFAULT_MIRROR,
+    val updateCheckMirrors: List<String> = emptyList(),
+    val updateDownloadMirror: Boolean = true,
+    val updateDownloadMirrorUrl: String = dev.cluvex.strata.core.update.UpdateRepository.DEFAULT_MIRROR,
+    val updateDownloadMirrors: List<String> = emptyList(),
 )
 
 fun StrataSettings.sortFor(path: String): SortOrder = FolderSorts.effective(path, sortOrder, folderSorts)
 
-data class LastFolders(val left: String?, val right: String?)
+data class LastFolders(val left: String?, val right: String?, val middle: String? = null)
 
 class SettingsRepository(private val context: Context) {
 
@@ -135,13 +165,24 @@ class SettingsRepository(private val context: Context) {
         val USE_24H = booleanPreferencesKey("use_24h")
         val SIZE_UNITS = stringPreferencesKey("size_units")
         val WRAP_NAMES = booleanPreferencesKey("wrap_names")
+        val NAME_MODE = stringPreferencesKey("name_mode")
         val SHOW_EXTENSIONS = booleanPreferencesKey("show_extensions")
         val START_FOLDER = stringPreferencesKey("start_folder")
         val START_PATH = stringPreferencesKey("start_path")
+        val LEFT_START = stringPreferencesKey("left_start")
+        val LEFT_PATH = stringPreferencesKey("left_path")
+        val RIGHT_START = stringPreferencesKey("right_start")
+        val RIGHT_PATH = stringPreferencesKey("right_path")
+        val MIDDLE_START = stringPreferencesKey("middle_start")
+        val MIDDLE_PATH = stringPreferencesKey("middle_path")
         val DOUBLE_BACK = booleanPreferencesKey("double_back_exit")
         val ICON_SELECTS = booleanPreferencesKey("icon_tap_selects")
         val KEEP_SCREEN_TASKS = booleanPreferencesKey("keep_screen_on_tasks")
         val CONFLICT = stringPreferencesKey("conflict_choice")
+        val BACKUP_ENABLED = booleanPreferencesKey("backup_enabled")
+        val BACKUP_TIMESTAMPED = booleanPreferencesKey("backup_timestamped")
+        val BACKUP_BOOKMARKS = booleanPreferencesKey("backup_bookmarks")
+        val BACKUP_COMMAND_FAVORITES = booleanPreferencesKey("backup_command_favorites")
         val KEEP_MTIME = booleanPreferencesKey("keep_modified_time")
         val SECURE_SCREEN = booleanPreferencesKey("secure_screen")
         val APP_LOCK = booleanPreferencesKey("app_lock")
@@ -149,14 +190,21 @@ class SettingsRepository(private val context: Context) {
         val VAULT_LOCK_DELAY = stringPreferencesKey("vault_lock_delay")
         val PERSIAN_CALENDAR = booleanPreferencesKey("persian_calendar")
         val DUAL_PANE = booleanPreferencesKey("dual_pane")
+        val PANE_MODE = stringPreferencesKey("pane_mode")
         val TRASH_DEFAULT = booleanPreferencesKey("trash_by_default")
         val TRASH_CLEAN_DAYS = intPreferencesKey("trash_auto_clean_days")
         val ROOT_ACCESS = booleanPreferencesKey("root_access")
         val SHIZUKU_ACCESS = booleanPreferencesKey("shizuku_access")
+        val DHIZUKU_ACCESS = booleanPreferencesKey("dhizuku_access")
         val UI_DENSITY = stringPreferencesKey("ui_density")
         val OPEN_DEFAULTS = stringPreferencesKey("open_defaults")
         val VERIFY_BEFORE_INSTALL = booleanPreferencesKey("verify_before_install")
         val INSTALL_WITH_ROOT = booleanPreferencesKey("install_with_root")
+        val INSTALL_WITH_SHIZUKU = booleanPreferencesKey("install_with_shizuku")
+        val INSTALL_WITH_DHIZUKU = booleanPreferencesKey("install_with_dhizuku")
+        val INSTALL_PRIORITY = stringPreferencesKey("install_priority")
+        val USE_THIRD_PARTY_INSTALLER = booleanPreferencesKey("use_third_party_installer")
+        val THIRD_PARTY_INSTALLER_PACKAGE = stringPreferencesKey("third_party_installer_package")
         val EDITOR_THEME = stringPreferencesKey("editor_theme")
         val EDITOR_WRAP = booleanPreferencesKey("editor_wrap")
         val EDITOR_LINE_NUMBERS = booleanPreferencesKey("editor_line_numbers")
@@ -182,34 +230,49 @@ class SettingsRepository(private val context: Context) {
         val RUN_COMMANDS = stringPreferencesKey("run_commands")
         val LAST_LEFT = stringPreferencesKey("last_left")
         val LAST_RIGHT = stringPreferencesKey("last_right")
+        val LAST_MIDDLE = stringPreferencesKey("last_middle")
         val READER_THEME = stringPreferencesKey("reader_theme")
         val READER_KEEP_SCREEN = booleanPreferencesKey("reader_keep_screen_on")
         val READER_SPOTS = stringPreferencesKey("reader_spots")
         val READER_MARKS = stringPreferencesKey("reader_marks")
         val ACTION_LAYOUT = stringPreferencesKey("action_layout")
+        val LONG_PRESS_MENU = stringPreferencesKey("long_press_menu")
+        val CONTROL_BACKEND = stringPreferencesKey("control_backend")
+        val CONTROL_BACKENDS = stringPreferencesKey("control_backends")
+        val DRAWER_BOX = stringPreferencesKey("drawer_box")
+        val UPDATE_AUTO_CHECK = booleanPreferencesKey("update_auto_check")
+        val UPDATE_AUTO_DOWNLOAD = booleanPreferencesKey("update_auto_download")
+        val UPDATE_CHECK_MIRROR = booleanPreferencesKey("update_check_mirror")
+        val UPDATE_CHECK_MIRROR_URL = stringPreferencesKey("update_check_mirror_url")
+        val UPDATE_CHECK_MIRRORS = stringPreferencesKey("update_check_mirrors")
+        val UPDATE_DOWNLOAD_MIRROR = booleanPreferencesKey("update_download_mirror")
+        val UPDATE_DOWNLOAD_MIRROR_URL = stringPreferencesKey("update_download_mirror_url")
+        val UPDATE_DOWNLOAD_MIRRORS = stringPreferencesKey("update_download_mirrors")
 
         val BOOLEANS = listOf(
             SORT_DESC, DIRS_FIRST, SHOW_HIDDEN, DYNAMIC, PURE_BLACK, COLORFUL_ICONS, HAPTICS, SOUNDS, SOUNDS_IN_SILENT, THUMBNAILS, APK_ICONS, SHOW_DATE,
             SHOW_SIZE, USE_24H, WRAP_NAMES, SHOW_EXTENSIONS, DOUBLE_BACK, ICON_SELECTS, KEEP_SCREEN_TASKS, KEEP_MTIME, SECURE_SCREEN,
-            DUAL_PANE, TRASH_DEFAULT, ROOT_ACCESS, SHIZUKU_ACCESS, VERIFY_BEFORE_INSTALL, INSTALL_WITH_ROOT, EDITOR_WRAP,
+            DUAL_PANE, TRASH_DEFAULT, ROOT_ACCESS, SHIZUKU_ACCESS, DHIZUKU_ACCESS, VERIFY_BEFORE_INSTALL, INSTALL_WITH_ROOT, INSTALL_WITH_SHIZUKU, INSTALL_WITH_DHIZUKU, EDITOR_WRAP, BACKUP_ENABLED, BACKUP_TIMESTAMPED, BACKUP_BOOKMARKS, BACKUP_COMMAND_FAVORITES,
             EDITOR_LINE_NUMBERS, EDITOR_WHITESPACE, EDITOR_SYMBOL_BAR, EDITOR_AUTO_INDENT, EDITOR_AUTO_PAIRS, EDITOR_HIGHLIGHT_LINE,
             EDITOR_HIGHLIGHT_BRACKETS, EDITOR_PINCH_ZOOM, EDITOR_STICKY_SCROLL, EDITOR_INDENT_GUIDES, EDITOR_PIN_LINE_NUMBERS,
-            EDITOR_CURSOR_ANIMATION, EDITOR_KEEP_SCREEN_ON, READER_KEEP_SCREEN, APP_LOCK, PERSIAN_CALENDAR,
-        )
+            EDITOR_CURSOR_ANIMATION, EDITOR_KEEP_SCREEN_ON, READER_KEEP_SCREEN, APP_LOCK, PERSIAN_CALENDAR, USE_THIRD_PARTY_INSTALLER,
+            UPDATE_AUTO_CHECK, UPDATE_AUTO_DOWNLOAD, UPDATE_CHECK_MIRROR, UPDATE_DOWNLOAD_MIRROR,
+                    )
         val INTS = listOf(SEED, TRASH_CLEAN_DAYS, EDITOR_TAB_WIDTH)
         val FLOATS = listOf(TEXT_SCALE, EDITOR_TEXT_SIZE)
         val STRINGS = listOf(
             SORT_BY, FOLDER_SORTS, THEME_MODE, THEME_STYLE, CONTRAST, CORNERS, ICON_SHAPE, MOTION, VIEW_MODE, DATE_STYLE, SIZE_UNITS,
-            START_FOLDER, START_PATH, CONFLICT, UI_DENSITY, OPEN_DEFAULTS, EDITOR_THEME, APK_EXTRACT_DIR, APK_NAME_PATTERN,
-            RENAME_HISTORY, RECENT_COLORS, PLUGIN_PINS, LAST_LEFT, LAST_RIGHT, RUN_COMMANDS, READER_THEME, READER_SPOTS, READER_MARKS,
-            ACTION_LAYOUT, LOCK_DELAY, VAULT_LOCK_DELAY,
+            START_FOLDER, START_PATH, LEFT_START, LEFT_PATH, RIGHT_START, RIGHT_PATH, MIDDLE_START, MIDDLE_PATH, CONFLICT, UI_DENSITY, OPEN_DEFAULTS, EDITOR_THEME, APK_EXTRACT_DIR, APK_NAME_PATTERN,
+            RENAME_HISTORY, RECENT_COLORS, PLUGIN_PINS, LAST_LEFT, LAST_RIGHT, LAST_MIDDLE, PANE_MODE, RUN_COMMANDS, READER_THEME, READER_SPOTS, READER_MARKS,
+            ACTION_LAYOUT, LOCK_DELAY, VAULT_LOCK_DELAY, CONTROL_BACKEND, CONTROL_BACKENDS, INSTALL_PRIORITY, DRAWER_BOX, THIRD_PARTY_INSTALLER_PACKAGE,
+            UPDATE_CHECK_MIRROR_URL, UPDATE_CHECK_MIRRORS, UPDATE_DOWNLOAD_MIRROR_URL, UPDATE_DOWNLOAD_MIRRORS,
         )
 
         val PRIVATE: Set<String> = setOf(
-            PLUGIN_PINS.name, LAST_LEFT.name, LAST_RIGHT.name, READER_SPOTS.name, APP_LOCK.name, LOCK_DELAY.name, VAULT_LOCK_DELAY.name,
+            PLUGIN_PINS.name, LAST_LEFT.name, LAST_RIGHT.name, LAST_MIDDLE.name, PANE_MODE.name, READER_SPOTS.name, APP_LOCK.name, LOCK_DELAY.name, VAULT_LOCK_DELAY.name,
         )
         val HISTORY: Set<String> = setOf(
-            RENAME_HISTORY.name, RECENT_COLORS.name, PLUGIN_PINS.name, LAST_LEFT.name, LAST_RIGHT.name, READER_SPOTS.name, READER_MARKS.name,
+            RENAME_HISTORY.name, RECENT_COLORS.name, PLUGIN_PINS.name, LAST_LEFT.name, LAST_RIGHT.name, LAST_MIDDLE.name, PANE_MODE.name, READER_SPOTS.name, READER_MARKS.name,
             APP_LOCK.name, LOCK_DELAY.name, VAULT_LOCK_DELAY.name,
         )
     }
@@ -218,7 +281,7 @@ class SettingsRepository(private val context: Context) {
 
     val settings: Flow<StrataSettings> = context.dataStore.data.map(::read)
 
-    val lastFolders: Flow<LastFolders> = context.dataStore.data.map { p -> LastFolders(p[Keys.LAST_LEFT], p[Keys.LAST_RIGHT]) }
+    val lastFolders: Flow<LastFolders> = context.dataStore.data.map { p -> LastFolders(p[Keys.LAST_LEFT], p[Keys.LAST_RIGHT], p[Keys.LAST_MIDDLE]) }
 
     suspend fun editAppearance(change: (AppearancePrefs) -> AppearancePrefs) = context.dataStore.edit { writeAppearance(it, change(readAppearance(it))) }
     suspend fun editList(change: (ListPrefs) -> ListPrefs) = context.dataStore.edit { writeList(it, change(readList(it))) }
@@ -261,12 +324,37 @@ class SettingsRepository(private val context: Context) {
         it[Keys.DIRS_FIRST] = order.dirsFirst
     }
 
+    val controlBackends: kotlinx.coroutines.flow.Flow<Map<String, String>> = context.dataStore.data.map { p ->
+        decodeControlBackends(p[Keys.CONTROL_BACKENDS])
+    }
+
+    suspend fun rememberControlBackend(pkg: String, backend: String) = context.dataStore.edit { p ->
+        val current = decodeControlBackends(p[Keys.CONTROL_BACKENDS])
+        p[Keys.CONTROL_BACKENDS] = encodeControlBackends(current + (pkg to backend))
+    }
+
+    suspend fun forgetControlBackend(pkg: String) = context.dataStore.edit { p ->
+        val current = decodeControlBackends(p[Keys.CONTROL_BACKENDS])
+        p[Keys.CONTROL_BACKENDS] = encodeControlBackends(current - pkg)
+    }
+
+    private fun decodeControlBackends(text: String?): Map<String, String> =
+        text?.split('|')?.mapNotNull { 
+            val parts = it.split(','); if (parts.size == 2) parts[0] to parts[1] else null 
+        }?.toMap() ?: emptyMap()
+
+    private fun encodeControlBackends(map: Map<String, String>): String =
+        map.entries.joinToString("|") { "${it.key},${it.value}" }
+
     suspend fun setShowHidden(value: Boolean) = context.dataStore.edit { it[Keys.SHOW_HIDDEN] = value }
-    suspend fun setDualPanePreferred(value: Boolean) = context.dataStore.edit { it[Keys.DUAL_PANE] = value }
+
+    suspend fun editBackup(change: (BackupPrefs) -> BackupPrefs) = context.dataStore.edit { writeBackup(it, change(readBackup(it))) }
+    suspend fun setPaneMode(value: PaneMode) = context.dataStore.edit { it[Keys.PANE_MODE] = value.name }
     suspend fun setTrashByDefault(value: Boolean) = context.dataStore.edit { it[Keys.TRASH_DEFAULT] = value }
     suspend fun setTrashAutoCleanDays(days: Int) = context.dataStore.edit { it[Keys.TRASH_CLEAN_DAYS] = days }
     suspend fun setRootAccess(value: Boolean) = context.dataStore.edit { it[Keys.ROOT_ACCESS] = value }
     suspend fun setShizukuAccess(value: Boolean) = context.dataStore.edit { it[Keys.SHIZUKU_ACCESS] = value }
+    suspend fun setDhizukuAccess(value: Boolean) = context.dataStore.edit { it[Keys.DHIZUKU_ACCESS] = value }
     suspend fun setUiDensity(value: UiDensity) = context.dataStore.edit { it[Keys.UI_DENSITY] = value.name }
     suspend fun setEditorPrefs(prefs: EditorPrefs) = context.dataStore.edit { writeEditor(it, prefs) }
 
@@ -277,6 +365,67 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setVerifyBeforeInstall(value: Boolean) = context.dataStore.edit { it[Keys.VERIFY_BEFORE_INSTALL] = value }
     suspend fun setInstallWithRoot(value: Boolean) = context.dataStore.edit { it[Keys.INSTALL_WITH_ROOT] = value }
+    suspend fun setInstallWithShizuku(value: Boolean) = context.dataStore.edit { it[Keys.INSTALL_WITH_SHIZUKU] = value }
+    suspend fun setInstallWithDhizuku(value: Boolean) = context.dataStore.edit { it[Keys.INSTALL_WITH_DHIZUKU] = value }
+    suspend fun setInstallPriority(priority: List<InstallBackend>) = context.dataStore.edit {
+        it[Keys.INSTALL_PRIORITY] = priority.joinToString(",") { b -> b.name }
+    }
+
+    suspend fun setThirdPartyInstaller(enabled: Boolean, packageName: String) = context.dataStore.edit {
+        it[Keys.USE_THIRD_PARTY_INSTALLER] = enabled
+        it[Keys.THIRD_PARTY_INSTALLER_PACKAGE] = packageName.trim()
+    }
+
+    suspend fun setLongPressMenu(menu: List<ActionMenu>) = context.dataStore.edit {
+        it[Keys.LONG_PRESS_MENU] = menu.joinToString(",") { m -> m.name }
+    }
+
+    suspend fun setControlBackend(value: String) = context.dataStore.edit { it[Keys.CONTROL_BACKEND] = value }
+
+    suspend fun setUpdateAutoCheck(value: Boolean) = context.dataStore.edit { it[Keys.UPDATE_AUTO_CHECK] = value }
+
+    suspend fun setUpdateAutoDownload(value: Boolean) = context.dataStore.edit { it[Keys.UPDATE_AUTO_DOWNLOAD] = value }
+    suspend fun setUpdateCheckMirror(value: Boolean) = context.dataStore.edit { it[Keys.UPDATE_CHECK_MIRROR] = value }
+    suspend fun setUpdateCheckMirrorUrl(value: String) = context.dataStore.edit { it[Keys.UPDATE_CHECK_MIRROR_URL] = value }
+    suspend fun addUpdateCheckMirror(value: String) = context.dataStore.edit { p ->
+        val list = decodeLineList(p[Keys.UPDATE_CHECK_MIRRORS])
+        if (value !in list) p[Keys.UPDATE_CHECK_MIRRORS] = encodeLineList(list + value)
+    }
+    suspend fun removeUpdateCheckMirror(value: String) = context.dataStore.edit { p ->
+        val list = decodeLineList(p[Keys.UPDATE_CHECK_MIRRORS])
+        p[Keys.UPDATE_CHECK_MIRRORS] = encodeLineList(list - value)
+        if (p[Keys.UPDATE_CHECK_MIRROR_URL] == value) p[Keys.UPDATE_CHECK_MIRROR_URL] = dev.cluvex.strata.core.update.UpdateRepository.DEFAULT_MIRROR
+    }
+    suspend fun setUpdateDownloadMirror(value: Boolean) = context.dataStore.edit { it[Keys.UPDATE_DOWNLOAD_MIRROR] = value }
+    suspend fun setUpdateDownloadMirrorUrl(value: String) = context.dataStore.edit { it[Keys.UPDATE_DOWNLOAD_MIRROR_URL] = value }
+    suspend fun addUpdateDownloadMirror(value: String) = context.dataStore.edit { p ->
+        val list = decodeLineList(p[Keys.UPDATE_DOWNLOAD_MIRRORS])
+        if (value !in list) p[Keys.UPDATE_DOWNLOAD_MIRRORS] = encodeLineList(list + value)
+    }
+    suspend fun removeUpdateDownloadMirror(value: String) = context.dataStore.edit { p ->
+        val list = decodeLineList(p[Keys.UPDATE_DOWNLOAD_MIRRORS])
+        p[Keys.UPDATE_DOWNLOAD_MIRRORS] = encodeLineList(list - value)
+        if (p[Keys.UPDATE_DOWNLOAD_MIRROR_URL] == value) p[Keys.UPDATE_DOWNLOAD_MIRROR_URL] = dev.cluvex.strata.core.update.UpdateRepository.DEFAULT_MIRROR
+    }
+
+    suspend fun setDrawerBox(entries: List<DrawerBoxEntry>) = context.dataStore.edit {
+        it[Keys.DRAWER_BOX] = DrawerBoxEntry.encode(entries)
+    }
+
+    suspend fun toggleDrawerComponent(component: DrawerComponent, stowed: Boolean) = context.dataStore.edit {
+        val current = DrawerBoxEntry.decode(it[Keys.DRAWER_BOX])
+        it[Keys.DRAWER_BOX] = DrawerBoxEntry.encode(
+            current.map { e -> if (e.component == component) e.copy(stowed = stowed) else e }
+        )
+    }
+
+    suspend fun moveDrawerComponent(from: Int, to: Int) = context.dataStore.edit {
+        val current = DrawerBoxEntry.decode(it[Keys.DRAWER_BOX]).toMutableList()
+        if (from in current.indices && to in current.indices) {
+            current.add(to, current.removeAt(from))
+            it[Keys.DRAWER_BOX] = DrawerBoxEntry.encode(current)
+        }
+    }
 
     suspend fun setOpenDefault(extension: String, target: OpenTarget) = context.dataStore.edit { p ->
         p[Keys.OPEN_DEFAULTS] = OpenDefaults.encode(OpenDefaults.set(OpenDefaults.decode(p[Keys.OPEN_DEFAULTS]), extension, target))
@@ -292,9 +441,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setRunCommand(key: String, command: String?) = editRunCommands { RunCommands.with(it, key, command) }
 
-    suspend fun setLastFolders(left: String, right: String) = context.dataStore.edit {
+    suspend fun setLastFolders(left: String, right: String, middle: String? = null) = context.dataStore.edit {
         if (it[Keys.LAST_LEFT] != left) it[Keys.LAST_LEFT] = left
         if (it[Keys.LAST_RIGHT] != right) it[Keys.LAST_RIGHT] = right
+        if (middle != null && it[Keys.LAST_MIDDLE] != middle) it[Keys.LAST_MIDDLE] = middle
     }
 
     val renameHistory: Flow<List<RenameRule>> = context.dataStore.data.map { p -> decodeHistory(p[Keys.RENAME_HISTORY]) }
@@ -324,19 +474,33 @@ class SettingsRepository(private val context: Context) {
     suspend fun setPluginPins(pins: PluginPins) = context.dataStore.edit { p -> p[Keys.PLUGIN_PINS] = pins.encode() }
 
     suspend fun exportBackup(): String {
+        val includeBookmarks = settings.first().backup.bookmarks
+        val includeFavorites = settings.first().backup.commandFavorites
         val values = context.dataStore.data.first().asMap()
             .filterKeys { it.name !in Keys.PRIVATE }
             .mapKeys { it.key.name }
-        return SettingsBackup.encode(values)
+        val bookmarks = if (includeBookmarks) Bookmarks.encode(BookmarkRepository(context).bookmarks.first()) else null
+        val favorites = if (includeFavorites) CommandFavorites.encode(CommandFavoriteRepository(context).favorites.first()) else null
+        return SettingsBackup.encode(values, bookmarks, favorites)
     }
 
     suspend fun importBackup(text: String): Int {
-        val values = SettingsBackup.decode(text).filterKeys { it !in Keys.PRIVATE }
+        val backup = settings.first().backup
+        val decoded = SettingsBackup.decode(text)
+        val values = decoded.settings.filterKeys { it !in Keys.PRIVATE }
         var applied = 0
         context.dataStore.edit { p ->
             for ((name, value) in values) {
                 if (SettingsBackup.put(p, name, value)) applied++
             }
+        }
+        if (backup.bookmarks && decoded.bookmarks != null) {
+            BookmarkRepository(context).replaceAll(Bookmarks.decode(decoded.bookmarks))
+            applied++
+        }
+        if (backup.commandFavorites && decoded.favorites != null) {
+            CommandFavoriteRepository(context).replaceAll(CommandFavorites.decode(decoded.favorites))
+            applied++
         }
         return applied
     }
@@ -349,6 +513,12 @@ class SettingsRepository(private val context: Context) {
         text?.let { runCatching { json.decodeFromString<List<RenameRule>>(it) }.getOrNull() } ?: emptyList()
 
     companion object {
+        private fun decodeLineList(raw: String?): List<String> =
+            raw.orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+        private fun encodeLineList(list: List<String>): String =
+            list.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n")
+
         private inline fun <reified T : Enum<T>> enumOf(name: String?, default: T): T =
             name?.let { n -> enumValues<T>().firstOrNull { it.name == n } } ?: default
 
@@ -359,28 +529,64 @@ class SettingsRepository(private val context: Context) {
                 dirsFirst = p[Keys.DIRS_FIRST] ?: true,
             ),
             folderSorts = FolderSorts.decode(p[Keys.FOLDER_SORTS]),
-            showHidden = p[Keys.SHOW_HIDDEN] ?: false,
+            showHidden = p[Keys.SHOW_HIDDEN] ?: true,
             appearance = readAppearance(p),
             list = readList(p),
             behavior = readBehavior(p),
             operations = readOperations(p),
+            backup = readBackup(p),
             security = readSecurity(p),
-            dualPanePreferred = p[Keys.DUAL_PANE] ?: true,
+            paneMode = when (p[Keys.PANE_MODE]) {
+                PaneMode.SINGLE.name -> PaneMode.SINGLE
+                PaneMode.TRIPLE.name -> PaneMode.TRIPLE
+                PaneMode.DUAL.name -> PaneMode.DUAL
+                else -> if (p[Keys.DUAL_PANE] == false) PaneMode.SINGLE else PaneMode.DUAL
+            },
             trashByDefault = p[Keys.TRASH_DEFAULT] ?: true,
             trashAutoCleanDays = p[Keys.TRASH_CLEAN_DAYS] ?: 0,
             rootAccess = p[Keys.ROOT_ACCESS] ?: false,
             shizukuAccess = p[Keys.SHIZUKU_ACCESS] ?: false,
+            dhizukuAccess = p[Keys.DHIZUKU_ACCESS] ?: false,
             uiDensity = UiDensity.fromName(p[Keys.UI_DENSITY]),
             openDefaults = OpenDefaults.decode(p[Keys.OPEN_DEFAULTS]),
             verifyBeforeInstall = p[Keys.VERIFY_BEFORE_INSTALL] ?: true,
-            installWithRoot = p[Keys.INSTALL_WITH_ROOT] ?: true,
+            installWithRoot = p[Keys.INSTALL_WITH_ROOT] ?: false,
+            installWithShizuku = p[Keys.INSTALL_WITH_SHIZUKU] ?: false,
+            installWithDhizuku = p[Keys.INSTALL_WITH_DHIZUKU] ?: false,
+            installPriority = decodePriority(p[Keys.INSTALL_PRIORITY]),
+            useThirdPartyInstaller = p[Keys.USE_THIRD_PARTY_INSTALLER] ?: false,
+            thirdPartyInstallerPackage = p[Keys.THIRD_PARTY_INSTALLER_PACKAGE] ?: "",
             editor = readEditor(p),
             apkExtractDir = p[Keys.APK_EXTRACT_DIR] ?: "",
             apkNamePattern = p[Keys.APK_NAME_PATTERN] ?: "{A}_{V}",
             runCommands = RunCommands.decode(p[Keys.RUN_COMMANDS]),
             reader = readReader(p),
             actions = ActionLayout.decode(p[Keys.ACTION_LAYOUT]),
+            longPressMenu = decodeActionMenu(p[Keys.LONG_PRESS_MENU]),
+            controlBackend = p[Keys.CONTROL_BACKEND] ?: "AUTO",
+            drawerBox = DrawerBoxEntry.decode(p[Keys.DRAWER_BOX]),
+            updateAutoCheck = p[Keys.UPDATE_AUTO_CHECK] ?: true,
+            updateAutoDownload = p[Keys.UPDATE_AUTO_DOWNLOAD] ?: false,
+            updateCheckMirror = p[Keys.UPDATE_CHECK_MIRROR] ?: true,
+            updateCheckMirrorUrl = p[Keys.UPDATE_CHECK_MIRROR_URL] ?: dev.cluvex.strata.core.update.UpdateRepository.DEFAULT_MIRROR,
+            updateCheckMirrors = decodeLineList(p[Keys.UPDATE_CHECK_MIRRORS]),
+            updateDownloadMirror = p[Keys.UPDATE_DOWNLOAD_MIRROR] ?: true,
+            updateDownloadMirrorUrl = p[Keys.UPDATE_DOWNLOAD_MIRROR_URL] ?: dev.cluvex.strata.core.update.UpdateRepository.DEFAULT_MIRROR,
+            updateDownloadMirrors = decodeLineList(p[Keys.UPDATE_DOWNLOAD_MIRRORS]),
         )
+
+        private fun decodeActionMenu(raw: String?): List<ActionMenu> {
+            if (raw == null) return ActionMenu.entries
+            return raw.split(',').mapNotNull { name -> ActionMenu.entries.firstOrNull { it.name == name } }
+        }
+
+        private fun decodePriority(raw: String?): List<InstallBackend> {
+            val parsed = raw
+                ?.split(',')
+                ?.mapNotNull { name -> PRIVILEGED_BACKENDS.firstOrNull { it.name == name } }
+                ?: emptyList()
+            return (parsed + PRIVILEGED_BACKENDS).distinct()
+        }
 
         internal fun readReader(p: Preferences) = ReaderPrefs(
             theme = enumOf(p[Keys.READER_THEME], ReaderTheme.PAPER),
@@ -436,6 +642,9 @@ class SettingsRepository(private val context: Context) {
             use24Hour = p[Keys.USE_24H] ?: true,
             sizeUnits = enumOf(p[Keys.SIZE_UNITS], SizeUnits.BINARY),
             wrapNames = p[Keys.WRAP_NAMES] ?: false,
+            nameMode = enumOf(p[Keys.NAME_MODE], NameMode.SINGLE_LINE).let { mode ->
+                if (p[Keys.NAME_MODE] == null && p[Keys.WRAP_NAMES] == true) NameMode.WRAP else mode
+            },
             showExtensions = p[Keys.SHOW_EXTENSIONS] ?: true,
             persianCalendar = p[Keys.PERSIAN_CALENDAR] ?: true,
         )
@@ -450,13 +659,20 @@ class SettingsRepository(private val context: Context) {
             p[Keys.USE_24H] = l.use24Hour
             p[Keys.SIZE_UNITS] = l.sizeUnits.name
             p[Keys.PERSIAN_CALENDAR] = l.persianCalendar
-            p[Keys.WRAP_NAMES] = l.wrapNames
+            p[Keys.WRAP_NAMES] = l.nameMode == NameMode.WRAP
+            p[Keys.NAME_MODE] = l.nameMode.name
             p[Keys.SHOW_EXTENSIONS] = l.showExtensions
         }
 
         internal fun readBehavior(p: Preferences) = BehaviorPrefs(
             startFolder = enumOf(p[Keys.START_FOLDER], StartFolder.HOME),
             startPath = p[Keys.START_PATH] ?: "",
+            leftStart = p[Keys.LEFT_START]?.let { n -> enumValues<StartFolder>().firstOrNull { it.name == n } },
+            leftPath = p[Keys.LEFT_PATH] ?: "",
+            rightStart = p[Keys.RIGHT_START]?.let { n -> enumValues<StartFolder>().firstOrNull { it.name == n } },
+            rightPath = p[Keys.RIGHT_PATH] ?: "",
+            middleStart = p[Keys.MIDDLE_START]?.let { n -> enumValues<StartFolder>().firstOrNull { it.name == n } },
+            middlePath = p[Keys.MIDDLE_PATH] ?: "",
             doubleBackToExit = p[Keys.DOUBLE_BACK] ?: true,
             iconTapSelects = p[Keys.ICON_SELECTS] ?: true,
             keepScreenOnTasks = p[Keys.KEEP_SCREEN_TASKS] ?: false,
@@ -465,6 +681,12 @@ class SettingsRepository(private val context: Context) {
         private fun writeBehavior(p: MutablePreferences, b: BehaviorPrefs) {
             p[Keys.START_FOLDER] = b.startFolder.name
             p[Keys.START_PATH] = b.startPath.trim()
+            if (b.leftStart != null) p[Keys.LEFT_START] = b.leftStart.name else p.remove(Keys.LEFT_START)
+            p[Keys.LEFT_PATH] = b.leftPath.trim()
+            if (b.rightStart != null) p[Keys.RIGHT_START] = b.rightStart.name else p.remove(Keys.RIGHT_START)
+            p[Keys.RIGHT_PATH] = b.rightPath.trim()
+            if (b.middleStart != null) p[Keys.MIDDLE_START] = b.middleStart.name else p.remove(Keys.MIDDLE_START)
+            p[Keys.MIDDLE_PATH] = b.middlePath.trim()
             p[Keys.DOUBLE_BACK] = b.doubleBackToExit
             p[Keys.ICON_SELECTS] = b.iconTapSelects
             p[Keys.KEEP_SCREEN_TASKS] = b.keepScreenOnTasks
@@ -478,6 +700,20 @@ class SettingsRepository(private val context: Context) {
         private fun writeOperations(p: MutablePreferences, o: OperationPrefs) {
             p[Keys.CONFLICT] = o.conflict.name
             p[Keys.KEEP_MTIME] = o.keepModifiedTime
+        }
+
+        internal fun readBackup(p: Preferences) = BackupPrefs(
+            enabled = p[Keys.BACKUP_ENABLED] ?: false,
+            timestamped = p[Keys.BACKUP_TIMESTAMPED] ?: true,
+            bookmarks = p[Keys.BACKUP_BOOKMARKS] ?: true,
+            commandFavorites = p[Keys.BACKUP_COMMAND_FAVORITES] ?: true,
+        )
+
+        private fun writeBackup(p: MutablePreferences, b: BackupPrefs) {
+            p[Keys.BACKUP_ENABLED] = b.enabled
+            p[Keys.BACKUP_TIMESTAMPED] = b.timestamped
+            p[Keys.BACKUP_BOOKMARKS] = b.bookmarks
+            p[Keys.BACKUP_COMMAND_FAVORITES] = b.commandFavorites
         }
 
         internal fun readSecurity(p: Preferences) = SecurityPrefs(

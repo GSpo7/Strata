@@ -22,6 +22,9 @@ fun CodeEditorView(controller: EditorController, modifier: Modifier = Modifier) 
                 isHighlightCurrentLine = true
                 isCursorAnimationEnabled = true
                 setScalable(true)
+                setScrollBarEnabled(false)
+                setHorizontalScrollBarEnabled(false)
+                setVerticalScrollBarEnabled(false)
                 props.stickyScroll = true
                 props.symbolPairAutoCompletion = true
                 props.autoIndent = true

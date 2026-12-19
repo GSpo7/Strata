@@ -89,13 +89,14 @@
     <string name="vault_err_kept_original">\u200F\u2068%1$s\u2069: در گاوصندوق کپی شد، اما نسخه اصلی حذف نشد</string>
     <string name="vault_err_read">خواندن \u2068%1$s\u2069 ممکن نشد</string>
     <string name="language_title">زبان</string>
-    <string name="language_subtitle">\u200FStrata به انگلیسی، فارسی، روسی و چینی صحبت می‌کند</string>
+    <string name="language_subtitle">\u200FStrata به انگلیسی، فارسی، روسی، چینی و ژاپنی صحبت می‌کند</string>
     <string name="language_group">زبان برنامه</string>
     <string name="language_system">پیش‌فرض سیستم</string>
     <string name="language_english">انگلیسی</string>
     <string name="language_persian">فارسی</string>
     <string name="language_russian">روسی</string>
     <string name="language_chinese">چینی (ساده‌شده)</string>
+    <string name="language_japanese">ژاپنی</string>
     <string name="language_system_note">این همان تنظیم «زبان برنامه‌ها» در تنظیمات گوشی است.</string>
     <string name="language_calendar_group">تقویم</string>
     <string name="language_persian_calendar">تاریخ شمسی در فارسی</string>
@@ -109,4 +110,8 @@
         <item quantity="one">\u200F%d فایل بازگردانی شد</item>
         <item quantity="other">\u200F%d فایل بازگردانی شد</item>
     </plurals>
+    <string name="language_native_en" translatable="false">English</string>
+    <string name="language_native_fa" translatable="false">فارسی</string>
+    <string name="language_native_ru" translatable="false">Русский</string>
+    <string name="language_native_zh" translatable="false">简体中文</string>
 </resources>

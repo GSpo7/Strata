@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -113,7 +114,7 @@ fun BatchRenameDialog(
                                         DropdownMenuItem(
                                             text = {
                                                 Text(
-                                                    (if (h.find.isEmpty()) "" else "${h.find} → ") + h.replace + (if (h.regex) "  (regex)" else ""),
+                                                    (if (h.find.isEmpty()) "" else "${h.find} → ") + h.replace + (if (h.regex) "  " + stringResource(R.string.explorer_regex_suffix) else ""),
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                     fontFamily = FontFamily.Monospace,
@@ -136,7 +137,7 @@ fun BatchRenameDialog(
                 )
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = 16.dp)) {
                 OutlinedTextField(
                     value = find,
                     onValueChange = { find = it },

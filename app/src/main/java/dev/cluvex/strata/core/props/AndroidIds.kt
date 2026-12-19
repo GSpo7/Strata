@@ -38,6 +38,9 @@ object AndroidIds {
         }
     }
 
+    fun suggestions(): List<Pair<Int, String>> =
+        wellKnown.entries.map { it.key to it.value }.sortedBy { it.second }
+
     private val byName: Map<String, Int> = wellKnown.entries.associate { (id, name) -> name to id }
     private val appName = Regex("""u(\d+)_a(\d+)(_cache|_ext|_ext_cache)?""")
     private val sharedName = Regex("""all_a(\d+)""")

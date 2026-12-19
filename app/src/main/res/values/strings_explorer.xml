@@ -9,8 +9,11 @@
     <string name="explorer_search_local_only">Search works in local folders — not on network storage</string>
     <string name="explorer_options">Options</string>
     <string name="explorer_refresh_both">Refresh both panes</string>
+    <string name="explorer_refresh_panes_one">Refresh this pane</string>
+    <string name="explorer_refresh_panes_three">Refresh all panes</string>
     <string name="explorer_jump_to_path_more">Jump to path…</string>
     <string name="explorer_jump_to_path">Jump to path</string>
+    <string name="explorer_strata_home">Strata home</string>
     <string name="explorer_mount_rw">Mount %1$s read-write</string>
     <string name="explorer_mount_ro">Mount %1$s read-only</string>
     <string name="explorer_ssh_here">SSH terminal here</string>
@@ -31,6 +34,7 @@
     <string name="explorer_filter_placeholder">Filter current folder</string>
     <string name="explorer_trash_cleaned">Recycle bin: removed %1$d old item(s)</string>
     <string name="explorer_cannot_open">Cannot open %1$s: %2$s</string>
+    <string name="explorer_loading_wait">Loading, please wait</string>
     <string name="explorer_permission_denied">permission denied</string>
     <string name="explorer_remount_ro_fs">%1$s is %2$s, a read-only file system: it can\'t be mounted read-write. System files are changed through a Magisk/KernelSU module instead.</string>
     <string name="explorer_root_unavailable">Root access is not available</string>
@@ -106,8 +110,10 @@
     <string name="explorer_customize_bar">Customize bar…</string>
     <string name="explorer_cut">Cut</string>
     <string name="explorer_copy_to_right_pane">Copy to right pane</string>
+    <string name="explorer_copy_to_middle_pane">Copy to middle pane</string>
     <string name="explorer_copy_to_left_pane">Copy to left pane</string>
     <string name="explorer_move_to_right_pane">Move to right pane</string>
+    <string name="explorer_move_to_middle_pane">Move to middle pane</string>
     <string name="explorer_move_to_left_pane">Move to left pane</string>
     <string name="explorer_action_asks">%1$s…</string>
     <string name="explorer_more_actions">More actions</string>
@@ -149,6 +155,9 @@
     <string name="explorer_archive_no_encryption">Leave empty for no encryption</string>
     <string name="explorer_archive_zip_aes">AES-256 (opens in 7-Zip, WinRAR…)</string>
     <string name="explorer_encrypt_names">Also encrypt file names</string>
+    <string name="explorer_archive_no_split">%1$s archives cannot be split.</string>
+    <string name="explorer_archive_single_stream">%1$s compresses one file at a time; choose a TAR format for folders.</string>
+    <string name="explorer_archive_single_stream_folder">%1$s cannot compress folders. Choose a TAR format instead.</string>
     <string name="explorer_compress_each">Compress each file/folder independently</string>
     <string name="explorer_compress">Compress</string>
     <string name="explorer_encrypt_file">Encrypt file</string>
@@ -162,6 +171,11 @@
         <item quantity="other">%d links, named after their targets</item>
     </plurals>
     <string name="explorer_link_parent">Parent</string>
+    <string name="explorer_link_parent_choose">Pick a pane folder</string>
+    <string name="explorer_move_to_pane">Move to pane</string>
+    <string name="explorer_copy_to_pane">Copy to pane</string>
+    <string name="explorer_pane_right">Right pane</string>
+    <string name="explorer_pane_left">Left pane</string>
     <string name="explorer_linked_to">Linked to</string>
     <string name="explorer_link_hint">Shared storage (/sdcard) does not support links; use a folder such as /data/local/tmp with root.</string>
     <string name="explorer_split_enter_size">Enter a size such as 700K, 100M or 1.5G</string>
@@ -212,6 +226,8 @@
         <item quantity="other">%d conflicts</item>
     </plurals>
     <string name="explorer_add_current_folder">Add current folder</string>
+    <string name="explorer_add_tree_bookmark">Add folder bookmark</string>
+    <string name="explorer_bookmark_needs_auth">Needs re-authorization</string>
     <string name="explorer_no_bookmarks">No bookmarks yet</string>
     <string name="explorer_no_bookmarks_body">Bookmark the current folder here, or files and folders from their menus.</string>
     <string name="explorer_delete_bookmark">Delete bookmark</string>
@@ -236,12 +252,42 @@
     <string name="explorer_conflict_replace">Replace (folders are merged)</string>
     <string name="explorer_checksums">Checksums</string>
     <string name="explorer_computing">Computing…</string>
-    <string name="explorer_checksum_native">Native</string>
-    <string name="explorer_checksum_unavailable">library unavailable</string>
+    <string name="explorer_checksum_verify">Verify</string>
+    <string name="explorer_checksum_match">Matches %1$s</string>
+    <string name="explorer_checksum_no_match">No match</string>
     <string name="explorer_drop_on_folder">Drop on a folder</string>
     <string name="explorer_up_one_folder">Up one folder</string>
     <string name="explorer_drop_into">Into %1$s</string>
     <string name="explorer_incoming_hidden">Strata can\'t see where %1$s is stored</string>
     <string name="explorer_incoming_save">Save to Download</string>
     <string name="explorer_incoming_unreadable">The other app didn\'t let Strata read this file</string>
+    <string name="explorer_merge_split_failed">Merging split parts failed: %1$s</string>
+    <string name="explorer_regex_suffix">(regex)</string>
+    <string name="explorer_restricted_dir_title">No permission</string>
+    <string name="explorer_restricted_dir_body">Grant Root or Shizuku access</string>
+    <string name="explorer_restricted_own_dirs">Our private folder</string>
+    <string name="explorer_restore_backup">Restore backup</string>
+    <string name="explorer_rename_conflict_title">Name already exists</string>
+    <string name="explorer_rename_conflict_message">%1$s already exists. Choose how to continue.</string>
+    <string name="explorer_rename_conflict_swap">Swap the two files</string>
+    <string name="explorer_rename_conflict_delete">Delete the existing file</string>
+    <string name="explorer_rename_conflict_backup">Keep the existing file as a backup</string>
+    <string name="explorer_rename_backup_failed">Could not create a backup</string>
+    <string name="picker_open_file">Choose a file</string>
+    <string name="picker_open_files">Choose files</string>
+    <string name="picker_select_folder_title">Choose a folder</string>
+    <string name="picker_select_folder">Select this folder</string>
+    <string name="picker_save_file">Save file</string>
+    <string name="picker_save_here">Save here</string>
+    <string name="picker_file_name">File name</string>
+    <string name="picker_overwrite_title">Replace file?</string>
+    <string name="picker_overwrite_message">%1$s already exists. Replace it?</string>
+    <string name="picker_exit">Exit</string>
+    <string name="picker_cannot_write">Cannot save here: %1$s</string>
+    <string name="picker_close">Close</string>
+    <string name="picker_confirm_count">OK (%1$d)</string>
+    <string name="picker_system_root_title">Select</string>
+    <string name="explorer_tree_provider_title">Notice</string>
+    <string name="explorer_tree_provider_body">Temporarily unable to access storage provided by "%1$s". The app may not be running. Start it?</string>
+    <string name="explorer_tree_provider_start">Start app</string>
 </resources>

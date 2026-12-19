@@ -64,6 +64,9 @@
 -dontwarn org.slf4j.**
 
 -keep interface dev.cluvex.strata.core.nativebridge.RarSink { *; }
+
+-keep class dev.cluvex.strata.plugin.api.** { *; }
+-keep interface dev.cluvex.strata.plugin.api.** { *; }
 -keepclassmembers class * implements dev.cluvex.strata.core.nativebridge.RarSink {
     boolean begin(java.lang.String, long, int);
     boolean write(byte[], int);
@@ -88,3 +91,8 @@
 
 -dontoptimize
 -keep class com.android.tools.r8.** { *; }
+
+# dnsjava SPI files are excluded in packaging.resources.excludes
+-dontwarn java.net.spi.InetAddressResolverProvider
+-dontwarn org.xbill.DNS.spi.DnsjavaInetAddressResolverProvider
+-dontwarn sun.net.spi.nameservice.NameServiceDescriptor

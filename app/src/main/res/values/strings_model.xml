@@ -139,6 +139,9 @@
     <string name="model_level_store">Store</string>
     <string name="model_level_fastest">Fastest</string>
     <string name="model_level_fast">Fast</string>
+    <string name="model_level_6">Level 6</string>
+    <string name="model_level_9">Level 9</string>
+    <string name="model_level_15">Level 15</string>
     <string name="model_level_normal">Normal</string>
     <string name="model_level_maximum">Maximum</string>
     <string name="model_level_ultra">Ultra</string>
@@ -173,6 +176,7 @@
     <string name="model_opener_archive">Archive viewer</string>
     <string name="model_opener_text">Text editor</string>
     <string name="model_opener_markdown">Markdown preview</string>
+    <string name="model_opener_html">HTML preview</string>
     <string name="model_opener_pdf">PDF reader</string>
     <string name="model_opener_image">Image viewer</string>
     <string name="model_opener_nine_patch">9-patch editor</string>

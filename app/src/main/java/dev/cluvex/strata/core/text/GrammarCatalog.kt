@@ -68,6 +68,11 @@ class GrammarCatalog(
 
     fun entryForScope(scope: String): GrammarEntry? = byScope[scope]
 
+    fun extensionsOf(scopeName: String): List<String> {
+        val name = scopes.entries.firstOrNull { it.value == scopeName }?.key ?: return emptyList()
+        return extensions.filterValues { it == name }.keys.toList()
+    }
+
     fun closure(scope: String, includes: (GrammarEntry) -> Set<String>): List<GrammarEntry> {
         val ordered = LinkedHashSet<GrammarEntry>()
         val visiting = HashSet<String>()

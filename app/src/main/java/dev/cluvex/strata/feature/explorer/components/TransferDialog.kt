@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.fs.Conflict
+import dev.cluvex.strata.feature.explorer.RenameConflict
 
 @Composable
 fun TransferDialog(
@@ -86,6 +87,44 @@ fun TransferDialog(
             }
         },
         confirmButton = { TextButton(onClick = { onConfirm(conflict) }) { Text(stringResource(if (move) R.string.common_move else R.string.common_copy)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
+    )
+}
+
+@Composable
+fun RenameConflictDialog(
+    targetName: String,
+    onConfirm: (RenameConflict) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var choice by remember { mutableStateOf(RenameConflict.SWAP) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.explorer_rename_conflict_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.explorer_rename_conflict_message, targetName))
+                Column(Modifier.selectableGroup().padding(top = 8.dp)) {
+                    listOf(
+                        RenameConflict.SWAP to stringResource(R.string.explorer_rename_conflict_swap),
+                        RenameConflict.DELETE to stringResource(R.string.explorer_rename_conflict_delete),
+                        RenameConflict.BACKUP to stringResource(R.string.explorer_rename_conflict_backup),
+                    ).forEach { (option, label) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(selected = choice == option, onClick = { choice = option }, role = Role.RadioButton)
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = choice == option, onClick = null)
+                            Text(label, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(choice) }) { Text(stringResource(R.string.common_ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }

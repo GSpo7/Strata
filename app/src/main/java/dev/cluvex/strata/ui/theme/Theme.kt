@@ -45,14 +45,18 @@ fun StrataTheme(
     appearance: AppearancePrefs = AppearancePrefs(),
     content: @Composable () -> Unit,
 ) {
+    val pluginRevision = dev.cluvex.strata.core.plugin.PluginRuntime.revision
+    val effective = remember(appearance, pluginRevision) {
+        dev.cluvex.strata.core.plugin.PluginRuntime.appearance(appearance)
+    }
     val dark = when (appearance.themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
     val context = LocalContext.current
-    val colorScheme = remember(appearance.wallpaperColors, appearance.seed, appearance.style, appearance.contrast, appearance.pureBlack, dark) {
-        StrataColors.scheme(context, appearance, dark)
+    val colorScheme = remember(effective.wallpaperColors, effective.seed, effective.style, effective.contrast, effective.pureBlack, dark) {
+        StrataColors.scheme(context, effective, dark)
     }
 
     val view = LocalView.current
@@ -67,22 +71,22 @@ fun StrataTheme(
     }
 
     val density = LocalDensity.current
-    val scaled = remember(density.density, density.fontScale, appearance.textScale) {
-        Density(density.density, density.fontScale * appearance.textScale)
+    val scaled = remember(density.density, density.fontScale, effective.textScale) {
+        Density(density.density, density.fontScale * effective.textScale)
     }
     val haptics = LocalHapticFeedback.current
-    val shapes = remember(appearance.corners) { strataShapes(appearance.corners.scale) }
+    val shapes = remember(effective.corners) { strataShapes(effective.corners.scale) }
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        motionScheme = motionScheme(appearance.motion),
+        motionScheme = motionScheme(effective.motion),
         shapes = shapes,
         typography = StrataTypography,
     ) {
         CompositionLocalProvider(
             LocalDensity provides scaled,
-            LocalHapticFeedback provides if (appearance.haptics) haptics else NoHaptics,
-            LocalAppearance provides appearance,
+            LocalHapticFeedback provides if (effective.haptics) haptics else NoHaptics,
+            LocalAppearance provides effective,
             content = content,
         )
     }

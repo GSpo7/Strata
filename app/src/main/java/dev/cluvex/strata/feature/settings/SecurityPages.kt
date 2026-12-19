@@ -1,5 +1,6 @@
 package dev.cluvex.strata.feature.settings
 
+import dev.cluvex.strata.core.util.primaryLocale
 import android.content.res.Resources
 import android.os.Build
 import androidx.activity.compose.LocalActivity
@@ -247,7 +248,7 @@ fun LanguagePage(settings: StrataSettings, act: SettingsActions, onBack: () -> U
     val context = LocalContext.current
     val activity = LocalActivity.current
     val current = remember { AppLocales.current(context) }
-    val system = remember { Resources.getSystem().configuration.locales[0] }
+    val system = remember { Resources.getSystem().configuration.primaryLocale() }
     val sample = remember {
         Formatters.listDate(System.currentTimeMillis(), DateStyle.LONG, true, locale = Locale.forLanguageTag("fa"), solarHijri = true)
     }
@@ -263,6 +264,7 @@ fun LanguagePage(settings: StrataSettings, act: SettingsActions, onBack: () -> U
                         AppLanguage.PERSIAN -> stringResource(R.string.language_persian)
                         AppLanguage.RUSSIAN -> stringResource(R.string.language_russian)
                         AppLanguage.CHINESE -> stringResource(R.string.language_chinese)
+                        AppLanguage.JAPANESE -> stringResource(R.string.language_japanese)
                     }
                     SegmentedListItem(
                         onClick = { if (language != current) activity?.let { AppLocales.set(it, language) } },

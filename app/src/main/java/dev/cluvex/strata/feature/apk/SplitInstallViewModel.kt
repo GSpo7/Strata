@@ -1,6 +1,10 @@
 package dev.cluvex.strata.feature.apk
 
 import android.app.Application
+import kotlinx.coroutines.flow.first
+import dev.cluvex.strata.core.data.SettingsRepository
+import dev.cluvex.strata.core.apk.install.InstallBackend
+import dev.cluvex.strata.core.apk.install.InstallAccess
 import android.content.res.Resources
 import android.os.Build
 import android.os.Environment
@@ -50,6 +54,7 @@ data class SplitInstallState(
 class SplitInstallViewModel(app: Application) : AndroidViewModel(app) {
 
     private val installer = ApkInstaller(app)
+    private val settingsRepository = SettingsRepository(app)
     private val _state = MutableStateFlow(SplitInstallState())
     val state: StateFlow<SplitInstallState> = _state.asStateFlow()
 
@@ -99,11 +104,29 @@ class SplitInstallViewModel(app: Application) : AndroidViewModel(app) {
             .sortedBy { if (it.kind == SplitKind.Base) 0 else 1 }
             .map { ApkSource.BundleEntry(file, it.entry, it.size) }
         viewModelScope.launch {
-            val viaRoot = policy.rootMode && policy.installWithRoot && RootManager.request()
-            _state.update { it.copy(install = InstallPhase.Installing(viaRoot)) }
+            val settings = settingsRepository.settings.first()
+            val thirdParty = InstallAccess.thirdPartyOf(settings)
+
+            if (thirdParty.active) {
+                _state.update { it.copy(install = InstallPhase.Installing(InstallBackend.Session)) }
+                val result = try {
+                    installer.installBundleWithThirdParty(file, s.packageName, thirdParty.packageName)
+                } catch (e: Exception) {
+                    InstallResult.Failure(InstallFailure.OTHER, e.message ?: e.javaClass.simpleName)
+                }
+                val installed = s.packageName?.let { pkg ->
+                    withContext(Dispatchers.IO) { InstalledApps(getApplication<Application>().packageManager).find(pkg) }
+                }
+                _state.update { it.copy(install = InstallPhase.Done(result, viaRoot = false), installed = installed) }
+                return@launch
+            }
+
+            val availability = InstallAccess.probe()
+            val backend = InstallAccess.policyOf(settings).resolve(availability)
+            val viaRoot = backend == InstallBackend.Root
+            _state.update { it.copy(install = InstallPhase.Installing(backend)) }
             val result = try {
-                if (viaRoot) installer.installWithRoot(parts, s.packageName, allowDowngrade)
-                else installer.installWithSystem(parts, s.packageName)
+                installer.install(parts, s.packageName, backend, allowDowngrade)
             } catch (e: Exception) {
                 InstallResult.Failure(InstallFailure.OTHER, e.message ?: e.javaClass.simpleName)
             }

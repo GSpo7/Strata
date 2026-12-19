@@ -133,9 +133,10 @@ fun DexScreen(
     onBack: () -> Unit,
     onLocate: (folder: String, reveal: String?) -> Unit,
     onSignApk: (String) -> Unit = {},
+    originalPath: String? = null,
     vm: DexViewModel = viewModel(),
 ) {
-    LaunchedEffect(path) { vm.open(path) }
+    LaunchedEffect(path) { vm.open(path, originalPath) }
     val s by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(s.message) { s.message?.let { snackbar.showSnackbar(it); vm.consumeMessage() } }

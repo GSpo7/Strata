@@ -2,7 +2,7 @@ package dev.cluvex.strata.core.search
 
 import dev.cluvex.strata.core.model.FileItem
 
-enum class NameMatchMode { GLOB, REGEX, PLAIN }
+enum class NameMatchMode { CONTAINS, GLOB, REGEX, EXACT, PLAIN }
 
 data class SizeFilter(val min: Long? = null, val max: Long? = null)
 data class DateFilter(val after: Long? = null, val before: Long? = null)
@@ -10,7 +10,7 @@ data class DateFilter(val after: Long? = null, val before: Long? = null)
 data class SearchQuery(
     val root: String,
     val namePattern: String = "",
-    val nameMode: NameMatchMode = NameMatchMode.GLOB,
+    val nameMode: NameMatchMode = NameMatchMode.CONTAINS,
     val caseSensitive: Boolean = false,
     val includeSubdirs: Boolean = true,
     val maxDepth: Int = Int.MAX_VALUE,

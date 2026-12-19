@@ -1,8 +1,12 @@
 package dev.cluvex.strata.feature.apps
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Surface
 import dev.cluvex.strata.core.i18n.separator
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Apps
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
@@ -27,9 +34,17 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -58,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -85,6 +101,11 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import dev.cluvex.strata.core.apk.AppSigners
 import dev.cluvex.strata.feature.keys.CertificateDetails
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.DisposableEffect
+
 data class AppsActions(
     val onBack: () -> Unit,
     val onOpenApk: (path: String) -> Unit,
@@ -101,11 +122,52 @@ fun AppsScreen(
     vm: AppsViewModel = viewModel(),
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted -> 
+        if (!isGranted) {
+            vm.dismissPermissionDialog()
+            vm.onPermissionResult() 
+        } else {
+            vm.onPermissionResult()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        vm.requestPermissionEvent.collect { permission ->
+            permissionLauncher.launch(permission)
+        }
+    }
+
+    LaunchedEffect(s.permissionChecked) {
+        if (s.permissionChecked && !s.hasAppsPermission && !s.isInitialCheckDone && s.showReapplyButton) {
+            vm.requestSystemPermission()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (s.permissionChecked && !s.hasAppsPermission) {
+                    vm.checkAppsPermissionAndRefresh(silent = true)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     val snackbar = remember { SnackbarHostState() }
     var searching by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<InstalledApp?>(null) }
     var signatureOf by remember { mutableStateOf<InstalledApp?>(null) }
+    var controlOf by remember { mutableStateOf<InstalledApp?>(null) }
     var settingsDialog by remember { mutableStateOf(false) }
     val showLabel = stringResource(R.string.common_show)
 
@@ -155,7 +217,7 @@ fun AppsScreen(
                             Column {
                                 Text(stringResource(R.string.apps_title))
                                 Text(
-                                    pluralStringResource(if (s.showSystem) R.plurals.apps_count_all else R.plurals.apps_count_user, s.visible.size, s.visible.size),
+                                    pluralStringResource(R.plurals.apps_count_all, s.visible.size, s.visible.size),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -169,11 +231,6 @@ fun AppsScreen(
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.apps_options)) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.apps_show_system)) },
-                                    trailingIcon = { Checkbox(checked = s.showSystem, onCheckedChange = null) },
-                                    onClick = { menu = false; vm.setShowSystem(!s.showSystem) },
-                                )
                                 DropdownMenuItem(text = { Text(stringResource(R.string.apps_extract_settings)) }, onClick = { menu = false; settingsDialog = true })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.common_refresh)) }, onClick = { menu = false; vm.reload() })
                             }
@@ -183,24 +240,41 @@ fun AppsScreen(
             }
         },
     ) { padding ->
-        if (s.loading) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
-        } else {
-            LazyColumn(
-                Modifier.fillMaxSize().padding(padding).testTag("apps-list"),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                items(s.visible, key = { it.packageName }) { app ->
-                    AppRow(
-                        app = app,
-                        selected = app.packageName in s.selected,
-                        icon = { vm.icon(it) },
-                        signer = { vm.signerSummary(it) },
-                        onClick = { if (s.selected.isNotEmpty()) vm.toggle(app.packageName) else sheet = app },
-                        onLongClick = { vm.toggle(app.packageName) },
-                        onSignature = { signatureOf = app },
-                    )
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (!s.loading) {
+                AppFilterBar(
+                    filters = s.filters,
+                    restrictedKinds = s.restrictedKinds,
+                    signerLoading = s.signerLoading,
+                    sort = s.sort,
+                    ascending = s.ascending,
+                    onToggleFilter = vm::toggleFilter,
+                    onToggleRestrictedKind = vm::toggleRestrictedKind,
+                    onSort = vm::setSort,
+                    onToggleAscending = vm::toggleAscending,
+                )
+            }
+            if (s.loading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxSize().testTag("apps-list"),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    items(s.visible, key = { it.packageName }) { app ->
+                        AppRow(
+                            app = app,
+                            isHidden = app.packageName in s.hiddenPackages,
+                            selected = app.packageName in s.selected,
+                            isSelf = app.packageName == s.selfPackage,
+                            icon = { vm.icon(it) },
+                            signer = { vm.signerSummary(it) },
+                            onClick = { if (s.selected.isNotEmpty()) vm.toggle(app.packageName) else sheet = app },
+                            onLongClick = { vm.toggle(app.packageName) },
+                            onSignature = { signatureOf = app },
+                        )
+                    }
                 }
             }
         }
@@ -211,6 +285,7 @@ fun AppsScreen(
     sheet?.let { app ->
         AppSheet(
             app = app,
+            isSelf = app.packageName == s.selfPackage,
             icon = { vm.icon(it) },
             onExtract = { sheet = null; vm.extract(listOf(app), extractDir, namePattern) },
             onOpenApk = { sheet = null; actions.onOpenApk(app.sourceDir) },
@@ -218,11 +293,73 @@ fun AppsScreen(
             onDataFolder = { sheet = null; app.dataDir?.let { actions.onLocate(it, null) } },
             onSignature = { sheet = null; signatureOf = app },
             onDismiss = { sheet = null },
+            onControl = { sheet = null; controlOf = app; vm.loadControl(context) },
         )
     }
+
+    controlOf?.let { app ->
+        AppControlSheet(
+            app = app,
+            self = app.packageName == context.packageName,
+            hidden = app.packageName in s.controlHiddenPackages,
+            suspended = app.packageName in s.controlSuspendedPackages,
+            backend = s.backend,
+            resolvedBackend = s.resolvedBackend,
+            availableBackends = s.availableBackends,
+            controlLoaded = s.controlLoaded,
+            capabilities = s.capabilities,
+            onPickBackend = { b -> vm.setBackend(b) },
+            onForceStop = { controlOf = null; vm.control(context, app.packageName, "force_stop") },
+            onSetEnabled = { v -> controlOf = null; vm.control(context, app.packageName, "enabled", v) },
+            onSetHidden = { v -> controlOf = null; vm.control(context, app.packageName, "hidden", v) },
+            onSetSuspended = { v -> controlOf = null; vm.control(context, app.packageName, "suspended", v) },
+            onDismiss = { controlOf = null },
+        )
+    }
+
     signatureOf?.let { app ->
         SignatureSheet(app = app, signers = { vm.signers(it) }, summary = { vm.signerSummary(it) }, onDismiss = { signatureOf = null })
     }
+
+    if (s.showPermissionDialog) {
+        ModalBottomSheet(
+            onDismissRequest = { vm.dismissPermissionDialog() },
+            modifier = Modifier.testTag("permission-sheet")
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp)
+            ) {
+                Text(
+                    stringResource(R.string.apps_permission_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    stringResource(R.string.apps_permission_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
+                )
+
+                if (s.showReapplyButton) {
+                    SheetAction(stringResource(R.string.apps_permission_reapply)) {
+                        vm.dismissPermissionDialog()
+                        vm.requestSystemPermission()
+                    }
+                }
+                SheetAction(stringResource(R.string.apps_permission_open_settings)) {
+                    vm.openAppSettings()
+                }
+                SheetAction(stringResource(R.string.apps_permission_exit), destructive = true) {
+                    vm.dismissPermissionDialog()
+                    actions.onBack()
+                }
+            }
+        }
+    }
+
     if (settingsDialog) {
         ExtractSettingsDialog(
             dir = extractDir.ifBlank { AppsViewModel.defaultDir().path },
@@ -237,7 +374,9 @@ fun AppsScreen(
 @Composable
 private fun AppRow(
     app: InstalledApp,
+    isHidden: Boolean,
     selected: Boolean,
+    isSelf: Boolean,
     icon: suspend (String) -> android.graphics.Bitmap?,
     signer: suspend (String) -> SignerSummary?,
     onClick: () -> Unit,
@@ -252,6 +391,9 @@ private fun AppRow(
     val platformLabel = stringResource(R.string.apps_signer_platform)
     val debugLabel = stringResource(R.string.apps_signer_debug)
     val rotatedLabel = stringResource(R.string.apps_signer_rotated)
+    val isRestricted = !app.enabled || app.suspended || isHidden
+    val alphaMod = if (isRestricted) Modifier.alpha(0.4f) else Modifier
+
     Row(
         Modifier
             .fillMaxWidth()
@@ -260,7 +402,7 @@ private fun AppRow(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).then(alphaMod), contentAlignment = Alignment.Center) {
             val b = bitmap
             when {
                 selected -> Icon(Icons.Rounded.CheckCircle, contentDescription = stringResource(R.string.apps_selected_cd), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
@@ -268,8 +410,29 @@ private fun AppRow(
                 else -> Icon(Icons.Rounded.Android, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        val selfLabel = stringResource(R.string.apps_self_badge)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(app.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    app.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).then(alphaMod),
+                )
+                if (isSelf) {
+                    Text(
+                        selfLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(start = 6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                }
+            }
             Text(
                 app.packageName,
                 style = MaterialTheme.typography.bodySmall,
@@ -279,8 +442,12 @@ private fun AppRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(app.versionName.ifEmpty { null }, Formatters.size(size), if (app.isSplit) splitLabel else null, if (app.system) systemLabel else null)
-                    .joinToString(separator()),
+                listOfNotNull(
+                    app.versionName.ifEmpty { null },
+                    Formatters.size(size),
+                    if (app.isSplit) splitLabel else null,
+                    if (app.system) systemLabel else null,
+                ).joinToString(separator()),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -371,6 +538,7 @@ private fun SignatureSheet(
 @Composable
 private fun AppSheet(
     app: InstalledApp,
+    isSelf: Boolean,
     icon: suspend (String) -> android.graphics.Bitmap?,
     onExtract: () -> Unit,
     onOpenApk: () -> Unit,
@@ -378,6 +546,7 @@ private fun AppSheet(
     onDataFolder: () -> Unit,
     onSignature: () -> Unit,
     onDismiss: () -> Unit,
+    onControl: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val clipboard = rememberTextClipboard()
@@ -387,7 +556,21 @@ private fun AppSheet(
             Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 bitmap?.let { Image(it, contentDescription = null, modifier = Modifier.size(48.dp)) }
                 Column(Modifier.padding(start = 16.dp)) {
-                    Text(app.label, style = MaterialTheme.typography.titleLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(app.label, style = MaterialTheme.typography.titleLarge)
+                        if (isSelf) {
+                            Text(
+                                stringResource(R.string.apps_self_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
                     Text("${app.versionName} (${app.versionCode})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -399,6 +582,7 @@ private fun AppSheet(
             SheetAction(stringResource(R.string.apps_app_info_system)) { onDismiss(); AppIntents.details(context, app.packageName) }
             SheetAction(stringResource(R.string.apps_show_in_files), onClick = onLocate)
             if (app.dataDir != null) SheetAction(stringResource(R.string.apps_open_data_folder), onClick = onDataFolder)
+            SheetAction(stringResource(R.string.apps_control_title), onClick = onControl)
             SheetAction(stringResource(R.string.apps_copy_package)) { clipboard.setText(app.packageName); onDismiss() }
             if (!app.system) SheetAction(stringResource(R.string.common_uninstall), destructive = true) { onDismiss(); AppIntents.uninstall(context, app.packageName) }
         }
@@ -452,4 +636,98 @@ private fun ExtractSettingsDialog(dir: String, pattern: String, onSave: (String,
         confirmButton = { TextButton(onClick = { onSave(d, p) }, enabled = d.isNotBlank()) { Text(stringResource(R.string.common_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppFilterBar(
+    filters: Set<AppFilter>,
+    restrictedKinds: Set<RestrictedKind>,
+    signerLoading: Boolean,
+    sort: AppSort,
+    ascending: Boolean,
+    onToggleFilter: (AppFilter) -> Unit,
+    onToggleRestrictedKind: (RestrictedKind) -> Unit,
+    onSort: (AppSort) -> Unit,
+    onToggleAscending: () -> Unit,
+) {
+    var sortMenu by remember { mutableStateOf(false) }
+    val eff = if (filters.isEmpty()) setOf(AppFilter.ALL) else filters
+    val labels = mapOf(
+        AppFilter.ALL to stringResource(R.string.apps_filter_all),
+        AppFilter.USER to stringResource(R.string.apps_filter_user),
+        AppFilter.SYSTEM to stringResource(R.string.apps_filter_system),
+        AppFilter.LAUNCHABLE to stringResource(R.string.apps_filter_launchable),
+        AppFilter.RESTRICTED to stringResource(R.string.apps_filter_restricted),
+        AppFilter.DEBUG_SIGNED to stringResource(R.string.apps_filter_debug_signed),
+    )
+    val kindLabels = mapOf(
+        RestrictedKind.DISABLED to stringResource(R.string.apps_filter_disabled),
+        RestrictedKind.HIDDEN to stringResource(R.string.apps_filter_hidden),
+        RestrictedKind.SUSPENDED to stringResource(R.string.apps_filter_suspended),
+    )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AppFilter.entries.forEach { f ->
+                    FilterChip(
+                        selected = f in eff,
+                        onClick = { onToggleFilter(f) },
+                        label = { Text(labels.getValue(f)) },
+                        leadingIcon = if (f == AppFilter.DEBUG_SIGNED && signerLoading && f in eff) {
+                            { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp) }
+                        } else null,
+                    )
+                }
+            }
+            Box {
+                IconButton(onClick = { sortMenu = true }) {
+                    Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = stringResource(R.string.common_sort))
+                }
+                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                    val sortLabels = mapOf(
+                        AppSort.NAME to stringResource(R.string.apps_sort_name),
+                        AppSort.PACKAGE to stringResource(R.string.apps_sort_package),
+                        AppSort.INSTALL_TIME to stringResource(R.string.apps_sort_install_time),
+                        AppSort.UPDATE_TIME to stringResource(R.string.apps_sort_update_time),
+                        AppSort.SIZE to stringResource(R.string.apps_sort_size),
+                    )
+                    sortLabels.forEach { (s, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            leadingIcon = { if (sort == s) Icon(Icons.Rounded.Check, null) else Spacer(Modifier.size(24.dp)) },
+                            onClick = { sortMenu = false; onSort(s) },
+                        )
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (ascending) R.string.apps_sort_ascending else R.string.apps_sort_descending)) },
+                        leadingIcon = { Icon(if (ascending) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward, null) },
+                        onClick = { sortMenu = false; onToggleAscending() },
+                    )
+                }
+            }
+        }
+        if (AppFilter.RESTRICTED in eff) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                RestrictedKind.entries.forEach { k ->
+                    FilterChip(
+                        selected = k in restrictedKinds,
+                        onClick = { onToggleRestrictedKind(k) },
+                        label = { Text(kindLabels.getValue(k)) },
+                    )
+                }
+            }
+        }
+    }
 }

@@ -9,6 +9,7 @@ enum class AppLanguage(val tag: String, @StringRes val nativeName: Int, val rtl:
     PERSIAN("fa", R.string.language_native_fa, rtl = true),
     RUSSIAN("ru", R.string.language_native_ru),
     CHINESE("zh-CN", R.string.language_native_zh),
+    JAPANESE("ja", R.string.language_native_ja),
     ;
 
     companion object {
@@ -21,6 +22,7 @@ enum class AppLanguage(val tag: String, @StringRes val nativeName: Int, val rtl:
                 "en" -> ENGLISH
                 "fa", "pes" -> PERSIAN
                 "ru" -> RUSSIAN
+                "ja" -> JAPANESE
                 "zh" -> if (parts.drop(1).any { it == "hant" || it == "tw" || it == "hk" || it == "mo" }) SYSTEM else CHINESE
                 else -> SYSTEM
             }

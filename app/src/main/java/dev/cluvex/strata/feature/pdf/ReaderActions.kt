@@ -14,7 +14,9 @@ import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import dev.cluvex.strata.core.fs.FsUtil
+import dev.cluvex.strata.core.fs.LocalFileAccess
 import dev.cluvex.strata.core.model.FileItem
+import dev.cluvex.strata.core.root.RootManager
 import dev.cluvex.strata.core.util.IntentUtils
 import java.io.File
 import java.io.FileOutputStream
@@ -44,10 +46,11 @@ object ReaderActions {
         return out
     }
 
-    fun share(context: Context, source: ReaderSource) {
+    suspend fun share(context: Context, source: ReaderSource, rootEnabled: Boolean = false) {
         val path = source.path
         if (path != null) {
-            IntentUtils.share(context, listOf(FileItem.of(File(path))))
+            val access = if (rootEnabled) RootManager.access() ?: LocalFileAccess else LocalFileAccess
+            IntentUtils.share(context, listOf(FileItem.of(File(path), access)))
             return
         }
         val uri = source.uri ?: return

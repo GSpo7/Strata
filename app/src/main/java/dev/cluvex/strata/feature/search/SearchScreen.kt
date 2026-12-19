@@ -2,8 +2,10 @@ package dev.cluvex.strata.feature.search
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,6 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Stop
@@ -20,6 +24,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,14 +35,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -54,16 +60,19 @@ import dev.cluvex.strata.ui.asPath
 import dev.cluvex.strata.ui.expressive.ArtTone
 import dev.cluvex.strata.ui.expressive.ExpressiveEmptyState
 import dev.cluvex.strata.ui.isolated
-
+import java.io.File
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     root: String,
     onBack: () -> Unit,
     onOpenItem: (FileItem) -> Unit,
+    listDir: suspend (String) -> List<FileItem>?,
+    readFile: suspend (FileItem) -> File,
     vm: SearchViewModel = viewModel(),
 ) {
     LaunchedEffect(root) { vm.initRoot(root) }
+    LaunchedEffect(listDir, readFile) { vm.configure(listDir, readFile) }
     val ui by vm.state.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -123,14 +132,28 @@ private fun QueryForm(ui: SearchUiState, vm: SearchViewModel) {
                 textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                 modifier = Modifier.fillMaxWidth(),
             )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                NameMatchMode.entries.forEachIndexed { i, mode ->
-                    SegmentedButton(
-                        selected = ui.nameMode == mode,
-                        onClick = { vm.setNameMode(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(i, NameMatchMode.entries.size),
-                    ) { Text(stringResource(mode.label)) }
-                }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(
+                    selected = ui.nameMode == NameMatchMode.CONTAINS,
+                    onClick = { vm.setNameMode(NameMatchMode.CONTAINS) },
+                    label = { Text(stringResource(R.string.search_mode_contains)) },
+                )
+                OtherMatchRow(ui, vm)
+                Spacer(Modifier.weight(1f))
+                FilterChip(
+                    selected = ui.nameMode == NameMatchMode.GLOB,
+                    onClick = { vm.setNameMode(NameMatchMode.GLOB) },
+                    label = { Text(stringResource(R.string.search_mode_glob)) },
+                )
+                FilterChip(
+                    selected = ui.nameMode == NameMatchMode.REGEX,
+                    onClick = { vm.setNameMode(NameMatchMode.REGEX) },
+                    label = { Text(stringResource(R.string.search_mode_regex)) },
+                )
             }
             OutlinedTextField(
                 value = ui.content,
@@ -232,12 +255,51 @@ private fun ResultRow(result: SearchResult, onOpenItem: (FileItem) -> Unit) {
     }
 }
 
-private val NameMatchMode.label: Int
-    get() = when (this) {
-        NameMatchMode.GLOB -> R.string.search_mode_glob
-        NameMatchMode.REGEX -> R.string.search_mode_regex
-        NameMatchMode.PLAIN -> R.string.search_mode_plain
+@Composable
+private fun OtherMatchRow(ui: SearchUiState, vm: SearchViewModel) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = ui.nameMode == NameMatchMode.EXACT || ui.nameMode == NameMatchMode.PLAIN,
+            onClick = { expanded = true },
+            label = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(stringResource(R.string.search_mode_other))
+                    Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                }
+            },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.search_mode_exact)) },
+                leadingIcon = if (ui.nameMode == NameMatchMode.EXACT) {
+                    { Icon(Icons.Rounded.Check, contentDescription = null) }
+                } else {
+                    null
+                },
+                onClick = {
+                    vm.setNameMode(NameMatchMode.EXACT)
+                    expanded = false
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.search_mode_plain)) },
+                leadingIcon = if (ui.nameMode == NameMatchMode.PLAIN) {
+                    { Icon(Icons.Rounded.Check, contentDescription = null) }
+                } else {
+                    null
+                },
+                onClick = {
+                    vm.setNameMode(NameMatchMode.PLAIN)
+                    expanded = false
+                },
+            )
+        }
     }
+}
 
 private val TypeFilter.label: Int
     get() = when (this) {

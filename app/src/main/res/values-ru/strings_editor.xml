@@ -34,6 +34,8 @@
     <string name="editor_cant_encode">Текст содержит символы, которые нельзя сохранить в кодировке %1$s. Сохранить в UTF-8?</string>
     <string name="editor_save_as_utf8">Сохранить в UTF-8</string>
     <string name="editor_status_position">Стр. %1$d, стлб. %2$d</string>
+    <string name="editor_stats_title">Сведения о файле</string>
+    <string name="editor_status_lines">%1$d строк</string>
     <string name="editor_status_page">Страница %1$d/%2$d</string>
     <string name="editor_read_only">Только чтение</string>
     <string name="editor_preview">Просмотр</string>
@@ -174,6 +176,11 @@
     <string name="markdown_anchor_unsupported">Ссылки внутри страницы пока не поддерживаются</string>
     <string name="markdown_link_unsupported">Не удаётся открыть ссылку: %1$s</string>
     <string name="markdown_preview">Просмотр Markdown</string>
+    <string name="markdown_outline">Содержание</string>
+    <string name="markdown_outline_empty">Нет заголовков</string>
+    <string name="markdown_text_size">Размер текста</string>
+    <string name="markdown_text_smaller">Меньше</string>
+    <string name="markdown_text_larger">Больше</string>
     <string name="markdown_open_in_editor">Открыть в редакторе</string>
     <string name="markdown_remote_image">Удалённое изображение (не загружено)</string>
     <string name="markdown_too_large">Файл слишком большой для просмотра (%1$d МБ) — откройте его в редакторе</string>

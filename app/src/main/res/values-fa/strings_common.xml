@@ -10,6 +10,7 @@
     <string name="common_more">بیشتر</string>
     <string name="common_rename">تغییر نام</string>
     <string name="common_password">رمز عبور</string>
+    <string name="common_remember_password">به خاطر سپردن رمز عبور</string>
     <string name="common_discard">صرف‌نظر</string>
     <string name="common_copy">کپی</string>
     <string name="common_move">انتقال</string>

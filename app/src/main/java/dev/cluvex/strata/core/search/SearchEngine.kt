@@ -15,40 +15,45 @@ object SearchEngine {
     private const val BINARY_SNIFF_BYTES = 8000
     private const val PREVIEW_MAX = 200
 
-    fun search(query: SearchQuery): Flow<SearchEvent> = flow {
+    fun search(
+        query: SearchQuery,
+        listDir: suspend (String) -> List<FileItem>?,
+        readFile: suspend (FileItem) -> File,
+    ): Flow<SearchEvent> = flow {
         var scanned = 0
         var found = 0
         var stoppedEarly = false
-        val root = File(query.root)
         val exclude = query.excludePaths.map { File(it).absolutePath }
 
-        val stack = ArrayDeque<Pair<File, Int>>()
-        stack.addLast(root to 0)
+        val stack = ArrayDeque<Pair<String, Int>>()
+        stack.addLast(query.root to 0)
 
         outer@ while (stack.isNotEmpty()) {
             currentCoroutineContext().ensureActive()
             val (dir, depth) = stack.removeLast()
-            val children = dir.listFiles() ?: continue
-            for (child in children) {
+            val children = listDir(dir) ?: continue
+            for (item in children) {
                 currentCoroutineContext().ensureActive()
-                if (exclude.any { child.absolutePath == it || child.absolutePath.startsWith("$it/") }) continue
-                val hidden = child.isHidden || child.name.startsWith('.')
+                if (exclude.any { item.path == it || item.path.startsWith("$it/") }) continue
+                val hidden = item.isHidden || item.name.startsWith('.')
                 if (hidden && !query.includeHidden) continue
 
                 scanned++
-                if (scanned % 64 == 0) emit(SearchEvent.Progress(scanned, child.absolutePath))
+                if (scanned % 64 == 0) emit(SearchEvent.Progress(scanned, item.path))
 
-                val item = FileItem.of(child)
                 val typeOk = !(query.onlyFiles && item.isDirectory) && !(query.onlyDirs && !item.isDirectory)
                 if (typeOk && passesFilters(item, query) && matchesName(item.name, query)) {
                     if (query.content.isBlank()) {
                         emit(SearchEvent.Found(SearchResult(item)))
                         found++
                     } else if (!item.isDirectory) {
-                        val hits = searchContent(child, query)
-                        if (hits.isNotEmpty()) {
-                            emit(SearchEvent.Found(SearchResult(item, hits)))
-                            found++
+                        val local = runCatching { readFile(item) }.getOrNull()
+                        if (local != null) {
+                            val hits = searchContent(local, query)
+                            if (hits.isNotEmpty()) {
+                                emit(SearchEvent.Found(SearchResult(item, hits)))
+                                found++
+                            }
                         }
                     }
                     if (found >= query.maxResults) {
@@ -58,7 +63,7 @@ object SearchEngine {
                 }
 
                 if (item.isDirectory && query.includeSubdirs && depth < query.maxDepth) {
-                    stack.addLast(child to depth + 1)
+                    stack.addLast(item.path to depth + 1)
                 }
             }
         }
@@ -71,7 +76,9 @@ object SearchEngine {
         return when (query.nameMode) {
             NameMatchMode.GLOB -> globToRegex(query.namePattern, query.caseSensitive).matches(name)
             NameMatchMode.REGEX -> runCatching { Regex(query.namePattern, opts).containsMatchIn(name) }.getOrDefault(false)
-            NameMatchMode.PLAIN -> name.contains(query.namePattern, ignoreCase = !query.caseSensitive)
+            NameMatchMode.EXACT -> name.equals(query.namePattern, ignoreCase = !query.caseSensitive)
+            NameMatchMode.CONTAINS, NameMatchMode.PLAIN ->
+                name.contains(query.namePattern, ignoreCase = !query.caseSensitive)
         }
     }
 

@@ -6,15 +6,21 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.archive.ArchiveEntry
+import dev.cluvex.strata.core.fs.Conflict
+import dev.cluvex.strata.core.model.ConflictChoice
 import dev.cluvex.strata.core.archive.ArchiveManager
 import dev.cluvex.strata.core.archive.ArchiveReader
 import dev.cluvex.strata.core.archive.ArchiveSelection
+import dev.cluvex.strata.core.archive.ArchiveVolumes
+import dev.cluvex.strata.core.archive.DshzArchive
 import dev.cluvex.strata.core.archive.ArchiveTree
 import dev.cluvex.strata.core.archive.PasswordRequiredException
 import dev.cluvex.strata.core.archive.WrongPasswordException
 import dev.cluvex.strata.core.archive.ZipEditor
 import dev.cluvex.strata.core.build.BuildRun
+import dev.cluvex.strata.core.data.PasswordStore
 import dev.cluvex.strata.core.fs.FsUtil
+import dev.cluvex.strata.core.fs.LocalFileAccess
 import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.i18n.trPlural
 import dev.cluvex.strata.core.res.ArscDocument
@@ -22,6 +28,8 @@ import dev.cluvex.strata.core.res.AxmlCodec
 import dev.cluvex.strata.core.res.AxmlEncodeException
 import dev.cluvex.strata.core.res.BinaryResources
 import dev.cluvex.strata.core.fs.OpProgress
+import dev.cluvex.strata.core.fs.FileAccess
+import dev.cluvex.strata.core.root.RootManager
 import dev.cluvex.strata.core.sound.UiSound
 import dev.cluvex.strata.core.sound.UiSounds
 import dev.cluvex.strata.feature.explorer.TaskState
@@ -50,9 +58,16 @@ data class OpenedEntry(
 }
 
 data class EncodeError(val entry: String, val file: File, val message: String)
+data class ExtractConflictPrompt(
+    val paths: Set<String>,
+    val destDir: String,
+    val password: CharArray?,
+    val conflicts: List<String>,
+)
 
 data class ArchiveUiState(
     val path: String = "",
+    val originalPath: String? = null,
     val dir: String = "",
     val entries: List<ArchiveEntry> = emptyList(),
     val loading: Boolean = true,
@@ -64,11 +79,15 @@ data class ArchiveUiState(
     val apkChanged: Boolean = false,
     val encodeError: EncodeError? = null,
     val task: TaskState? = null,
+    val extractConflictPrompt: ExtractConflictPrompt? = null,
     val build: dev.cluvex.strata.core.build.BuildRun? = null,
     val message: String? = null,
     val totalEntries: Int = 0,
 ) {
-    val name: String get() = File(path).name
+    val name: String
+        get() = ArchiveVolumes.baseName(File(originalPath ?: path).name) ?: File(originalPath ?: path).name
+    val canRepair: Boolean
+        get() = error != null && DshzArchive.isDshz(name)
     val canUpdate: Boolean get() = ArchiveReader.canUpdate(name)
     val isApk: Boolean get() = name.lowercase().endsWith(".apk")
     val atRoot: Boolean get() = dir.isEmpty()
@@ -86,14 +105,29 @@ class ArchiveViewModel(app: Application) : AndroidViewModel(app) {
 
     private val cacheRoot: File get() = File(getApplication<Application>().cacheDir, "archive/" + digest(_state.value.path))
 
-    fun open(path: String) {
+    fun repair() {
+        val path = _state.value.path
+        if (path.isEmpty()) return
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching { DshzArchive.repair(File(path)) }
+                .onSuccess { reload(keepDir = false) }
+                .onFailure { e ->
+                    _state.update { it.copy(loading = false, error = e.message ?: "repair failed") }
+                }
+        }
+    }
+
+    fun open(path: String, originalPath: String? = null) {
         val file = File(path)
         if (_state.value.path == path && !_state.value.loading && _state.value.error == null) {
             if (file.lastModified() != stamp) reload(keepDir = true)
             checkModified()
             return
         }
-        _state.value = ArchiveUiState(path = path)
+        password?.fill('\u0000')
+        password = PasswordStore.get(path)?.toCharArray()
+        _state.value = ArchiveUiState(path = path, originalPath = originalPath)
         opened.clear()
         reload(keepDir = false)
     }
@@ -103,7 +137,11 @@ class ArchiveViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             val file = File(path)
-            val result = runCatching { withContext(Dispatchers.IO) { ArchiveReader.list(file, password) } }
+            val result = runCatching { 
+                withContext(Dispatchers.IO) { 
+                    ArchiveReader.list(file, password, context = getApplication()) 
+                } 
+            }
             result.onSuccess { list ->
                 tree = ArchiveTree(list)
                 stamp = file.lastModified()
@@ -121,18 +159,39 @@ class ArchiveViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }.onFailure { e ->
                 when (e) {
-                    is PasswordRequiredException -> _state.update { it.copy(loading = false, passwordNeeded = true) }
-                    is WrongPasswordException -> _state.update { it.copy(loading = false, passwordNeeded = true, wrongPassword = true) }
+                    is PasswordRequiredException -> {
+                        val stored = if (password == null) PasswordStore.get(path)?.toCharArray() else null
+                        if (stored != null) {
+                            password = stored
+                            reload(keepDir)
+                        } else {
+                            _state.update { it.copy(loading = false, passwordNeeded = true) }
+                        }
+                    }
+                    is WrongPasswordException -> {
+                        PasswordStore.forget(path)
+                        password?.fill('\u0000')
+                        password = null
+                        _state.update { it.copy(loading = false, passwordNeeded = true, wrongPassword = true) }
+                    }
                     else -> _state.update { it.copy(loading = false, error = e.message ?: e.javaClass.simpleName) }
                 }
             }
         }
     }
 
-    fun submitPassword(value: CharArray) {
+    fun submitPassword(value: CharArray, remember: Boolean) {
         password?.fill('\u0000')
         password = value
+        if (remember) PasswordStore.remember(_state.value.path, String(value))
+        else PasswordStore.forget(_state.value.path)
         if (tree.size == 0 || _state.value.passwordNeeded) reload(keepDir = true)
+    }
+
+    fun forgetPassword() {
+        PasswordStore.forget(_state.value.path)
+        password?.fill('\u0000')
+        password = null
     }
 
     fun enter(dir: String) {
@@ -159,9 +218,13 @@ class ArchiveViewModel(app: Application) : AndroidViewModel(app) {
         opened[entry.path]?.file?.takeIf { it.isFile }?.let { return it }
         val path = _state.value.path
         val target = File(cacheRoot, entry.path)
+        val file = File(path)
+
+        val access = if (file.canRead()) LocalFileAccess else (RootManager.access() ?: LocalFileAccess)
+
         withContext(Dispatchers.IO) {
             target.parentFile?.mkdirs()
-            ArchiveManager.extract(path, cacheRoot.path, password = password, selection = ArchiveSelection(setOf(entry.path)))
+            ArchiveManager.extract(path, cacheRoot.path, from = access, to = LocalFileAccess, password = password, selection = ArchiveSelection(setOf(entry.path)))
                 .collect { }
         }
         if (!target.isFile) throw java.io.IOException(tr(R.string.archive_couldnt_extract, entry.name))
@@ -285,14 +348,69 @@ class ArchiveViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(modified = emptyList()) }
     }
 
-    fun extract(paths: Set<String>, destDir: String, onDone: (String) -> Unit = {}) {
+    fun checkConflictsAndExtract(paths: Set<String>, destDir: String, passwordOverride: CharArray? = null, onDone: (String) -> Unit = {}) {
+        val s = _state.value
+        val pw = passwordOverride?.takeIf { it.isNotEmpty() } ?: password
+        viewModelScope.launch {
+            _state.update { it.copy(task = TaskState(tr(R.string.archive_extracting), indeterminate = true)) }
+            val filesToExtract = if (paths.isEmpty()) tree.files(s.dir) else tree.files(s.dir).filter { e -> 
+                paths.any { p -> e.path == p || e.path.startsWith("$p/") } 
+            }
+            val dest = File(destDir)
+            val conflicts = filesToExtract.map { it.path }.filter { File(dest, it).exists() }
+            _state.update { it.copy(task = null) }
+            if (conflicts.isNotEmpty()) {
+                _state.update { it.copy(extractConflictPrompt = ExtractConflictPrompt(paths, destDir, pw, conflicts)) }
+            } else {
+                extract(paths, destDir, pw, Conflict.OVERWRITE, onDone)
+            }
+        }
+    }
+
+    fun confirmExtractConflict(conflict: Conflict, onDone: (String) -> Unit = {}) {
+        val prompt = _state.value.extractConflictPrompt ?: return
+        _state.update { it.copy(extractConflictPrompt = null) }
+        extract(prompt.paths, prompt.destDir, prompt.password, conflict, onDone)
+    }
+
+    fun dismissExtractConflict() = _state.update { it.copy(extractConflictPrompt = null) }
+
+    /**
+     * Picks the access that can create the destination: a folder that does not
+     * exist yet is judged by its nearest existing ancestor, so extracting into
+     * a new folder under root-only storage still goes through root.
+     */
+    private suspend fun writeAccessFor(destDir: String): FileAccess {
+        var dir: File? = File(destDir)
+        while (dir != null && !runCatching { dir!!.exists() }.getOrDefault(false)) {
+            dir = dir!!.parentFile
+        }
+        val writable = runCatching { dir?.canWrite() == true }.getOrDefault(false)
+        return if (writable) LocalFileAccess else (RootManager.access() ?: LocalFileAccess)
+    }
+
+    fun extractWithChoice(paths: Set<String>, destDir: String, passwordOverride: CharArray? = null, choice: ConflictChoice, onDone: (String) -> Unit = {}) {
+        when (choice) {
+            ConflictChoice.ASK -> checkConflictsAndExtract(paths, destDir, passwordOverride, onDone)
+            ConflictChoice.KEEP_BOTH -> extract(paths, destDir, passwordOverride, Conflict.KEEP_BOTH, onDone)
+            ConflictChoice.OVERWRITE -> extract(paths, destDir, passwordOverride, Conflict.OVERWRITE, onDone)
+            ConflictChoice.SKIP -> extract(paths, destDir, passwordOverride, Conflict.SKIP, onDone)
+        }
+    }
+
+    fun extract(paths: Set<String>, destDir: String, passwordOverride: CharArray? = null, conflict: Conflict = Conflict.OVERWRITE, onDone: (String) -> Unit = {}) {
         val s = _state.value
         val selection = if (paths.isEmpty()) null else ArchiveSelection(paths, base = s.dir)
+        val pw = passwordOverride?.takeIf { it.isNotEmpty() } ?: password
+        val file = File(s.path)
+
         viewModelScope.launch {
+            val access = if (file.canRead()) LocalFileAccess else (RootManager.access() ?: LocalFileAccess)
+            val writeAccess = writeAccessFor(destDir)
             val title = tr(R.string.archive_extracting)
             _state.update { it.copy(task = TaskState(title, indeterminate = true)) }
             try {
-                ArchiveManager.extract(s.path, destDir, password = password, selection = selection).collect { p ->
+                ArchiveManager.extract(s.path, destDir, from = access, to = writeAccess, password = pw, selection = selection, conflict = conflict, context = getApplication()).collect { p ->
                     if (p is OpProgress.Running) _state.update { it.copy(task = taskState(title, p)) }
                 }
                 _state.update { it.copy(task = null, selected = emptySet(), message = tr(R.string.archive_extracted_to, destDir)) }

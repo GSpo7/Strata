@@ -1,5 +1,6 @@
 package dev.cluvex.strata.ui.i18n
 
+import dev.cluvex.strata.core.util.primaryLocale
 import android.app.Activity
 import android.app.LocaleManager
 import android.content.Context
@@ -47,7 +48,7 @@ object AppLocales {
 
     fun applyTo(app: Context) {
         if (Build.VERSION.SDK_INT >= 33) return
-        val locale = override(app) ?: Resources.getSystem().configuration.locales[0]
+        val locale = override(app) ?: Resources.getSystem().configuration.primaryLocale()
         Locale.setDefault(locale)
         val res = app.resources
         val config = Configuration(res.configuration)
@@ -72,9 +73,11 @@ object AppLocales {
 }
 
 class AndroidStrings(private val context: Context) : L10n.Source {
+    private fun ctx(): Context = AppLocales.wrap(context)
+
     override fun text(id: Int, args: Array<out Any?>): String =
-        if (args.isEmpty()) context.resources.getString(id) else context.resources.getString(id, *args)
+        if (args.isEmpty()) ctx().resources.getString(id) else ctx().resources.getString(id, *args)
 
     override fun plural(id: Int, count: Int, args: Array<out Any?>): String =
-        if (args.isEmpty()) context.resources.getQuantityText(id, count).toString() else context.resources.getQuantityString(id, count, *args)
+        if (args.isEmpty()) ctx().resources.getQuantityText(id, count).toString() else ctx().resources.getQuantityString(id, count, *args)
 }

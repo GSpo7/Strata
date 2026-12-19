@@ -21,6 +21,8 @@ import dev.cluvex.strata.core.dex.SmaliSyntaxException
 import dev.cluvex.strata.core.dex.TextMatcher
 import dev.cluvex.strata.core.fs.FsUtil
 import dev.cluvex.strata.core.i18n.tr
+import dev.cluvex.strata.core.root.RootManager
+import dev.cluvex.strata.core.shizuku.ShizukuManager
 import dev.cluvex.strata.feature.build.runBuild
 import dev.cluvex.strata.feature.editor.SearchQuery
 import kotlinx.coroutines.CancellationException
@@ -61,6 +63,7 @@ data class DexSearchState(
 
 data class DexUiState(
     val path: String = "",
+    val originalPath: String? = null,
     val loading: Boolean = true,
     val error: String? = null,
     val editable: Boolean = false,
@@ -86,7 +89,7 @@ data class DexUiState(
     val build: BuildRun? = null,
     val message: String? = null,
 ) {
-    val name: String get() = File(path).name
+    val name: String get() = File(originalPath ?: path).name
 }
 
 class DexViewModel(app: Application) : AndroidViewModel(app) {
@@ -98,16 +101,43 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
     private var codeJob: Job? = null
     private var searchJob: Job? = null
 
+    private var materialized: File? = null
+    private var materializedAccess: dev.cluvex.strata.core.fs.FileAccess? = null
+
     @Volatile
     private var index: DexIndex? = null
 
-    fun open(path: String) {
+    private fun readableFile(): File = materialized ?: File(_state.value.path)
+
+    private fun cleanupMaterialized() {
+        materialized?.delete()
+        materialized = null
+        materializedAccess = null
+    }
+
+    fun open(path: String, originalPath: String? = null) {
         if (_state.value.path == path && !_state.value.loading) return
         val lower = path.lowercase()
         val editable = lower.endsWith(".dex") || lower.endsWith(".apk") || lower.endsWith(".jar")
-        _state.value = DexUiState(path = path, editable = editable, isApk = lower.endsWith(".apk"))
+        _state.value = DexUiState(path = path, originalPath = originalPath, editable = editable, isApk = lower.endsWith(".apk"))
         viewModelScope.launch {
-            val result = runCatching { withContext(Dispatchers.Default) { DexIndex.load(File(path)).also { index = it } } }
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val original = File(path)
+                    val local = if (original.canRead()) {
+                        cleanupMaterialized()
+                        original
+                    } else {
+                        val access = RootManager.access()
+                            ?: (if (ShizukuManager.isReady) ShizukuManager.access() else null)
+                            ?: throw java.io.IOException(tr(R.string.files_list_denied))
+                        cleanupMaterialized()
+                        materializedAccess = access
+                        access.materialize(original, File(getApplication<Application>().cacheDir, "dex-view")).also { materialized = it }
+                    }
+                    withContext(Dispatchers.Default) { DexIndex.load(local).also { index = it } }
+                }
+            }
             result.onSuccess { loaded ->
                 _state.update { it.copy(loading = false, classes = loaded.classes, tree = DexTree(loaded.classes)) }
             }.onFailure { e ->
@@ -298,13 +328,13 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadJava() {
         val cls = _state.value.open ?: return
-        val path = _state.value.path
+        val source = readableFile()
         codeJob?.cancel()
         codeJob = viewModelScope.launch {
             _state.update { it.copy(codeLoading = true, codeError = null, code = "", javaMembers = emptyList()) }
             val result = runCatching {
                 withContext(Dispatchers.Default) {
-                    val dex = DexTools.extractDexContaining(File(path), cls.type, File(work, "java-dex"))
+                    val dex = DexTools.extractDexContaining(source, cls.type, File(work, "java-dex"))
                     JavaDecompiler.decompile(dex, cls.fqcn)
                 }
             }
@@ -325,7 +355,7 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val code = s.code
-        val input = File(s.path)
+        val input = readableFile()
         val bareDex = !s.isApk && input.name.lowercase().endsWith(".dex")
         val write = when {
             bareDex -> DexTools.STEP_WRITE_DEX
@@ -345,18 +375,22 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
             },
         )
         val saved = tr(R.string.dex_saved_class, cls.simpleName)
+        val logicalName = File(s.originalPath ?: s.path).name
+        val backTo = materialized?.let { File(s.path) }
+        val backAccess = materializedAccess
         viewModelScope.launch {
-            val result = runBuild(title, "${cls.fqcn} → ${input.name}", plan, publish = ::publish, summary = { _: DexIndex -> saved }) { log ->
+            val result = runBuild(title, "${cls.fqcn} → $logicalName", plan, publish = ::publish, summary = { _: DexIndex -> saved }) { log ->
                 if (bareDex) {
                     val output = File(work, "out.dex")
                     DexTools.replaceClassSmali(input, cls.type, code, output, log)
                     log.step(write)
                     output.copyTo(input, overwrite = true)
                     output.delete()
-                    log.info("${input.name} · ${BuildRun.size(input.length())}")
+                    log.info("$logicalName · ${BuildRun.size(input.length())}")
                 } else {
                     DexTools.replaceClassInApk(input, cls.type, code, File(work, "apk-edit"), log)
                 }
+                writeBack(input, backTo, backAccess)
                 log.step(STEP_RELOAD)
                 DexIndex.load(input).also {
                     index = it
@@ -386,6 +420,15 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun publish(run: BuildRun) = _state.update { it.copy(build = run) }
+
+    private suspend fun writeBack(local: File, original: File?, access: dev.cluvex.strata.core.fs.FileAccess?) {
+        if (original == null || access == null) return
+        withContext(Dispatchers.IO) {
+            access.openOutput(original).use { out ->
+                local.inputStream().use { it.copyTo(out, 256 * 1024) }
+            }
+        }
+    }
 
     fun closeBuild() = _state.update { it.copy(build = null) }
 
@@ -480,14 +523,40 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun fileTask(title: String, suffix: String, isDir: Boolean, onDone: (File) -> Unit, work: (File, File, dev.cluvex.strata.core.build.BuildListener) -> Unit) {
-        val input = File(_state.value.path)
-        val output = FsUtil.uniqueSibling(File(input.parentFile, input.nameWithoutExtension + suffix), isDirectory = isDir)
-        val wrote = tr(R.string.dex_wrote, output.name)
+        val logicalPath = _state.value.originalPath ?: _state.value.path
+        val input = readableFile()
+        val logicalParent = File(logicalPath).parentFile ?: input.parentFile
+        val logicalName = File(logicalPath).nameWithoutExtension + suffix
         viewModelScope.launch {
-            val result = runBuild(title, "${input.name} → ${output.name}", emptyList(), publish = ::publish, summary = { _: Unit -> wrote }) { log ->
-                work(input, output, log)
+            val result = runBuild(
+                title,
+                "${File(logicalPath).name} → $logicalName",
+                emptyList(),
+                publish = ::publish,
+                summary = { out: File -> tr(R.string.dex_wrote, out.name) },
+            ) { log ->
+                val access = if (!logicalParent.canWrite()) {
+                    RootManager.access() ?: if (ShizukuManager.isReady) ShizukuManager.access() else null
+                } else null
+                val target = if (access != null) {
+                    FsUtil.uniqueSibling(access.child(access.file(logicalParent.path), logicalName), isDirectory = isDir, access = access)
+                } else {
+                    FsUtil.uniqueSibling(File(logicalParent, logicalName), isDirectory = isDir)
+                }
+                if (access == null) {
+                    work(input, target, log)
+                } else {
+                    val tmp = File(getApplication<Application>().cacheDir, "dex-out/${System.nanoTime()}")
+                    try {
+                        work(input, tmp, log)
+                        FsUtil.copyTree(tmp, target, to = access, overwrite = false)
+                    } finally {
+                        FsUtil.deleteRecursively(tmp)
+                    }
+                }
+                target
             }
-            result.onSuccess { onDone(output) }
+            result.onSuccess { onDone(it) }
         }
     }
 
@@ -501,6 +570,7 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         searchJob?.cancel()
+        cleanupMaterialized()
         runCatching { FsUtil.deleteRecursively(work) }
     }
 }

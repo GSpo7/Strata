@@ -165,7 +165,7 @@ fun PdfReaderScreen(source: ReaderSource, rootEnabled: Boolean, onBack: () -> Un
                 val doc by vm.doc.collectAsStateWithLifecycle()
                 val images = vm.images
                 val d = doc
-                if (d != null && images != null) ReaderContent(vm, d, images, title, source, onBack, onOpenWith)
+                if (d != null && images != null) ReaderContent(vm, d, images, title, source, onBack, onOpenWith, rootEnabled)
             }
         }
     }
@@ -200,6 +200,7 @@ private fun ReaderContent(
     source: ReaderSource,
     onBack: () -> Unit,
     onOpenWith: (() -> Unit)?,
+    rootEnabled: Boolean,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -554,7 +555,7 @@ private fun ReaderContent(
                                     onTheme = { t -> scope.launch { repo.editReader { it.copy(theme = t) } } },
                                     onKeepScreen = { v -> scope.launch { repo.editReader { it.copy(keepScreenOn = v) } } },
                                     onInfo = { dialog = "info" },
-                                    onShare = { ReaderActions.share(context, source) },
+                                    onShare = { scope.launch { ReaderActions.share(context, source, rootEnabled) } },
                                     onPrint = { ReaderActions.print(context, source, title) },
                                     onOpenWith = onOpenWith,
                                     onSaveText = {

@@ -165,6 +165,15 @@ fun SplitInstallDialog(
     if (phase is InstallPhase.Done) {
         val pkg = s.packageName
         when (val r = phase.result) {
+            is InstallResult.ThirdPartyDispatched -> ExpressiveDialog(
+                onDismissRequest = vm::resetInstall,
+                title = stringResource(R.string.apk_third_party_title),
+                icon = Icons.Rounded.Check,
+                shapes = HeroShapes.happy,
+                sound = UiSound.COMPLETE,
+                text = { Text(stringResource(R.string.apk_third_party_body, r.installerPackage)) },
+                confirmButton = { TextButton(onClick = { vm.resetInstall(); onDismiss() }) { Text(stringResource(R.string.common_close)) } },
+            )
             is InstallResult.Success -> ExpressiveDialog(
                 onDismissRequest = vm::resetInstall,
                 title = stringResource(R.string.apk_install_success_title),

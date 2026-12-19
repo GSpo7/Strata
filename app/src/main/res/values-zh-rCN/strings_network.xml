@@ -124,7 +124,7 @@
     <string name="share_title">Wi-Fi 共享</string>
     <string name="share_this_phone">本机网络地址：%1$s</string>
     <string name="share_not_on_wifi">未连接 Wi-Fi，请连接网络或开启热点</string>
-    <string name="share_footer">这两种协议都不加密：请只在可信的网络中共享。只有同一局域网内的设备才能连接，而且只能访问您选择的文件夹。</string>
+    <string name="share_footer">这些协议都不加密：请只在可信的网络中共享。只有同一局域网内的设备才能连接，而且只能访问您选择的文件夹。</string>
     <string name="share_user_value">用户：%1$s</string>
     <string name="share_password_value">密码：%1$s</string>
     <string name="share_guests_value">访客：匿名，只读</string>
@@ -164,7 +164,7 @@
     <string name="plugin_text_body">在代码编辑器中选中文本 → 菜单 →“用其他应用处理文本…”。以下应用可以处理（翻译工具、大小写工具…）；结果会替换所选内容，并且可以撤销。</string>
     <string name="plugin_no_text_apps">没有应用提供此功能。</string>
     <string name="plugin_writing_title">编写插件</string>
-    <string name="plugin_writing_body">一个普通的 Android 应用，带有处理 %1$s 操作的 activity。它从 Intent 的 content URI 读取文件，并返回文本、文件（它授权的 content URI）或消息。Strata 从不加载插件的代码。协议见 Strata 源代码中的 docs/plugins.md。</string>
+    <string name="plugin_writing_body">一个普通的 Android 应用，带有处理 %1$s 操作的 activity。它从 Intent 的 content URI 读取文件，并返回文本、文件（它授权的 content URI）或消息。Strata 从不加载插件的代码。协议见 Strata 源代码中的 docs/plugin/plugin_rCN.md。</string>
     <string name="plugin_any_file">任意文件</string>
     <string name="plugin_newer_api">适用于更新版本的 Strata（API %1$d）</string>
     <string name="plugin_status_new">尚未运行，首次运行前 Strata 会先询问</string>
@@ -297,4 +297,11 @@
     <string name="termux_couldnt_run">Termux 无法运行该命令</string>
     <string name="termux_no_result">Termux 未返回结果</string>
     <string name="termux_unreachable">无法连接 Termux</string>
+    <string name="termux_error_timeout">Termux 60 秒内未响应</string>
+    <string name="termux_error_not_installed">Termux 未安装</string>
+    <string name="termux_error_no_permission">Strata 没有 RUN_COMMAND 权限</string>
+    <string name="termux_error_opened">已在 Termux 中打开</string>
+    <string name="share_web_allow_upload">允许接收文件</string>
+    <string name="share_web_pair_code">配对码：%1$s</string>
+    <string name="share_web_qr_hint">用相机或扫码应用扫描，打开此页面。</string>
 </resources>

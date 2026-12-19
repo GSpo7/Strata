@@ -126,7 +126,7 @@
     <string name="share_title">Wi-Fi sharing</string>
     <string name="share_this_phone">This phone on the network: %1$s</string>
     <string name="share_not_on_wifi">Not on Wi-Fi — connect to one, or turn on the hotspot</string>
-    <string name="share_footer">Both are plain, unencrypted protocols: share on networks you trust. Only devices on the same local network can connect, and only to the folder you choose.</string>
+    <string name="share_footer">These are plain, unencrypted protocols: share on networks you trust. Only devices on the same local network can connect, and only to the folder you choose.</string>
     <string name="share_user_value">User: %1$s</string>
     <string name="share_password_value">Password: %1$s</string>
     <string name="share_guests_value">Guests: anonymous, read-only</string>
@@ -166,7 +166,7 @@
     <string name="plugin_text_body">In the code editor, select text → menu → Process text with… These apps can do it (translators, case tools…); the result replaces the selection and can be undone.</string>
     <string name="plugin_no_text_apps">No app offers this.</string>
     <string name="plugin_writing_title">Writing a plugin</string>
-    <string name="plugin_writing_body">An ordinary Android app with an activity for the action %1$s. It reads the file from the Intent\'s content URI and returns text, a file (a content URI it grants) or a message. Strata never loads a plugin\'s code. The protocol is in docs/plugins.md of Strata\'s source.</string>
+    <string name="plugin_writing_body">An ordinary Android app with an activity for the action %1$s. It reads the file from the Intent\'s content URI and returns text, a file (a content URI it grants) or a message. Strata never loads a plugin\'s code. The protocol is in docs/plugin/plugin.md of Strata\'s source.</string>
     <string name="plugin_any_file">Any file</string>
     <string name="plugin_newer_api">made for a newer Strata (API %1$d)</string>
     <string name="plugin_status_new">Not run yet — Strata asks before the first run</string>
@@ -300,4 +300,11 @@
     <string name="termux_couldnt_run">Termux couldn\'t run the command</string>
     <string name="termux_no_result">Termux sent no result</string>
     <string name="termux_unreachable">Couldn\'t reach Termux</string>
+    <string name="termux_error_timeout">Termux didn\'t answer within 60 s</string>
+    <string name="termux_error_not_installed">Termux isn\'t installed</string>
+    <string name="termux_error_no_permission">Strata has no RUN_COMMAND permission</string>
+    <string name="termux_error_opened">Opened in Termux</string>
+    <string name="share_web_allow_upload">Allow receiving files</string>
+    <string name="share_web_pair_code">Pairing code: %1$s</string>
+    <string name="share_web_qr_hint">Scan the code with a camera or QR app to open this page.</string>
 </resources>

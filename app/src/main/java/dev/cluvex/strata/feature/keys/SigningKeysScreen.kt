@@ -1,8 +1,6 @@
 package dev.cluvex.strata.feature.keys
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +68,7 @@ import dev.cluvex.strata.core.apk.KeystoreFile
 import dev.cluvex.strata.core.apk.KeystoreFormat
 import dev.cluvex.strata.core.apk.SavedKeys
 import dev.cluvex.strata.core.util.Formatters
+import dev.cluvex.strata.feature.picker.rememberStrataPicker
 import dev.cluvex.strata.feature.explorer.components.PasswordField
 import java.io.File
 
@@ -96,7 +95,7 @@ fun SigningKeysScreen(
     val snackbar = remember { SnackbarHostState() }
     var sheet by remember { mutableStateOf<SavedKeys.Saved?>(null) }
     var dialog by remember { mutableStateOf<KeysDialog?>(null) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importFrom(uri) }
+    val pick = rememberStrataPicker { result -> result.uri?.let { vm.importFrom(it) } }
     val showLabel = stringResource(R.string.common_show)
     BackHandler(onBack = onBack)
 
@@ -115,7 +114,7 @@ fun SigningKeysScreen(
                 title = { Text(stringResource(R.string.keys_title)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.common_back)) } },
                 actions = {
-                    IconButton(onClick = { pick.launch(arrayOf("*/*")) }) { Icon(Icons.Rounded.FileOpen, contentDescription = stringResource(R.string.keys_import_keystore)) }
+                    IconButton(onClick = { pick.open("*/*") }) { Icon(Icons.Rounded.FileOpen, contentDescription = stringResource(R.string.keys_import_keystore)) }
                     IconButton(onClick = { dialog = KeysDialog.Generate }) { Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.keys_generate_key)) }
                 },
             )

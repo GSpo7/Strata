@@ -4,8 +4,6 @@ import dev.cluvex.strata.ui.isolated
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,8 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,6 +38,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -58,6 +60,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -77,21 +80,31 @@ import dev.cluvex.strata.core.archive.ArchiveEntry
 import dev.cluvex.strata.core.archive.ArchiveManager
 import dev.cluvex.strata.core.archive.PasswordRequiredException
 import dev.cluvex.strata.core.i18n.tr
+import dev.cluvex.strata.core.model.ConflictChoice
 import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.res.ArscDocument
 import dev.cluvex.strata.feature.explorer.components.FileRow
+import dev.cluvex.strata.feature.explorer.components.ListScrollBar
 import dev.cluvex.strata.feature.explorer.components.InputDialog
 import dev.cluvex.strata.feature.explorer.components.InputSelection
 import dev.cluvex.strata.feature.explorer.components.PasswordDialog
+import dev.cluvex.strata.feature.explorer.components.TransferDialog
+import dev.cluvex.strata.feature.explorer.components.PasswordField
 import dev.cluvex.strata.feature.explorer.components.TaskOverlay
+import dev.cluvex.strata.feature.export.ExportListDialog
+import dev.cluvex.strata.feature.picker.rememberStrataPicker
+import dev.cluvex.strata.core.archive.ArchiveReader
+import dev.cluvex.strata.core.fs.LocalFileAccess
+import dev.cluvex.strata.core.root.RootManager
 import java.io.File
 import dev.cluvex.strata.ui.expressive.Art
 import dev.cluvex.strata.ui.expressive.ExpressiveEmptyState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class ArchiveActions(
     val onBack: () -> Unit,
-    val onOpenFile: (File) -> Unit,
+    val onOpenFile: (FileItem) -> Unit,
     val onSignApk: (String) -> Unit,
     val onLocate: (folder: String, reveal: String?) -> Unit,
     val onOpenArsc: (archive: String, entry: String) -> Unit,
@@ -110,30 +123,36 @@ private sealed interface ArchiveDialog {
 @Composable
 fun ArchiveScreen(
     path: String,
-    otherPaneDir: String?,
+    otherPaneDirs: List<String>,
     actions: ArchiveActions,
+    originalPath: String? = null,
+    conflictChoice: ConflictChoice = ConflictChoice.ASK,
     vm: ArchiveViewModel = viewModel(),
 ) {
-    LaunchedEffect(path) { vm.open(path) }
+    LaunchedEffect(path) { vm.open(path, originalPath) }
     LifecycleResumeEffect(path) {
         vm.checkModified()
         onPauseOrDispose { }
     }
     val s by vm.state.collectAsStateWithLifecycle()
+    var preparing by remember { mutableStateOf(false) }
+    val showLoading = s.loading || preparing
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var dialog by remember { mutableStateOf<ArchiveDialog>(ArchiveDialog.None) }
     var menu by remember { mutableStateOf(false) }
     var pendingOpen by remember { mutableStateOf<ArchiveEntry?>(null) }
+    var exportFor by remember { mutableStateOf<FileItem?>(null) }
 
     LaunchedEffect(s.message) {
         s.message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
     }
     LaunchedEffect(s.passwordNeeded) { if (s.passwordNeeded) dialog = ArchiveDialog.Password }
 
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+    val pick = rememberStrataPicker { result ->
+        val uris = result.uris
+        if (uris.isEmpty()) return@rememberStrataPicker
         scope.launch {
             val staged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val dir = File(context.cacheDir, "archive-add/${System.nanoTime()}").apply { mkdirs() }
@@ -165,17 +184,22 @@ fun ArchiveScreen(
             return
         }
         scope.launch {
+            preparing = true
             try {
-                actions.onOpenFile(vm.materialize(entry))
+                val file = vm.materialize(entry)
+                actions.onOpenFile(FileItem.of(file, LocalFileAccess))
             } catch (e: PasswordRequiredException) {
                 pendingOpen = entry
                 dialog = ArchiveDialog.Password
             } catch (e: dev.cluvex.strata.core.archive.WrongPasswordException) {
+                vm.forgetPassword()
                 pendingOpen = entry
                 dialog = ArchiveDialog.Password
                 snackbar.showSnackbar(tr(R.string.archive_wrong_password))
             } catch (e: Exception) {
                 snackbar.showSnackbar(tr(R.string.archive_couldnt_open, entry.name, e.message ?: e.javaClass.simpleName))
+            } finally {
+                preparing = false
             }
         }
     }
@@ -227,14 +251,18 @@ fun ArchiveScreen(
                             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.archive_options)) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 if (s.canUpdate) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.archive_add_files)) }, onClick = { menu = false; pick.launch(arrayOf("*/*")) })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.archive_add_files)) }, onClick = { menu = false; pick.openMultiple("*/*") })
                                 }
                                 if (s.isApk) {
                                     DropdownMenuItem(text = { Text(stringResource(R.string.common_sign_apk)) }, onClick = { menu = false; actions.onSignApk(s.path) })
                                 }
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.export_list_menu)) },
+                                    onClick = { menu = false; exportFor = FileItem.of(File(s.path)) },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.archive_show_in_files)) },
-                                    onClick = { menu = false; actions.onLocate(File(s.path).parent ?: "/", s.path) },
+                                    onClick = { menu = false; val logical = s.originalPath ?: s.path; actions.onLocate(File(logical).parent ?: "/", logical) },
                                 )
                             }
                         }
@@ -243,14 +271,47 @@ fun ArchiveScreen(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 4.dp)) {
-            InnerPath(s.name, s.dir)
-            when {
-                s.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
-                s.error != null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(s.error ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
+                if (showLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                InnerPath(s.name, s.dir, loading = showLoading)
+                when {
+                    s.error != null && !s.loading -> Column(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(s.error ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        if (s.canRepair) {
+                            Spacer(Modifier.height(16.dp))
+                            TextButton(onClick = vm::repair) { Text(stringResource(R.string.archive_repair)) }
+                        }
+                    }
+                    else -> EntryList(s, onUp = { vm.up() }, onOpen = ::open, onToggle = { vm.toggle(it.path) }, scrollBarEnabled = !showLoading)
                 }
-                else -> EntryList(s, onUp = { vm.up() }, onOpen = ::open, onToggle = { vm.toggle(it.path) })
+            }
+            if (showLoading) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.78f))
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent().changes.forEach { it.consume() }
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingIndicator()
+                }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    Column {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        InnerPath(s.name, s.dir, loading = true)
+                    }
+                }
             }
         }
     }
@@ -269,9 +330,23 @@ fun ArchiveScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { vm.dismissEncodeError(); actions.onOpenFile(err.file) }) { Text(stringResource(R.string.archive_edit_again)) }
+                TextButton(onClick = { vm.dismissEncodeError(); actions.onOpenFile(dev.cluvex.strata.core.model.FileItem.of(err.file, LocalFileAccess)) }) { Text(stringResource(R.string.archive_edit_again)) }
             },
             dismissButton = { TextButton(onClick = { vm.discardEdits(err.entry) }) { Text(stringResource(R.string.archive_discard_edits)) } },
+        )
+    }
+
+    exportFor?.let { it ->
+        ExportListDialog(
+            item = it, selection = emptyList(),
+            archive = true,
+            listDir = { null },
+            listArchive = { p ->
+                val f = File(p)
+                val acc = if (f.canRead()) LocalFileAccess else (RootManager.access() ?: LocalFileAccess)
+                ArchiveReader.list(f, access = acc)
+            },
+            onDismiss = { exportFor = null },
         )
     }
 
@@ -286,13 +361,28 @@ fun ArchiveScreen(
         )
     }
 
+    s.extractConflictPrompt?.let { prompt ->
+        TransferDialog(
+            move = false,
+            count = prompt.paths.size.takeIf { it > 0 } ?: s.totalEntries,
+            destination = prompt.destDir,
+            conflicts = prompt.conflicts,
+            onConfirm = { conflict -> vm.confirmExtractConflict(conflict) },
+            onDismiss = { vm.dismissExtractConflict() },
+        )
+    }
+
     when (val d = dialog) {
         ArchiveDialog.None -> Unit
         is ArchiveDialog.Extract -> ExtractDialog(
             archivePath = s.path,
             count = d.paths.size,
-            otherPaneDir = otherPaneDir,
-            onConfirm = { dest -> dialog = ArchiveDialog.None; vm.extract(d.paths, dest) },
+            otherPaneDirs = otherPaneDirs,
+            encrypted = s.passwordNeeded || s.wrongPassword || s.entries.any { it.encrypted },
+            onConfirm = { dest, pw ->
+                dialog = ArchiveDialog.None
+                vm.extractWithChoice(d.paths, dest, pw, conflictChoice)
+            },
             onDismiss = { dialog = ArchiveDialog.None },
         )
         is ArchiveDialog.Rename -> InputDialog(
@@ -318,9 +408,9 @@ fun ArchiveScreen(
             title = stringResource(R.string.archive_encrypted_title),
             fileName = s.name,
             wrong = s.wrongPassword,
-            onConfirm = { pw ->
+            onConfirm = { pw, remember ->
                 dialog = ArchiveDialog.None
-                vm.submitPassword(pw)
+                vm.submitPassword(pw, remember)
                 pendingOpen?.let { pendingOpen = null; open(it) }
             },
             onDismiss = {
@@ -348,27 +438,32 @@ fun ArchiveScreen(
 }
 
 @Composable
-private fun InnerPath(name: String, dir: String) {
+private fun InnerPath(name: String, dir: String, loading: Boolean = false) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Text(
-                if (dir.isEmpty()) name else dir.substringAfterLast('/'),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                "$name/" + dir,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.StartEllipsis,
-            )
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (dir.isEmpty()) name else dir.substringAfterLast('/'),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "$name/" + dir,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.StartEllipsis,
+                )
+            }
+            if (loading) {
+                CircularProgressIndicator(Modifier.padding(start = 6.dp).size(16.dp), strokeWidth = 2.dp)
+            }
         }
     }
 }
@@ -379,10 +474,12 @@ private fun EntryList(
     onUp: () -> Unit,
     onOpen: (ArchiveEntry) -> Unit,
     onToggle: (ArchiveEntry) -> Unit,
+    scrollBarEnabled: Boolean = true,
 ) {
     val listState = rememberLazyListState()
     LaunchedEffect(s.dir) { listState.scrollToItem(0) }
     val selecting = s.selected.isNotEmpty()
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().testTag("archive-list"),
@@ -403,11 +500,14 @@ private fun EntryList(
                 selected = entry.path in s.selected,
                 flashKey = 0,
                 showThumbnail = false,
+                hasApkInDir = false,
                 onClick = { if (selecting) onToggle(entry) else onOpen(entry) },
                 onLongClick = { onToggle(entry) },
                 onIconClick = { onToggle(entry) },
             )
         }
+    }
+    ListScrollBar(listState, Modifier.align(Alignment.CenterEnd), scrollBarEnabled)
     }
 }
 
@@ -441,6 +541,7 @@ private fun ArchiveEntry.toFileItem() = FileItem(
     isHidden = false,
     canRead = true,
     canWrite = false,
+    access = LocalFileAccess
 )
 
 @Composable
@@ -486,8 +587,9 @@ private fun ModifiedDialog(
 private fun ExtractDialog(
     archivePath: String,
     count: Int,
-    otherPaneDir: String?,
-    onConfirm: (String) -> Unit,
+    otherPaneDirs: List<String>,
+    encrypted: Boolean,
+    onConfirm: (String, CharArray?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val parent = File(archivePath).parent ?: "/"
@@ -495,13 +597,20 @@ private fun ExtractDialog(
     val intoNew = stringResource(R.string.archive_into_new_folder)
     val nextTo = stringResource(R.string.archive_next_to_archive)
     val otherPane = stringResource(R.string.archive_other_pane_folder)
+    val leftPane = stringResource(R.string.explorer_pane_left)
+    val rightPane = stringResource(R.string.explorer_pane_right)
     val options = buildList {
         add(intoNew to separate)
         add(nextTo to parent)
-        if (otherPaneDir != null && otherPaneDir != parent) add(otherPane to otherPaneDir)
+        val middle = otherPaneDirs.size > 1
+        otherPaneDirs.forEachIndexed { i, dir ->
+            val caption = if (middle) (if (i == 0) leftPane else rightPane) else otherPane
+            if (none { it.second == dir && it.first == caption }) add(caption to dir)
+        }
     }
     var choice by remember { mutableStateOf(0) }
     var dest by remember { mutableStateOf(options[0].second) }
+    var password by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (count == 0) stringResource(R.string.archive_extract_all) else pluralStringResource(R.plurals.archive_extract_items, count, count)) },
@@ -527,9 +636,21 @@ private fun ExtractDialog(
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
+                if (encrypted) {
+                    PasswordField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = stringResource(R.string.common_password),
+                    )
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(dest.trim()) }, enabled = dest.isNotBlank()) { Text(stringResource(R.string.archive_extract)) } },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(dest.trim(), password.takeIf { it.isNotEmpty() }?.toCharArray()) },
+                enabled = dest.isNotBlank(),
+            ) { Text(stringResource(R.string.archive_extract)) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }

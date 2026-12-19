@@ -1,5 +1,7 @@
 package dev.cluvex.strata.core.remote
 
+import android.net.Uri
+import android.provider.DocumentsContract
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.vault.Vault
@@ -48,7 +50,23 @@ object RemoteFileSystems {
         RemoteProtocol.SFTP -> SftpFileSystem(connection)
         RemoteProtocol.SMB -> SmbFileSystem(connection)
         RemoteProtocol.WEBDAV, RemoteProtocol.WEBDAVS -> WebDavFileSystem(connection)
-        RemoteProtocol.SAF -> SafFileSystem(connection, SafFileSystem.appContext ?: throw IOException(tr(R.string.remote_saf_not_here)))
+        RemoteProtocol.SAF -> localPath(connection)?.let { LocalRemoteFileSystem(it) }
+            ?: SafFileSystem(connection, SafFileSystem.appContext ?: throw IOException(tr(R.string.remote_saf_not_here)))
         RemoteProtocol.VAULT -> VaultFileSystem(Vault.store)
+    }
+
+    /**
+     * Local folders are stored as an absolute path. Connections created by the
+     * former in-app document provider are migrated from their tree URI.
+     */
+    private fun localPath(connection: RemoteConnection): String? {
+        val host = connection.host
+        if (host.startsWith("/")) return host
+        if (!host.startsWith("content://")) return null
+        val context = SafFileSystem.appContext ?: return null
+        val uri = runCatching { Uri.parse(host) }.getOrNull() ?: return null
+        if (uri.authority != context.packageName + ".documents") return null
+        return runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
+            ?.takeIf { it.startsWith("/") }
     }
 }

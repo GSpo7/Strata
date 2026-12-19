@@ -156,7 +156,14 @@ async function start() {
   show(true);
   load("/");
 }
-start();
+const pairing = new URLSearchParams(location.hash.slice(1)).get("code");
+if (pairing) {
+  $("pw").value = pairing;
+  history.replaceState(null, "", location.pathname);
+  $("loginForm").requestSubmit();
+} else {
+  start();
+}
 </script>
 </body>
 </html>

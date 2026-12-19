@@ -10,6 +10,7 @@
     <string name="common_more">More</string>
     <string name="common_rename">Rename</string>
     <string name="common_password">Password</string>
+    <string name="common_remember_password">Remember password</string>
     <string name="common_discard">Discard</string>
     <string name="common_copy">Copy</string>
     <string name="common_move">Move</string>
