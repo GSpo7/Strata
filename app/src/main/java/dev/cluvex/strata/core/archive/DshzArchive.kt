@@ -169,8 +169,9 @@ internal object DshzArchive {
             }
             Dshz.create(out, mirror.listFiles()?.toList().orEmpty(), options, null)
             val products = staging.listFiles { product -> product.isFile }?.sortedBy { it.name }.orEmpty()
+            val destParent = dest.parentFile ?: File(".")
             for (product in products) {
-                val target = if (product.name == dest.name) dest else to.child(dest.parentFile, product.name)
+                val target = if (product.name == dest.name) dest else to.child(destParent, product.name)
                 to.openOutput(target).use { output ->
                     product.inputStream().use { input -> copy(input, output) }
                 }

@@ -26,7 +26,7 @@ data class SearchUiState(
     val contentRegex: Boolean = false,
     val caseSensitive: Boolean = false,
     val includeSubdirs: Boolean = true,
-    val includeHidden: Boolean = false,
+    val includeHidden: Boolean = true,
     val typeFilter: TypeFilter = TypeFilter.ALL,
     val running: Boolean = false,
     val scanned: Int = 0,

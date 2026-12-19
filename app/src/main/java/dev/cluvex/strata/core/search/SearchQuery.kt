@@ -14,7 +14,7 @@ data class SearchQuery(
     val caseSensitive: Boolean = false,
     val includeSubdirs: Boolean = true,
     val maxDepth: Int = Int.MAX_VALUE,
-    val includeHidden: Boolean = false,
+    val includeHidden: Boolean = true,
     val onlyFiles: Boolean = false,
     val onlyDirs: Boolean = false,
     val size: SizeFilter = SizeFilter(),

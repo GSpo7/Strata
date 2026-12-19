@@ -165,7 +165,7 @@ private fun TableList(tables: List<DbTableInfo>, readOnly: Boolean, onSelect: (S
         }
         items(tables, key = { it.name }) { table ->
             ListItem(
-                headlineContent = { Text(table.name) },
+                content = { Text(table.name) },
                 supportingContent = { Text(table.sql.ifBlank { table.name }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 leadingContent = { Icon(Icons.Rounded.TableChart, contentDescription = null) },
                 modifier = Modifier.clickable { onSelect(table.name) },
