@@ -297,7 +297,7 @@ object UpdateRepository {
         }
     }
 
-    private const val PARALLEL_CONNECTIONS = 4
+    private const val PARALLEL_CONNECTIONS = 32
     private const val PARALLEL_THRESHOLD = 4L * 1024 * 1024
 
     fun isNewer(tag: String, current: String): Boolean {

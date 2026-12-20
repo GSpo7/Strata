@@ -1,7 +1,6 @@
 package dev.cluvex.strata.core.text.mtsx
 
 import java.util.regex.Pattern
-import java.util.regex.PatternSyntaxException
 
 /**
  * One text style of a syntax definition: foreground, background and the
@@ -558,9 +557,10 @@ object MtsxCompiler {
 
     private fun compilePattern(body: String, ignoreCase: Boolean): Pattern? {
         val flags = if (ignoreCase) Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE else 0
+        val pattern = normalizePattern(translateInlineFlags(body))
         return try {
-            Pattern.compile(translateInlineFlags(body), flags)
-        } catch (_: PatternSyntaxException) {
+            Pattern.compile(pattern, flags)
+        } catch (_: RuntimeException) {
             null
         }
     }
@@ -586,6 +586,84 @@ object MtsxCompiler {
             }
             if (out.isEmpty()) "" else "(?$out)"
         }
+    }
+
+    private val JAVA_PROPERTIES = mapOf(
+        "javaUnicodeIdentifierStart" to "\\p{L}\\p{Nl}",
+        "javaUnicodeIdentifierPart" to "\\p{L}\\p{Nl}\\p{Nd}\\p{Mn}\\p{Mc}\\p{Pc}\\x{200C}\\x{200D}",
+        "javaJavaIdentifierStart" to "\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}",
+        "javaJavaIdentifierPart" to "\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{Nd}\\p{Mn}\\p{Mc}\\x{200C}\\x{200D}",
+        "javaLetter" to "\\p{L}",
+        "javaLetterOrDigit" to "\\p{L}\\p{Nd}",
+        "javaDigit" to "\\p{Nd}",
+        "javaLowerCase" to "\\p{Ll}",
+        "javaUpperCase" to "\\p{Lu}",
+        "javaTitleCase" to "\\p{Lt}",
+        "javaSpaceChar" to "\\p{Z}",
+        "javaWhitespace" to "\\s",
+        "javaISOControl" to "\\x{0000}-\\x{001F}\\x{007F}-\\x{009F}",
+        "javaIdentifierIgnorable" to "\\x{0000}-\\x{0008}\\x{000E}-\\x{001B}\\x{007F}-\\x{009F}\\p{Cf}",
+    )
+
+    private fun isHex(c: Char): Boolean = c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
+
+    /**
+     * Rewrites Java-only regex constructs into their Oniguruma equivalents.
+     * Generated TextMate grammars are tokenized by Oniguruma/Joni, which
+     * rejects Java character properties such as `\p{javaUnicodeIdentifierPart}`
+     * and misparses a `\uXXXX` range endpoint next to a codepoint escape.
+     */
+    private fun normalizePattern(body: String): String {
+        val out = StringBuilder(body.length + 16)
+        var inClass = false
+        var index = 0
+        while (index < body.length) {
+            val c = body[index]
+            if (c == '\\' && index + 1 < body.length) {
+                val next = body[index + 1]
+                if (next == 'p' || next == 'P') {
+                    val close = if (index + 2 < body.length && body[index + 2] == '{') body.indexOf('}', index + 3) else -1
+                    if (close > index + 3) {
+                        val mapped = JAVA_PROPERTIES[body.substring(index + 3, close)]
+                        if (mapped != null) {
+                            if (next == 'p') {
+                                if (inClass) out.append(mapped) else out.append('[').append(mapped).append(']')
+                            } else if (!inClass) {
+                                out.append("[^").append(mapped).append(']')
+                            } else {
+                                out.append(body, index, close + 1)
+                            }
+                            index = close + 1
+                            continue
+                        }
+                    }
+                } else if (next == 'u' && index + 6 <= body.length &&
+                    body.substring(index + 2, index + 6).all(::isHex)
+                ) {
+                    out.append("\\x{").append(body, index + 2, index + 6).append('}')
+                    index += 6
+                    continue
+                } else if (next == 'U' && index + 10 <= body.length &&
+                    body.substring(index + 2, index + 10).all(::isHex)
+                ) {
+                    out.append("\\x{").append(body, index + 2, index + 10).append('}')
+                    index += 10
+                    continue
+                } else if (next == '\\') {
+                    out.append("\\\\")
+                    index += 2
+                    continue
+                }
+                out.append('\\').append(next)
+                index += 2
+                continue
+            }
+            if (c == '[' && !inClass) inClass = true
+            else if (c == ']' && inClass) inClass = false
+            out.append(c)
+            index++
+        }
+        return out.toString()
     }
 
     private fun commentRules(obj: MtsxValue.Obj, ignoreCase: Boolean): List<MtsxRule> {

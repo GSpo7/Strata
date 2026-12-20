@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.eclipse.tm4e.core.internal.oniguruma.impl.joni.JoniOnigRegExp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -111,6 +112,60 @@ class MtsxTextMateTest {
         }
         assertTrue(json.contains("\"include\":\"source.mtsx.javascript\""))
         assertTrue(json.contains("\"include\":\"source.mtsx.php_code\""))
+    }
+
+    @Test
+    fun `every translated regex compiles in oniguruma`() {
+        val dir = listOf(File("src/main/assets/mtsx"), File("app/src/main/assets/mtsx")).first { it.isDirectory }
+        val files = dir.listFiles { file -> file.name.endsWith(".mtsx") }!!.sortedBy { it.name }
+        val titleToId = HashMap<String, String>()
+        val extensionToId = HashMap<String, String>()
+        val compiled = files.mapNotNull { file ->
+            val grammar = MtsxCompiler.compile(file.readText(), false) ?: return@mapNotNull null
+            val id = MtsxTextMate.idOf(file.name)
+            titleToId.putIfAbsent(grammar.name.lowercase(), id)
+            for (extension in grammar.extensions) extensionToId.putIfAbsent(extension, id)
+            file to Pair(grammar, id)
+        }
+        var checked = 0
+        for ((file, pair) in compiled) {
+            val (grammar, id) = pair
+            val json = Json.parseToJsonElement(
+                MtsxTextMate.grammar(grammar, id) { name ->
+                    titleToId[name.lowercase()] ?: extensionToId[name.lowercase().removePrefix(".")]
+                },
+            )
+            fun walk(element: kotlinx.serialization.json.JsonElement) {
+                when (element) {
+                    is JsonObject -> for ((key, value) in element) {
+                        if (key in setOf("match", "begin", "end") && value is JsonPrimitive) {
+                            checked++
+                            try {
+                                JoniOnigRegExp(value.content)
+                            } catch (e: Throwable) {
+                                throw AssertionError("${file.name}: Oniguruma rejected ${value.content}", e)
+                            }
+                            if (key == "match") {
+                                val sample = "a A0_#{}[]()<>\"'=/\\,;:.+-*?&|!@%^~`\n\t"
+                                val matcher = java.util.regex.Pattern.compile(value.content).matcher(sample)
+                                while (matcher.find()) {
+                                    assertTrue(
+                                        "${file.name}: match rule succeeds on zero characters: ${value.content}",
+                                        matcher.start() != matcher.end(),
+                                    )
+                                }
+                            }
+                        } else {
+                            walk(value)
+                        }
+                    }
+                    is JsonArray -> element.forEach(::walk)
+                    else -> Unit
+                }
+            }
+            walk(json)
+        }
+        assertTrue("only $checked regexes checked", checked > 1000)
     }
 
     @Test

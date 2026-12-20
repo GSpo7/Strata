@@ -78,6 +78,7 @@ object MtsxTextMate {
         if (rule.fail) return null
         val match = rule.match
         if (match != null) {
+            if (canMatchEmpty(match.pattern())) return null
             return buildJsonObject {
                 put("match", expression(match.pattern(), rule.ignoreCase))
                 val name = scopeOf(rule.style ?: rule.groupStyles[0], id)
@@ -110,6 +111,22 @@ object MtsxTextMate {
             }
             if (nested.isNotEmpty()) put("patterns", JsonArray(nested))
         }
+    }
+
+    /**
+     * TextMate tokenizers advance by consuming matches; a match rule that can
+     * succeed on zero characters stalls the whole line (MT tolerates them).
+     * Rules that only assert a position are dropped here.
+     */
+    private fun canMatchEmpty(pattern: String): Boolean {
+        val compiled = runCatching { java.util.regex.Pattern.compile(pattern) }.getOrNull() ?: return false
+        for (sample in listOf("", "a A0_#{}[]()<>\"'=/\\,;:.+-*?&|!@%^~`\n\t")) {
+            val matcher = compiled.matcher(sample)
+            while (matcher.find()) {
+                if (matcher.start() == matcher.end()) return true
+            }
+        }
+        return false
     }
 
     private fun captures(styles: Map<Int, String>, id: String): JsonObject? {

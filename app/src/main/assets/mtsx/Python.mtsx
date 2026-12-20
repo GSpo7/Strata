@@ -365,7 +365,7 @@
         }
 
         "#definition.members.python": {
-            match: "(?<=\\b(async\\s)?def)\\s*" + include("alpha") + "\\s*(?=\\()"
+            match: "(?:(?<=\\bdef)|(?<=\\basync\\sdef))\\s*" + include("alpha") + "\\s*(?=\\()"
             0: "function"
         }
 

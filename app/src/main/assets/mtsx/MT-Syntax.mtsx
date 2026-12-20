@@ -62,7 +62,7 @@
                 {match: /\\\//, 0: "strEscape"}
             ]
         }
-        {match: /(?<=:\s{0,10})#[0-9A-Z_]+#/, 0: "constant"} // built-in
+        {match: /:\s{0,10}(#[0-9A-Z_]+#)/, 1: "constant"} // built-in
         {match: /(?i)(#([A-F0-9]{3,8}|NULL)(?:[#$]([A-F0-9]{3,8}|NULL))?\b)(?:\s*,?\s*(#([A-F0-9]{3,8}|NULL)(?:[#$]([A-F0-9]{3,8}|NULL))?\b))?/,
                 1: "parseColor(2,3,HEX,colorBaseLight)"
                 4: "parseColor(5,6,HEX,colorBaseDark)"

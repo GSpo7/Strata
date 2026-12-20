@@ -30,13 +30,8 @@
         ]
         // 先消费属性名，防止保留字属性触发正则或模块规则；排除展开运算符。
         "propertyAccess": {
-            group: linkAll
-            style: "default"
-            contains: [
-                {match: /(?:(?<!\.)|(?<=[0-9]\.))\.(?!\.)/}
-                {include: "triviaMatcher"}
-                {match: /#?/ + include("identifier")}
-            ]
+            match: /(?:(?<!\.)|(?<=[0-9]\.))\.(?!\.)/ + include("trivia") + /#?/ + include("identifier")
+            0: "default"
         }
         "escapedChar": [
             {match: /\\(?:\r\n|[\r\n\u2028\u2029])/, 0: "strEscape"}
@@ -127,18 +122,9 @@
                 style: "default"
                 contains: [
                     {include: "comments"}
-                    // link 允许无别名成员；原名和别名均可叫 as，只有中间一项是关键字。
-                    {
-                        group: link
-                        style: "default"
-                        contains: [
-                            {include: "moduleName"}
-                            {include: "triviaMatcher"}
-                            {match: /as(?!/ + include("identifierPart") + /|\\)/, 0: "keyword"}
-                            {include: "triviaMatcher"}
-                            {include: "moduleName"}
-                        ]
-                    }
+                    // 原名和别名均可叫 as，只有中间一项是关键字。
+                    {match: /(?<!/ + include("identifierPart") + /)as(?!/ + include("identifierPart") + /|\\)/, 0: "keyword"}
+                    {include: "moduleName"}
                 ]
             }
             {

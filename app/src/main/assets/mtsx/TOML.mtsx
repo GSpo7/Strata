@@ -8,7 +8,7 @@
     comment: {startsWith: "#"}
 
     defines: [
-        "bg": /(?<=\n|^)/
+        "bg": /^/
         "HEXDIG": /[\da-fA-F]/
         "ws": /(?:[ \t]*)/
         "escaped": /(?:\\(?:["\\bfnrt]|u/+include("HEXDIG")+/{4}|U/+include("HEXDIG")+/{8})|(\\.))/ // (error)
@@ -16,7 +16,7 @@
         "unquoted-key": /(?:[A-Za-z0-9\-_]+)/
         "simple-key": /(?:/+include("unquoted-key")+/|/+include("quoted-key")+/)/ // (strEscape,error)
         "key": /(?:/+include("simple-key")+/(?:/+include("ws")+/(\.)/+include("ws")+include("simple-key")+/)*)/ // (strEscape,error,default,strEscape,error)
-        "nonkey": /(?<!\.\s?\s?\s?)/
+        "nonkey": /(?<!\.)(?<!\.\s)(?<!\.\s\s)(?<!\.\s\s\s)/
         "tododot": /(?:(?:\./+include("ws")+/)?)/
     ]
 
