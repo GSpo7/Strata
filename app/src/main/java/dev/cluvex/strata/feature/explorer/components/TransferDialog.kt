@@ -116,8 +116,8 @@ fun DropActionDialog(
         },
         confirmButton = {
             Row {
-                TextButton(onClick = { onChoose(false) }) { Text(stringResource(R.string.common_copy)) }
                 TextButton(onClick = { onChoose(true) }) { Text(stringResource(R.string.common_move)) }
+                TextButton(onClick = { onChoose(false) }) { Text(stringResource(R.string.common_copy)) }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
