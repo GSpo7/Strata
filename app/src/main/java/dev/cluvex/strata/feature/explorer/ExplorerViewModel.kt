@@ -58,6 +58,7 @@ import dev.cluvex.strata.core.fs.MountEntry
 import dev.cluvex.strata.core.fs.LocalFileAccess
 import dev.cluvex.strata.core.fs.OpProgress
 import dev.cluvex.strata.core.model.ConflictChoice
+import dev.cluvex.strata.core.model.DropAction
 import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.model.PaneMode
 import dev.cluvex.strata.core.model.visibleIn
@@ -763,7 +764,7 @@ class ExplorerViewModel(
     fun confirmTransfer(conflict: Conflict) {
         val prompt = _state.value.transferPrompt ?: return
         _state.update { it.copy(transferPrompt = null) }
-        prompt.drop?.let { return moveDropped(it.pane, it.items, it.destination, conflict) }
+        prompt.drop?.let { return landDropped(it.pane, it.items, it.destination, prompt.move, conflict) }
         val pane = prompt.pastePane
         if (pane != null) pasteWith(pane, conflict) else transferToOther(prompt.move, conflict, prompt.targetPane)
     }
@@ -774,41 +775,62 @@ class ExplorerViewModel(
             return
         }
         if (DropRules.verdict(items.map { it.path }, destination) != DropVerdict.MOVE) return
-        conflictPolicy()?.let { return moveDropped(fromPane, items, destination, it) }
+        when (_state.value.settings.behavior.dropAction) {
+            DropAction.ASK -> _state.update { it.copy(dropPrompt = DropRequest(fromPane, items, destination)) }
+            DropAction.MOVE -> transferDropped(fromPane, items, destination, move = true)
+            DropAction.COPY -> transferDropped(fromPane, items, destination, move = false)
+        }
+    }
+
+    fun confirmDrop(move: Boolean) {
+        val drop = _state.value.dropPrompt ?: return
+        _state.update { it.copy(dropPrompt = null) }
+        transferDropped(drop.pane, drop.items, drop.destination, move)
+    }
+
+    fun cancelDrop() = _state.update { it.copy(dropPrompt = null) }
+
+    private fun transferDropped(fromPane: Pane, items: List<FileItem>, destination: String, move: Boolean) {
+        conflictPolicy()?.let { return landDropped(fromPane, items, destination, move, it) }
         viewModelScope.launch {
             val viaRoot = viaRootFor(destination) || _state.value.pane(fromPane).viaRoot
             val conflicts = conflictsAt(destination, viaRoot, items.map { it.name })
             if (conflicts.isEmpty()) {
-                moveDropped(fromPane, items, destination, Conflict.KEEP_BOTH)
+                landDropped(fromPane, items, destination, move, Conflict.KEEP_BOTH)
             } else {
                 UiSounds.play(UiSound.ATTENTION)
                 _state.update {
-                    it.copy(transferPrompt = TransferPrompt(true, items.size, destination, conflicts, drop = DropRequest(fromPane, items, destination)))
+                    it.copy(transferPrompt = TransferPrompt(move, items.size, destination, conflicts, drop = DropRequest(fromPane, items, destination)))
                 }
             }
         }
     }
 
-    private fun moveDropped(fromPane: Pane, items: List<FileItem>, destination: String, conflict: Conflict) {
+    private fun landDropped(fromPane: Pane, items: List<FileItem>, destination: String, move: Boolean, conflict: Conflict) {
         val src = _state.value.pane(fromPane)
         val sourceDir = items.first().parentPath ?: src.path
+        val title = tr(if (move) R.string.explorer_task_moving else R.string.explorer_task_copying)
         if (RemoteUri.isRemote(sourceDir) || RemoteUri.isRemote(destination)) {
-            runTask(tr(R.string.explorer_task_moving), {
-                RemoteTransfers.transfer(items, Place.of(destination), true, conflict, sessions, transferTemp())
+            runTask(title, {
+                RemoteTransfers.transfer(items, Place.of(destination), move, conflict, sessions, transferTemp())
             }, sound = UiSound.LAND) { done ->
                 clearSelection(fromPane)
                 refreshAllRevealing(destination, done.created)
             }
             return
         }
-        runTask(tr(R.string.explorer_task_moving), {
-            val from = access(sourceDir, write = true, viaRoot = src.viaRoot)
+        runTask(title, {
+            val from = access(sourceDir, write = move, viaRoot = src.viaRoot)
             val to = access(destination, write = true, viaRoot = viaRootFor(destination) || src.viaRoot)
-            FileOperations.move(items, destination, conflict, from, to)
+            if (move) {
+                FileOperations.move(items, destination, conflict, from, to)
+            } else {
+                FileOperations.copy(items, destination, conflict, from, to, keepTime)
+            }
         }, sound = UiSound.LAND) { done ->
             clearSelection(fromPane)
             refreshAllRevealing(destination, done.created)
-            if (done.created.isNotEmpty()) {
+            if (move && done.created.isNotEmpty()) {
                 val name = File(destination).name.ifEmpty { destination }
                 val count = done.created.size
                 val message = if (count == 1) {

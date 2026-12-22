@@ -25,6 +25,7 @@ import dev.cluvex.strata.core.model.BehaviorPrefs
 import dev.cluvex.strata.core.model.ConflictChoice
 import dev.cluvex.strata.core.model.DrawerBoxEntry
 import dev.cluvex.strata.core.model.DrawerComponent
+import dev.cluvex.strata.core.model.DropAction
 import dev.cluvex.strata.core.model.ContrastLevel
 import dev.cluvex.strata.core.model.CornerStyle
 import dev.cluvex.strata.core.model.DateStyle
@@ -177,6 +178,9 @@ class SettingsRepository(private val context: Context) {
         val MIDDLE_PATH = stringPreferencesKey("middle_path")
         val DOUBLE_BACK = booleanPreferencesKey("double_back_exit")
         val ICON_SELECTS = booleanPreferencesKey("icon_tap_selects")
+        val DRAG_AND_DROP = booleanPreferencesKey("drag_and_drop")
+        val DRAG_SELECTED_ONLY = booleanPreferencesKey("drag_selected_only")
+        val DROP_ACTION = stringPreferencesKey("drop_action")
         val KEEP_SCREEN_TASKS = booleanPreferencesKey("keep_screen_on_tasks")
         val CONFLICT = stringPreferencesKey("conflict_choice")
         val BACKUP_ENABLED = booleanPreferencesKey("backup_enabled")
@@ -251,7 +255,7 @@ class SettingsRepository(private val context: Context) {
 
         val BOOLEANS = listOf(
             SORT_DESC, DIRS_FIRST, SHOW_HIDDEN, DYNAMIC, PURE_BLACK, COLORFUL_ICONS, HAPTICS, SOUNDS, SOUNDS_IN_SILENT, THUMBNAILS, APK_ICONS, SHOW_DATE,
-            SHOW_SIZE, USE_24H, WRAP_NAMES, SHOW_EXTENSIONS, DOUBLE_BACK, ICON_SELECTS, KEEP_SCREEN_TASKS, KEEP_MTIME, SECURE_SCREEN,
+            SHOW_SIZE, USE_24H, WRAP_NAMES, SHOW_EXTENSIONS, DOUBLE_BACK, ICON_SELECTS, DRAG_AND_DROP, DRAG_SELECTED_ONLY, KEEP_SCREEN_TASKS, KEEP_MTIME, SECURE_SCREEN,
             DUAL_PANE, TRASH_DEFAULT, ROOT_ACCESS, SHIZUKU_ACCESS, DHIZUKU_ACCESS, VERIFY_BEFORE_INSTALL, INSTALL_WITH_ROOT, INSTALL_WITH_SHIZUKU, INSTALL_WITH_DHIZUKU, EDITOR_WRAP, BACKUP_ENABLED, BACKUP_TIMESTAMPED, BACKUP_BOOKMARKS, BACKUP_COMMAND_FAVORITES,
             EDITOR_LINE_NUMBERS, EDITOR_WHITESPACE, EDITOR_SYMBOL_BAR, EDITOR_AUTO_INDENT, EDITOR_AUTO_PAIRS, EDITOR_HIGHLIGHT_LINE,
             EDITOR_HIGHLIGHT_BRACKETS, EDITOR_PINCH_ZOOM, EDITOR_STICKY_SCROLL, EDITOR_INDENT_GUIDES, EDITOR_PIN_LINE_NUMBERS,
@@ -262,7 +266,7 @@ class SettingsRepository(private val context: Context) {
         val FLOATS = listOf(TEXT_SCALE, EDITOR_TEXT_SIZE)
         val STRINGS = listOf(
             SORT_BY, FOLDER_SORTS, THEME_MODE, THEME_STYLE, CONTRAST, CORNERS, ICON_SHAPE, MOTION, VIEW_MODE, DATE_STYLE, SIZE_UNITS,
-            START_FOLDER, START_PATH, LEFT_START, LEFT_PATH, RIGHT_START, RIGHT_PATH, MIDDLE_START, MIDDLE_PATH, CONFLICT, UI_DENSITY, OPEN_DEFAULTS, EDITOR_THEME, APK_EXTRACT_DIR, APK_NAME_PATTERN,
+            START_FOLDER, START_PATH, LEFT_START, LEFT_PATH, RIGHT_START, RIGHT_PATH, MIDDLE_START, MIDDLE_PATH, CONFLICT, DROP_ACTION, UI_DENSITY, OPEN_DEFAULTS, EDITOR_THEME, APK_EXTRACT_DIR, APK_NAME_PATTERN,
             RENAME_HISTORY, RECENT_COLORS, PLUGIN_PINS, LAST_LEFT, LAST_RIGHT, LAST_MIDDLE, PANE_MODE, RUN_COMMANDS, READER_THEME, READER_SPOTS, READER_MARKS,
             ACTION_LAYOUT, LOCK_DELAY, VAULT_LOCK_DELAY, CONTROL_BACKEND, CONTROL_BACKENDS, INSTALL_PRIORITY, DRAWER_BOX, THIRD_PARTY_INSTALLER_PACKAGE,
             UPDATE_CHECK_MIRROR_URL, UPDATE_CHECK_MIRRORS, UPDATE_DOWNLOAD_MIRROR_URL, UPDATE_DOWNLOAD_MIRRORS,
@@ -675,6 +679,9 @@ class SettingsRepository(private val context: Context) {
             middlePath = p[Keys.MIDDLE_PATH] ?: "",
             doubleBackToExit = p[Keys.DOUBLE_BACK] ?: true,
             iconTapSelects = p[Keys.ICON_SELECTS] ?: true,
+            dragAndDrop = p[Keys.DRAG_AND_DROP] ?: true,
+            dragSelectedOnly = p[Keys.DRAG_SELECTED_ONLY] ?: false,
+            dropAction = enumOf(p[Keys.DROP_ACTION], DropAction.MOVE),
             keepScreenOnTasks = p[Keys.KEEP_SCREEN_TASKS] ?: false,
         )
 
@@ -689,6 +696,9 @@ class SettingsRepository(private val context: Context) {
             p[Keys.MIDDLE_PATH] = b.middlePath.trim()
             p[Keys.DOUBLE_BACK] = b.doubleBackToExit
             p[Keys.ICON_SELECTS] = b.iconTapSelects
+            p[Keys.DRAG_AND_DROP] = b.dragAndDrop
+            p[Keys.DRAG_SELECTED_ONLY] = b.dragSelectedOnly
+            p[Keys.DROP_ACTION] = b.dropAction.name
             p[Keys.KEEP_SCREEN_TASKS] = b.keepScreenOnTasks
         }
 

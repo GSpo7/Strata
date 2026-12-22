@@ -419,7 +419,7 @@ fun <T> SettingsGroupScope.pick(
     detail: ((T) -> String?)? = null,
 ) = item { shapes ->
     var open by remember { mutableStateOf(false) }
-    PickItem(title, label(selected), icon, tint, enabled, shapes) { open = true }
+    PickItem(title, label(selected), icon, tint, enabled, shapes) { if (enabled) open = true }
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },

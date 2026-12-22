@@ -133,6 +133,7 @@ data class ExplorerUiState(
     val renameHistory: List<RenameRule> = emptyList(),
     val passwordPrompt: PasswordPrompt? = null,
     val transferPrompt: TransferPrompt? = null,
+    val dropPrompt: DropRequest? = null,
     val renamePrompt: RenamePrompt? = null,
     val storages: List<RemoteConnection> = emptyList(),
     val remoteEdits: List<RemoteEdit> = emptyList(),

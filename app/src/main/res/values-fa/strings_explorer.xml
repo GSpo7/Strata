@@ -248,6 +248,11 @@
     <string name="explorer_conflict_one">\u200F«\u2068%1$s\u2069» از قبل در مقصد وجود دارد.</string>
     <string name="explorer_conflict_many">\u200F%1$d مورد از %2$d مورد از قبل در مقصد وجود دارد:</string>
     <string name="explorer_conflict_question">چه کاری انجام شود؟</string>
+    <string name="explorer_drop_title">انتقال یا کپی؟</string>
+    <plurals name="explorer_drop_message">
+        <item quantity="one">\u200F%d مورد رها شد روی:</item>
+        <item quantity="other">\u200F%d مورد رها شد روی:</item>
+    </plurals>
     <string name="explorer_conflict_keep_both">نگه داشتن هر دو (تغییر نام مورد جدید)</string>
     <string name="explorer_conflict_replace">جایگزینی (پوشه‌ها ادغام می‌شوند)</string>
     <string name="explorer_checksums">چک‌سام‌ها</string>

@@ -67,6 +67,8 @@
     <string name="settings_kw_two_panes">دو پنل دوپنلی تقسیم</string>
     <string name="settings_kw_double_back">بازگشت خروج</string>
     <string name="settings_kw_icon_tap">انتخاب نماد</string>
+    <string name="settings_kw_drag_drop">کشیدن رها کردن نگه داشتن لمس طولانی اشاره</string>
+    <string name="settings_kw_drop_action">کشیدن رها کردن کپی انتقال پرسیدن</string>
     <string name="settings_kw_screen_on_tasks">بیدار روشن کپی انتقال</string>
     <string name="settings_kw_conflict">بازنویسی جایگزینی رد نگهداشتن هردو جایگذاری تداخل</string>
     <string name="settings_kw_keep_mtime">زمان تاریخ تغییر کپی</string>
@@ -231,6 +233,16 @@
     <string name="settings_double_back_summary">تا یک بار زدن اتفاقی «بازگشت» Strata را نبندد</string>
     <string name="settings_icon_tap">انتخاب با لمس نماد</string>
     <string name="settings_icon_tap_summary">لمس نماد فایل آن را انتخاب میکند و لمس نامش آن را باز میکند</string>
+    <string name="settings_group_drag_drop">کشیدن و رها کردن</string>
+    <string name="settings_drag_drop">نگه داشتن و کشیدن فایل‌ها</string>
+    <string name="settings_drag_drop_summary">فایل یا پوشه را نگه دارید، سپس آن را روی یک پوشه یا قاب دیگر بکشید</string>
+    <string name="settings_drag_selected_only">فقط موارد انتخاب‌شده کشیده شوند</string>
+    <string name="settings_drag_selected_only_summary">موارد انتخاب‌نشده کشیده نمی‌شوند تا هیچ لمس طولانی‌ای چیزی را اشتباهی جابه‌جا نکند</string>
+    <string name="settings_drop_action">هنگام رها کردن موارد</string>
+    <string name="settings_drop_action_ask_detail">پس از هر رها کردن «انتقال» یا «کپی» را انتخاب کنید</string>
+    <string name="settings_drop_action_move_detail">موارد از پوشهٔ اصلی خود خارج می‌شوند</string>
+    <string name="settings_drop_action_copy_detail">نسخه‌های اصلی سر جای خود می‌مانند</string>
+    <string name="settings_drag_drop_footer">برای همهٔ رها کردن‌ها اعمال می‌شود، در همان قاب یا بین قاب‌ها.</string>
     <string name="settings_group_working">هنگام کار</string>
     <string name="settings_screen_on_tasks">روشن ماندن صفحه هنگام انجام کارها</string>
     <string name="settings_screen_on_tasks_summary">تا وقتی فایلها کپی، منتقل یا فشرده میشوند، صفحه خاموش نمیشود</string>

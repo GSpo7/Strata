@@ -236,6 +236,10 @@
     <string name="explorer_conflict_one">目标位置已存在“%1$s”。</string>
     <string name="explorer_conflict_many">%2$d 项中有 %1$d 项已存在于目标位置：</string>
     <string name="explorer_conflict_question">要如何处理？</string>
+    <string name="explorer_drop_title">移动还是复制？</string>
+    <plurals name="explorer_drop_message">
+        <item quantity="other">%d 项已放到：</item>
+    </plurals>
     <string name="explorer_conflict_keep_both">保留两者（重命名新项）</string>
     <string name="explorer_conflict_replace">替换（文件夹将合并）</string>
     <string name="explorer_checksums">校验值</string>

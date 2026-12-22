@@ -236,6 +236,10 @@
     <string name="explorer_conflict_one">\"%1$s\" は移動先に既に存在します。</string>
     <string name="explorer_conflict_many">%2$d 個中 %1$d 個の項目が移動先に既に存在します:</string>
     <string name="explorer_conflict_question">どうしますか？</string>
+    <string name="explorer_drop_title">移動しますか、コピーしますか？</string>
+    <plurals name="explorer_drop_message">
+        <item quantity="other">%d 個の項目をドロップした場所:</item>
+    </plurals>
     <string name="explorer_conflict_keep_both">両方保持 (新しい方の名前を変更)</string>
     <string name="explorer_conflict_replace">置き換え (フォルダーは統合されます)</string>
     <string name="explorer_checksums">チェックサム</string>

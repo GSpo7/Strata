@@ -141,6 +141,7 @@ import dev.cluvex.strata.feature.explorer.components.SortSheet
 import dev.cluvex.strata.feature.explorer.components.SplitDialog
 import dev.cluvex.strata.feature.explorer.components.TaskOverlay
 import dev.cluvex.strata.feature.explorer.components.TransferDialog
+import dev.cluvex.strata.feature.explorer.components.DropActionDialog
 import dev.cluvex.strata.feature.explorer.components.RenameConflictDialog
 import dev.cluvex.strata.feature.props.PropertiesSheet
 import dev.cluvex.strata.feature.remote.HostKeyChangedDialog
@@ -944,6 +945,15 @@ fun ExplorerScreen(
             targetName = prompt.targetName,
             onConfirm = { mode -> vm.confirmRename(mode) },
             onDismiss = { vm.cancelRename() },
+        )
+    }
+
+    ui.dropPrompt?.let { drop ->
+        DropActionDialog(
+            count = drop.items.size,
+            destination = ui.displayPath(drop.destination),
+            onChoose = { move -> vm.confirmDrop(move) },
+            onDismiss = { vm.cancelDrop() },
         )
     }
 

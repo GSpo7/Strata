@@ -67,6 +67,8 @@
     <string name="settings_kw_two_panes">双窗格 分屏</string>
     <string name="settings_kw_double_back">返回 退出</string>
     <string name="settings_kw_icon_tap">选择 图标</string>
+    <string name="settings_kw_drag_drop">拖动 拖放 长按 手势</string>
+    <string name="settings_kw_drop_action">拖放 复制 移动 询问</string>
     <string name="settings_kw_screen_on_tasks">常亮 复制 移动</string>
     <string name="settings_kw_conflict">覆盖 替换 跳过 保留 粘贴 冲突</string>
     <string name="settings_kw_keep_mtime">时间戳 日期 复制 修改时间</string>
@@ -231,6 +233,16 @@
     <string name="settings_double_back_summary">避免误按一次返回键就关闭 Strata</string>
     <string name="settings_icon_tap">点按图标进行选择</string>
     <string name="settings_icon_tap_summary">点按文件图标会选中它；点按名称会打开它</string>
+    <string name="settings_group_drag_drop">拖放</string>
+    <string name="settings_drag_drop">长按拖动文件</string>
+    <string name="settings_drag_drop_summary">长按文件或文件夹，然后将其拖到文件夹或其他窗格上</string>
+    <string name="settings_drag_selected_only">仅拖动已选项目</string>
+    <string name="settings_drag_selected_only_summary">未选中的项目无法拖动，长按不会误移动任何内容</string>
+    <string name="settings_drop_action">放下项目时</string>
+    <string name="settings_drop_action_ask_detail">每次放下后选择移动或复制</string>
+    <string name="settings_drop_action_move_detail">项目会离开原文件夹</string>
+    <string name="settings_drop_action_copy_detail">原件保留在原位</string>
+    <string name="settings_drag_drop_footer">适用于所有放下操作，无论是在同一窗格内还是窗格之间。</string>
     <string name="settings_group_working">工作时</string>
     <string name="settings_screen_on_tasks">任务进行时保持屏幕常亮</string>
     <string name="settings_screen_on_tasks_summary">复制、移动或打包文件时屏幕保持唤醒</string>

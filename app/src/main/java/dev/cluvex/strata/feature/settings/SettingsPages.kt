@@ -76,6 +76,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.WrapText
@@ -99,6 +100,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Numbers
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
@@ -157,6 +159,7 @@ import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.i18n.trPlural
 import dev.cluvex.strata.core.model.ConflictChoice
 import dev.cluvex.strata.core.model.DateStyle
+import dev.cluvex.strata.core.model.DropAction
 import dev.cluvex.strata.core.model.NameMode
 import dev.cluvex.strata.core.model.ReaderTheme
 import dev.cluvex.strata.core.model.SizeUnits
@@ -285,6 +288,39 @@ fun BehaviorPage(settings: StrataSettings, act: SettingsActions, activeFolder: S
         SettingsGroup(stringResource(R.string.settings_group_gestures)) {
             switch(tr(R.string.settings_double_back), b.doubleBackToExit, { v -> act.behavior { it.copy(doubleBackToExit = v) } }, summary = tr(R.string.settings_double_back_summary), icon = Icons.AutoMirrored.Rounded.ExitToApp)
             switch(tr(R.string.settings_icon_tap), b.iconTapSelects, { v -> act.behavior { it.copy(iconTapSelects = v) } }, summary = tr(R.string.settings_icon_tap_summary), icon = Icons.Rounded.SelectAll)
+        }
+        SettingsGroup(stringResource(R.string.settings_group_drag_drop), footer = stringResource(R.string.settings_drag_drop_footer)) {
+            switch(
+                tr(R.string.settings_drag_drop),
+                b.dragAndDrop,
+                { v -> act.behavior { it.copy(dragAndDrop = v) } },
+                summary = tr(R.string.settings_drag_drop_summary),
+                icon = Icons.Rounded.OpenWith,
+            )
+            switch(
+                tr(R.string.settings_drag_selected_only),
+                b.dragSelectedOnly,
+                { v -> act.behavior { it.copy(dragSelectedOnly = v) } },
+                summary = tr(R.string.settings_drag_selected_only_summary),
+                icon = Icons.Rounded.CheckCircle,
+                enabled = b.dragAndDrop,
+            )
+            pick(
+                tr(R.string.settings_drop_action),
+                DropAction.entries,
+                b.dropAction,
+                { tr(it.label) },
+                { a -> act.behavior { it.copy(dropAction = a) } },
+                icon = Icons.AutoMirrored.Rounded.DriveFileMove,
+                enabled = b.dragAndDrop,
+                detail = {
+                    when (it) {
+                        DropAction.ASK -> tr(R.string.settings_drop_action_ask_detail)
+                        DropAction.MOVE -> tr(R.string.settings_drop_action_move_detail)
+                        DropAction.COPY -> tr(R.string.settings_drop_action_copy_detail)
+                    }
+                },
+            )
         }
         SettingsGroup(stringResource(R.string.settings_group_working)) {
             switch(

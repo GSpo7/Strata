@@ -68,6 +68,8 @@
     <string name="settings_kw_two_panes">dual pane split 2 ペイン 分割</string>
     <string name="settings_kw_double_back">back exit 戻る 終了</string>
     <string name="settings_kw_icon_tap">selection select アイコン タップ 選択</string>
+    <string name="settings_kw_drag_drop">drag drop hold long press gesture ドラッグ ドロップ 長押し ジェスチャー</string>
+    <string name="settings_kw_drop_action">drag drop copy move ask ドラッグ ドロップ コピー 移動 確認</string>
     <string name="settings_kw_screen_on_tasks">awake copy move 画面オン コピー 移動</string>
     <string name="settings_kw_conflict">overwrite replace skip keep both paste 名前の衝突 上書き</string>
     <string name="settings_kw_keep_mtime">timestamps date copy 更新日時 保持</string>
@@ -232,6 +234,16 @@
     <string name="settings_double_back_summary">誤って 1 回戻るを押しても Strata が閉じません</string>
     <string name="settings_icon_tap">アイコンをタップして選択</string>
     <string name="settings_icon_tap_summary">ファイルのアイコンをタップすると選択され、名前をタップすると開きます</string>
+    <string name="settings_group_drag_drop">ドラッグ＆ドロップ</string>
+    <string name="settings_drag_drop">長押ししてファイルをドラッグ</string>
+    <string name="settings_drag_drop_summary">ファイルやフォルダーを長押しし、フォルダーや別のペインにドラッグします</string>
+    <string name="settings_drag_selected_only">選択した項目のみドラッグ</string>
+    <string name="settings_drag_selected_only_summary">選択していない項目はドラッグできないため、長押しで誤って移動することがありません</string>
+    <string name="settings_drop_action">ドロップしたとき</string>
+    <string name="settings_drop_action_ask_detail">ドロップするたびに移動かコピーかを選びます</string>
+    <string name="settings_drop_action_move_detail">項目は元のフォルダーから移動します</string>
+    <string name="settings_drop_action_copy_detail">元の項目はそのまま残ります</string>
+    <string name="settings_drag_drop_footer">同じペイン内でもペイン間でも、すべてのドロップに適用されます。</string>
     <string name="settings_group_working">処理中</string>
     <string name="settings_screen_on_tasks">処理中は画面をオンのままにする</string>
     <string name="settings_screen_on_tasks_summary">ファイルのコピー、移動、圧縮中は画面がスリープしません</string>

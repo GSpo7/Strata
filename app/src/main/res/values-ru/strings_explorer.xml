@@ -272,6 +272,13 @@
     <string name="explorer_conflict_one">«%1$s» уже есть в папке назначения.</string>
     <string name="explorer_conflict_many">%1$d из %2$d уже есть в папке назначения:</string>
     <string name="explorer_conflict_question">Что сделать?</string>
+    <string name="explorer_drop_title">Переместить или копировать?</string>
+    <plurals name="explorer_drop_message">
+        <item quantity="one">%d элемент перетащен в:</item>
+        <item quantity="few">%d элемента перетащены в:</item>
+        <item quantity="many">%d элементов перетащено в:</item>
+        <item quantity="other">%d элемента перетащены в:</item>
+    </plurals>
     <string name="explorer_conflict_keep_both">Оставить оба (переименовать новый)</string>
     <string name="explorer_conflict_replace">Заменить (папки объединяются)</string>
     <string name="explorer_checksums">Контрольные суммы</string>

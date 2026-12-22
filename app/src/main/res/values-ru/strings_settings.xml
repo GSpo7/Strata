@@ -67,6 +67,8 @@
     <string name="settings_kw_two_panes">две панели двухпанельный разделить</string>
     <string name="settings_kw_double_back">назад выход</string>
     <string name="settings_kw_icon_tap">выделение выбрать значок</string>
+    <string name="settings_kw_drag_drop">перетаскивание удержание долгое нажатие жест</string>
+    <string name="settings_kw_drop_action">перетаскивание копирование перемещение спрашивать</string>
     <string name="settings_kw_screen_on_tasks">экран не гаснет копирование перемещение</string>
     <string name="settings_kw_conflict">перезаписать заменить пропустить оставить оба вставка конфликт</string>
     <string name="settings_kw_keep_mtime">время изменения дата копирование</string>
@@ -231,6 +233,16 @@
     <string name="settings_double_back_summary">Чтобы случайное нажатие «Назад» не закрывало Strata</string>
     <string name="settings_icon_tap">Выделение нажатием на значок</string>
     <string name="settings_icon_tap_summary">Нажатие на значок файла выделяет его, нажатие на имя — открывает</string>
+    <string name="settings_group_drag_drop">Перетаскивание</string>
+    <string name="settings_drag_drop">Перетаскивание удержанием</string>
+    <string name="settings_drag_drop_summary">Удерживайте файл или папку, затем перетащите на папку или другую панель</string>
+    <string name="settings_drag_selected_only">Перетаскивать только выделенное</string>
+    <string name="settings_drag_selected_only_summary">Невыделенные элементы нельзя перетащить, поэтому долгое нажатие ничего не переместит случайно</string>
+    <string name="settings_drop_action">Когда элементы отпущены</string>
+    <string name="settings_drop_action_ask_detail">Выбирать «Переместить» или «Копировать» после каждого перетаскивания</string>
+    <string name="settings_drop_action_move_detail">Элементы покидают исходную папку</string>
+    <string name="settings_drop_action_copy_detail">Оригиналы остаются на месте</string>
+    <string name="settings_drag_drop_footer">Действует для любого перетаскивания — внутри панели или между панелями.</string>
     <string name="settings_group_working">Во время работы</string>
     <string name="settings_screen_on_tasks">Не выключать экран во время задач</string>
     <string name="settings_screen_on_tasks_summary">Экран не гаснет, пока файлы копируются, перемещаются или упаковываются</string>
