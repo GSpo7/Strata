@@ -290,4 +290,26 @@
     <string name="explorer_tree_provider_title">Notice</string>
     <string name="explorer_tree_provider_body">Temporarily unable to access storage provided by "%1$s". The app may not be running. Start it?</string>
     <string name="explorer_tree_provider_start">Start app</string>
+    <string name="explorer_bookmark_select">Select</string>
+    <string name="explorer_bookmark_file">File</string>
+    <string name="explorer_bookmark_directory">Folder</string>
+    <string name="explorer_drop_choice_title">Drop files</string>
+    <string name="explorer_drop_choice_message">Drop %1$d item(s) into %2$s?</string>
+    <string name="explorer_drop_copy">Copy</string>
+    <string name="explorer_drop_move">Move</string>
+    <string name="explorer_base64_title">Base64</string>
+    <string name="explorer_base64_restore">Convert to original file</string>
+    <string name="explorer_base64_saved">Saved %1$s</string>
+    <string name="explorer_base64_restored">Restored %1$s</string>
+    <string name="explorer_base64_invalid">Not a valid Base64 file</string>
+    <string name="explorer_base64_none">No files to convert</string>
+    <string name="explorer_base64_copied">Copied</string>
+    <string name="explorer_task_cancel">Cancel task</string>
+    <string name="explorer_task_cancel_hint">Press back again to cancel the task</string>
+    <string name="explorer_task_cancelled">Task cancelled</string>
+    <string name="task_channel_name">File tasks</string>
+    <string name="explorer_tasks">Tasks</string>
+    <string name="explorer_task_hide">Hide to background</string>
+    <string name="explorer_task_panel_empty">No background tasks</string>
+    <string name="explorer_task_show">Show</string>
 </resources>

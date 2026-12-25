@@ -378,7 +378,10 @@ fun TextEditorScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     state.tooLarge -> TooLarge(state.size, onOpenHex)
-                    else -> CodeEditorView(controller, Modifier.fillMaxSize())
+                    else -> CodeEditorView(
+                        controller,
+                        Modifier.fillMaxSize().padding(bottom = if (controller.scrollMaxX > 0) 20.dp else 0.dp),
+                    )
                 }
                 if (state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
@@ -1081,4 +1084,3 @@ private fun ProcessTextDialog(apps: (() -> List<TextApp>)?, onPick: (TextApp) ->
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
-

@@ -33,7 +33,7 @@ Every installed plugin owns `files/plugins/<id>/`. Enabling, disabling and unins
   "author": "Example",
   "description": "Adds ZPAQ support.",
   "api": 3,
-  "minApp": 10000,
+  "minApp": 20000,
   "entry": "com.example.zpaq.ZpaqPlugin",
   "preUninstall": [
     { "type": "delete", "path": "cache/zpaq/index" },
@@ -42,7 +42,7 @@ Every installed plugin owns `files/plugins/<id>/`. Enabling, disabling and unins
 }
 ```
 
-`id` must match `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`. `name` is limited to 80 characters, `version` to 32. `api` is currently `1` to `3`. `minApp` is an optional Strata version code; packages that need a newer app are rejected. `entry` is an optional fully qualified class name that implements `dev.cluvex.strata.plugin.api.StrataPlugin`. Unknown fields are ignored so the format can grow.
+`id` must match `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`. `name` is limited to 80 characters, `version` to 32. `api` is currently `1` to `3`. `minApp` is required and must be a Strata version code of at least `20000` (v2.0.0); packages without it, packages that declare an older floor, and packages that need a newer app are rejected. `entry` is an optional fully qualified class name that implements `dev.cluvex.strata.plugin.api.StrataPlugin`. Unknown fields are ignored so the format can grow.
 
 ### Signatures
 
@@ -108,7 +108,7 @@ Keys are Android string resource names, with or without the `string/` prefix. Va
 
 `accent` replaces the theme seed and turns wallpaper colour extraction off unless `wallpaperColors` is `true`. Splash files are resolved inside the plugin directory; `durationMs` is clamped to 600–5000 ms. `image` is shown as a logo, `background` fills the screen, and `sound` plays while the splash is visible.
 
-`hideDrawer` takes drawer component names (`LANGUAGES`, `RUN_COMMAND`, `APPS`, `COLOR_PICKER`, `SIGNING_KEYS`, `PLUGINS`, `GRAMMAR`, `DRAWER_BOX`). `hideSettings` takes settings page names (`LANGUAGE`, `APPEARANCE`, `FILE_LIST`, `TOOLBAR`, `DRAWER_BOX`, `BEHAVIOR`, `START_LOCATION`, `OPERATIONS`, `EDITOR`, `READER`, `APPS`, `ACCESS`, `OPENING`, `SECURITY`, `BACKUP`, `UPDATE`, `ABOUT`, `SUPPORT`). Hidden entries remain in the code but are no longer shown, which customises the shell without deleting features.
+`hideDrawer` takes drawer component names (`LANGUAGES`, `RUN_COMMAND`, `APPS`, `COLOR_PICKER`, `SIGNING_KEYS`, `PLUGINS`, `GRAMMAR`, `DRAWER_BOX`). `hideSettings` takes settings page names (`LANGUAGE`, `APPEARANCE`, `FILE_LIST`, `TOOLBAR`, `DRAWER_BOX`, `BEHAVIOR`, `START_LOCATION`, `OPERATIONS`, `EDITOR`, `READER`, `APPS`, `ACCESS`, `OPENING`, `SECURITY`, `BACKUP`, `UPDATE`, `UPDATE_HISTORY`, `ABOUT`, `SUPPORT`, `API`). Hidden entries remain in the code but are no longer shown, which customises the shell without deleting features.
 
 `shortcuts` add entries to the drawer under **Plugin menu**. A shortcut can open a URL (`url`), send an Android intent (`action`, `package`, `component`, `uri`, `mime`), or open a screen registered by the plugin's code (`screen`). `icon` accepts `link`, `web`, `url`, `terminal`, `folder` or any other name falls back to the extension icon.
 

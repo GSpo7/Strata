@@ -314,4 +314,26 @@
     <string name="explorer_tree_provider_title">Уведомление</string>
     <string name="explorer_tree_provider_body">Временно нет доступа к хранилищу, предоставленному «%1$s». Возможно, приложение не запущено. Запустить его?</string>
     <string name="explorer_tree_provider_start">Запустить</string>
+    <string name="explorer_bookmark_select">Выбрать</string>
+    <string name="explorer_bookmark_file">Файл</string>
+    <string name="explorer_bookmark_directory">Папка</string>
+    <string name="explorer_drop_choice_title">Перетащить файлы</string>
+    <string name="explorer_drop_choice_message">Перетащить %1$d элемент(ов) в %2$s?</string>
+    <string name="explorer_drop_copy">Копировать</string>
+    <string name="explorer_drop_move">Переместить</string>
+    <string name="explorer_base64_title">Base64</string>
+    <string name="explorer_base64_restore">Преобразовать в исходный файл</string>
+    <string name="explorer_base64_saved">Сохранено %1$s</string>
+    <string name="explorer_base64_restored">Восстановлено %1$s</string>
+    <string name="explorer_base64_invalid">Недопустимый файл Base64</string>
+    <string name="explorer_base64_none">Нет файлов для преобразования</string>
+    <string name="explorer_base64_copied">Скопировано</string>
+    <string name="explorer_task_cancel">Отменить задачу</string>
+    <string name="explorer_task_cancel_hint">Нажмите «Назад» ещё раз, чтобы отменить задачу</string>
+    <string name="explorer_task_cancelled">Задача отменена</string>
+    <string name="task_channel_name">Файловые задачи</string>
+    <string name="explorer_tasks">Задачи</string>
+    <string name="explorer_task_hide">Скрыть в фоне</string>
+    <string name="explorer_task_panel_empty">Нет фоновых задач</string>
+    <string name="explorer_task_show">Показать</string>
 </resources>

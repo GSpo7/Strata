@@ -46,6 +46,7 @@ enum class SelectionAction(@StringRes val label: Int, val asks: Boolean = false)
     SELECT_ALL(R.string.model_browse_select_all),
     INVERT(R.string.model_selection_invert),
     EXPORT(R.string.export_list_menu),
+    BASE64(R.string.model_selection_base64),
 }
 
 enum class SheetGroup(@StringRes val title: Int) {
@@ -78,6 +79,7 @@ enum class SheetAction(@StringRes val label: Int, val group: SheetGroup) {
     RESTORE(R.string.model_restore, SheetGroup.ORGANIZE),
     EXPORT(R.string.export_list_menu, SheetGroup.TOOLS),
     PROPERTIES(R.string.model_selection_properties, SheetGroup.ORGANIZE),
+    BASE64(R.string.model_sheet_base64, SheetGroup.TOOLS),
 }
 
 data class BrowseContext(val clipboard: Boolean, val termux: Boolean, val project: Boolean)
@@ -132,7 +134,7 @@ val SelectionAction.hint: Int?
 @get:StringRes
 val SheetAction.hint: Int?
     get() = when (this) {
-        SheetAction.OPEN_WITH, SheetAction.SHARE, SheetAction.HEX, SheetAction.CHECKSUM -> R.string.model_hint_files
+        SheetAction.OPEN_WITH, SheetAction.SHARE, SheetAction.HEX, SheetAction.CHECKSUM, SheetAction.BASE64 -> R.string.model_hint_files
         SheetAction.OPEN_AS_TEXT -> R.string.model_hint_not_text
         SheetAction.VIEW -> R.string.model_hint_archives
         SheetAction.APK_INFO -> R.string.model_hint_apks
@@ -172,6 +174,7 @@ fun SelectionAction.available(c: SelectionContext): Boolean = when (this) {
     SelectionAction.JAR_TO_DEX -> !c.remote && c.count == 1 && c.jarFile
     SelectionAction.VAULT -> !c.remote
     SelectionAction.RESTORE -> c.vault
+    SelectionAction.BASE64 -> !c.remote && c.files >= 1
 }
 
 fun SheetAction.available(c: SheetContext): Boolean = when (this) {
@@ -189,6 +192,7 @@ fun SheetAction.available(c: SheetContext): Boolean = when (this) {
     SheetAction.SPLIT, SheetAction.CIPHER -> c.local && c.file && !c.symlink
     SheetAction.VAULT -> c.local && !c.symlink
     SheetAction.RESTORE -> c.vault
+    SheetAction.BASE64 -> c.file
 }
 
 sealed interface ZoneSlot<out T> {
@@ -302,7 +306,7 @@ data class ActionLayout(
                     SelectionAction.JAR_TO_DEX, SelectionAction.BOOKMARK, SelectionAction.LINKS, SelectionAction.VAULT, SelectionAction.SHARE,
                     SelectionAction.PROPERTIES, SelectionAction.SELECT_ALL, SelectionAction.INVERT, SelectionAction.EXPORT,
                 ),
-                emptyList(),
+                listOf(SelectionAction.BASE64),
             ),
         )
 
@@ -310,7 +314,7 @@ data class ActionLayout(
             listOf(
                 listOf(SheetAction.OPEN, SheetAction.OPEN_WITH, SheetAction.SHARE, SheetAction.RENAME),
                 listOf(
-                    SheetAction.RESTORE, SheetAction.OPEN_AS_TEXT, SheetAction.HEX, SheetAction.VIEW, SheetAction.APK_INFO, SheetAction.EXTRACT,
+                    SheetAction.RESTORE, SheetAction.OPEN_AS_TEXT, SheetAction.HEX, SheetAction.BASE64, SheetAction.VIEW, SheetAction.APK_INFO, SheetAction.EXTRACT,
                     SheetAction.COMPRESS, SheetAction.SIGN_APK, SheetAction.SMALI_TO_DEX, SheetAction.JAR_TO_DEX, SheetAction.CHECKSUM,
                     SheetAction.SPLIT, SheetAction.CIPHER, SheetAction.SELECT, SheetAction.BOOKMARK,
                     SheetAction.LINK, SheetAction.VAULT, SheetAction.EXPORT, SheetAction.PROPERTIES,

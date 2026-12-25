@@ -157,6 +157,7 @@ import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.i18n.trPlural
 import dev.cluvex.strata.core.model.ConflictChoice
 import dev.cluvex.strata.core.model.DateStyle
+import dev.cluvex.strata.core.model.DropAction
 import dev.cluvex.strata.core.model.NameMode
 import dev.cluvex.strata.core.model.ReaderTheme
 import dev.cluvex.strata.core.model.SizeUnits
@@ -285,6 +286,23 @@ fun BehaviorPage(settings: StrataSettings, act: SettingsActions, activeFolder: S
         SettingsGroup(stringResource(R.string.settings_group_gestures)) {
             switch(tr(R.string.settings_double_back), b.doubleBackToExit, { v -> act.behavior { it.copy(doubleBackToExit = v) } }, summary = tr(R.string.settings_double_back_summary), icon = Icons.AutoMirrored.Rounded.ExitToApp)
             switch(tr(R.string.settings_icon_tap), b.iconTapSelects, { v -> act.behavior { it.copy(iconTapSelects = v) } }, summary = tr(R.string.settings_icon_tap_summary), icon = Icons.Rounded.SelectAll)
+            pick(
+                tr(R.string.settings_drag_drop_action),
+                DropAction.entries,
+                b.dropAction,
+                { tr(it.label) },
+                { a -> act.behavior { it.copy(dropAction = a) } },
+                icon = Icons.Rounded.DragIndicator,
+            )
+            slider(
+                title = tr(R.string.settings_drag_open_delay),
+                value = b.dropOpenDelayMs.toFloat(),
+                range = 200f..2000f,
+                steps = 17,
+                valueLabel = { ms -> tr(R.string.settings_drag_open_delay_value, ms.toInt()) },
+                onChange = { v -> act.behavior { it.copy(dropOpenDelayMs = v.toInt()) } },
+                icon = Icons.Rounded.Schedule,
+            )
         }
         SettingsGroup(stringResource(R.string.settings_group_working)) {
             switch(

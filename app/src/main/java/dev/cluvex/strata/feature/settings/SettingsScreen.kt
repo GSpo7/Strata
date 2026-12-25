@@ -4,6 +4,8 @@ import dev.cluvex.strata.core.i18n.separator
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Menu
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -30,6 +32,8 @@ import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -76,6 +80,7 @@ import dev.cluvex.strata.core.model.SecurityPrefs
 import dev.cluvex.strata.core.model.ThemeSeeds
 import dev.cluvex.strata.core.root.RootState
 import dev.cluvex.strata.feature.update.UpdatePage
+import dev.cluvex.strata.feature.update.UpdateHistoryPage
 import kotlin.math.roundToInt
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -108,10 +113,13 @@ enum class SettingsPage(@StringRes val title: Int, val icon: ImageVector, val ti
     READER(R.string.settings_page_reader, Icons.Rounded.PictureAsPdf, Tint.TERTIARY),
     APPS(R.string.settings_page_apps, Icons.Rounded.Android, Tint.TERTIARY),
     ACCESS(R.string.settings_page_access, Icons.Rounded.Shield, Tint.PRIMARY),
+    API(R.string.settings_page_api, Icons.Rounded.Android, Tint.TERTIARY),
     OPENING(R.string.settings_page_opening, Icons.AutoMirrored.Rounded.OpenInNew, Tint.SECONDARY),
     SECURITY(R.string.security_title, Icons.Rounded.Security, Tint.TERTIARY),
     BACKUP(R.string.settings_page_backup, Icons.Rounded.Restore, Tint.PRIMARY),
     UPDATE(R.string.settings_page_update, Icons.Rounded.SystemUpdate, Tint.PRIMARY),
+    UPDATE_HISTORY(R.string.settings_page_update_history, Icons.Rounded.History, Tint.SECONDARY),
+    FEEDBACK(R.string.settings_feedback_title, Icons.Rounded.Feedback, Tint.TERTIARY),
     ABOUT(R.string.settings_page_about, Icons.Rounded.Info, Tint.NEUTRAL),
     SUPPORT(R.string.settings_support_title, Icons.Rounded.VolunteerActivism, Tint.TERTIARY),
 }
@@ -124,7 +132,7 @@ object SettingsIndex {
     val home = listOf(
         R.string.settings_home_look to listOf(SettingsPage.LANGUAGE, SettingsPage.APPEARANCE, SettingsPage.FILE_LIST, SettingsPage.TOOLBAR, SettingsPage.DRAWER_BOX),
         R.string.settings_home_files to listOf(SettingsPage.BEHAVIOR, SettingsPage.OPERATIONS, SettingsPage.OPENING, SettingsPage.EDITOR, SettingsPage.READER, SettingsPage.APPS),
-        R.string.settings_home_system to listOf(SettingsPage.ACCESS, SettingsPage.SECURITY, SettingsPage.BACKUP, SettingsPage.UPDATE, SettingsPage.ABOUT),
+        R.string.settings_home_system to listOf(SettingsPage.ACCESS, SettingsPage.API, SettingsPage.SECURITY, SettingsPage.BACKUP, SettingsPage.UPDATE, SettingsPage.UPDATE_HISTORY, SettingsPage.ABOUT, SettingsPage.FEEDBACK),
     )
 
     val entries = listOf(
@@ -165,6 +173,8 @@ object SettingsIndex {
         SettingEntry(R.string.settings_double_back, SettingsPage.BEHAVIOR, R.string.settings_kw_double_back),
         SettingEntry(R.string.settings_icon_tap, SettingsPage.BEHAVIOR, R.string.settings_kw_icon_tap),
         SettingEntry(R.string.settings_screen_on_tasks, SettingsPage.BEHAVIOR, R.string.settings_kw_screen_on_tasks),
+        SettingEntry(R.string.settings_drag_drop_action, SettingsPage.BEHAVIOR, R.string.settings_kw_drag_drop),
+        SettingEntry(R.string.settings_drag_open_delay, SettingsPage.BEHAVIOR, R.string.settings_kw_drag_drop),
         SettingEntry(R.string.settings_conflict, SettingsPage.OPERATIONS, R.string.settings_kw_conflict),
         SettingEntry(R.string.settings_keep_mtime, SettingsPage.OPERATIONS, R.string.settings_kw_keep_mtime),
         SettingEntry(R.string.common_recycle_bin, SettingsPage.OPERATIONS, R.string.settings_kw_recycle_bin),
@@ -184,6 +194,7 @@ object SettingsIndex {
         SettingEntry(R.string.settings_entry_apk_folder, SettingsPage.APPS, R.string.settings_kw_apk_folder),
         SettingEntry(R.string.settings_root_access, SettingsPage.ACCESS, R.string.settings_kw_root_access),
         SettingEntry(R.string.settings_shizuku, SettingsPage.ACCESS, R.string.settings_kw_shizuku),
+        SettingEntry(R.string.settings_page_api, SettingsPage.API, R.string.settings_kw_api),
         SettingEntry(R.string.settings_opening_subtitle, SettingsPage.OPENING, R.string.settings_kw_opening),
         SettingEntry(R.string.security_secure_screen, SettingsPage.SECURITY, R.string.settings_kw_secure_screen),
         SettingEntry(R.string.lock_group, SettingsPage.SECURITY, R.string.settings_kw_app_lock),
@@ -193,7 +204,9 @@ object SettingsIndex {
         SettingEntry(R.string.settings_entry_import, SettingsPage.BACKUP, R.string.settings_kw_import),
         SettingEntry(R.string.settings_reset_all, SettingsPage.BACKUP, R.string.settings_kw_reset),
         SettingEntry(R.string.settings_page_update, SettingsPage.UPDATE, R.string.settings_kw_update),
+        SettingEntry(R.string.settings_page_update_history, SettingsPage.UPDATE_HISTORY, R.string.settings_kw_update_history),
         SettingEntry(R.string.settings_entry_about, SettingsPage.ABOUT, R.string.settings_kw_about),
+        SettingEntry(R.string.settings_feedback_title, SettingsPage.FEEDBACK, R.string.settings_kw_feedback),
     )
 
     fun search(query: String, english: ((Int) -> String)? = null): List<SettingEntry> {
@@ -266,11 +279,17 @@ fun SettingsScreen(
                 SettingsPage.READER -> ReaderSettingsPage(settings, act, back)
                 SettingsPage.APPS -> AppsPage(settings, act, back)
                 SettingsPage.ACCESS -> AccessPage(settings, act, rootState, onRootAccess, back)
+                SettingsPage.API -> ApiPage(settings, act, back)
                 SettingsPage.OPENING -> OpeningPage(settings, act, back)
                 SettingsPage.SECURITY -> SecurityPage(settings, act, onOpenVault, back)
                 SettingsPage.BACKUP -> BackupPage(settings, act, activeFolder, back)
                 SettingsPage.UPDATE -> UpdatePage(back, act, settings)
+                SettingsPage.UPDATE_HISTORY -> UpdateHistoryPage(
+                    onBack = back,
+                    mirror = settings.updateCheckMirrorUrl.takeIf { settings.updateCheckMirror },
+                )
                 SettingsPage.ABOUT -> AboutPage(back)
+                SettingsPage.FEEDBACK -> Unit
                 SettingsPage.SUPPORT -> SupportPage(back)
                 null -> Unit
             }
@@ -324,6 +343,7 @@ private fun summary(page: SettingsPage, s: StrataSettings, rootState: RootState)
         onOff(s.rootAccess && rootState != RootState.DENIED, R.string.settings_summary_root_on, R.string.settings_summary_root_off),
         onOff(s.shizukuAccess, R.string.settings_summary_shizuku_on, R.string.settings_summary_shizuku_off),
     ).joinToString(separator())
+    SettingsPage.API -> onOff(s.apiEnabled, R.string.settings_summary_api_on, R.string.settings_summary_api_off)
     SettingsPage.OPENING -> s.openDefaults.size.let { n ->
         if (n == 0) tr(R.string.settings_summary_no_defaults) else trPlural(R.plurals.settings_summary_defaults, n, n)
     }
@@ -333,7 +353,9 @@ private fun summary(page: SettingsPage, s: StrataSettings, rootState: RootState)
     ).joinToString(separator())
     SettingsPage.BACKUP -> tr(R.string.settings_summary_backup)
     SettingsPage.UPDATE -> tr(R.string.settings_summary_update)
+    SettingsPage.UPDATE_HISTORY -> tr(R.string.settings_summary_update_history)
     SettingsPage.ABOUT -> tr(R.string.settings_summary_version, BuildConfig.VERSION_NAME)
+    SettingsPage.FEEDBACK -> tr(R.string.settings_feedback_summary)
     SettingsPage.SUPPORT -> tr(R.string.settings_support_summary)
     SettingsPage.START_LOCATION -> tr(R.string.settings_summary_start_left_right, describeStart(s.behavior, StartPane.LEFT), describeStart(s.behavior, StartPane.RIGHT))
 }
@@ -387,7 +409,9 @@ private fun SettingsHome(
             } else {
                 SettingsGroup(stringResource(R.string.settings_search_results)) {
                     results.forEach { e ->
-                        link(tr(e.title), summary = tr(e.page.title), icon = e.page.icon, tint = e.page.tint) { onOpen(e.page) }
+                        link(tr(e.title), summary = tr(e.page.title), icon = e.page.icon, tint = e.page.tint) {
+                            if (e.page == SettingsPage.FEEDBACK) openFeedback(context) else onOpen(e.page)
+                        }
                     }
                 }
             }
@@ -399,9 +423,16 @@ private fun SettingsHome(
         SettingsIndex.home.forEach { (group, pages) ->
             SettingsGroup(stringResource(group)) {
                 pages.filterNot { dev.cluvex.strata.core.plugin.PluginRuntime.isSettingsPageHidden(it.name) }.forEach { p ->
-                    link(tr(p.title), summary(p, settings, rootState), p.icon, p.tint) { onOpen(p) }
+                    link(tr(p.title), summary(p, settings, rootState), p.icon, p.tint) {
+                        if (p == SettingsPage.FEEDBACK) openFeedback(context) else onOpen(p)
+                    }
                 }
             }
         }
     }
+}
+
+private fun openFeedback(context: Context) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/disbishxb/Strata/issues/new"))
+    runCatching { context.startActivity(intent) }
 }

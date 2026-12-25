@@ -2,6 +2,7 @@ package dev.cluvex.strata.core.model
 
 import dev.cluvex.strata.core.fs.FileAccess
 import dev.cluvex.strata.core.fs.LocalFileAccess
+import dev.cluvex.strata.core.fs.LocalStat
 import java.io.File
 
 data class FileItem(
@@ -25,6 +26,9 @@ data class FileItem(
 
     companion object {
         fun of(file: File, access: FileAccess = LocalFileAccess): FileItem {
+            if (access === LocalFileAccess) {
+                LocalStat.itemOf(file)?.let { return it }
+            }
             return FileItem(
                 name = file.name,
                 path = file.absolutePath,

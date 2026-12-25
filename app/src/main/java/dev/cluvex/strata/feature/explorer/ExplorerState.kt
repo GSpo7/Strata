@@ -80,6 +80,16 @@ data class TransferPrompt(
 
 data class DropRequest(val pane: Pane, val items: List<FileItem>, val destination: String)
 
+data class Base64Entry(
+    val name: String,
+    val path: String,
+    val parentPath: String,
+    val text: String,
+    val pane: Pane,
+)
+
+data class Base64View(val entries: List<Base64Entry>)
+
 data class RenamePrompt(
     val pane: Pane,
     val item: FileItem,
@@ -100,9 +110,18 @@ data class TaskState(
     val detail: String = "",
     val fraction: Float = 0f,
     val indeterminate: Boolean = false,
+    val id: Long = 0L,
+    val cancellable: Boolean = true,
+    val visible: Boolean = true,
+    val notified: Boolean = false,
 )
 
-fun taskState(title: String, p: OpProgress.Running): TaskState {
+fun taskState(
+    title: String,
+    p: OpProgress.Running,
+    id: Long = 0L,
+    cancellable: Boolean = true,
+): TaskState {
     val fraction = when {
         p.totalBytes > 0 -> (p.doneBytes.toDouble() / p.totalBytes).toFloat()
         p.totalFiles > 0 -> p.doneFiles.toFloat() / p.totalFiles
@@ -113,6 +132,8 @@ fun taskState(title: String, p: OpProgress.Running): TaskState {
         detail = p.currentName,
         fraction = fraction.coerceIn(0f, 1f),
         indeterminate = p.totalBytes <= 0 && p.totalFiles <= 0,
+        id = id,
+        cancellable = cancellable,
     )
 }
 
@@ -124,7 +145,7 @@ data class ExplorerUiState(
     val active: Pane = Pane.LEFT,
     val settings: StrataSettings = StrataSettings(),
     val clipboard: ClipboardState? = null,
-    val task: TaskState? = null,
+    val tasks: List<TaskState> = emptyList(),
     val build: dev.cluvex.strata.core.build.BuildRun? = null,
     val query: String = "",
     val searchActive: Boolean = false,
@@ -140,6 +161,8 @@ data class ExplorerUiState(
     val undo: MoveUndo? = null,
     val incoming: IncomingCopy? = null,
     val treeProviderPrompt: TreeProviderPrompt? = null,
+    val dropChoice: DropRequest? = null,
+    val base64: Base64View? = null,
 ) {
     fun isRemote(pane: Pane): Boolean = RemoteUri.isRemote(pane(pane).path)
 

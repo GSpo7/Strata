@@ -122,9 +122,13 @@ fun UpdatePage(
             ui.release != null -> ReleaseCard(
                 release = ui.release!!,
                 downloading = ui.downloading,
+                paused = ui.paused,
                 progress = ui.progress,
                 downloadError = ui.downloadError,
                 onDownload = { vm.download(downloadMirror) },
+                onPause = vm::pause,
+                onResume = { vm.resume(downloadMirror) },
+                onCancel = vm::cancelDownload,
                 onOpenReleases = { openReleases(context) },
             )
             else -> EmptyCard(stringResource(R.string.update_check), stringResource(R.string.update_check)) { vm.check(checkMirror) }
@@ -412,9 +416,13 @@ private fun ErrorCard(message: String, retry: () -> Unit, openReleases: () -> Un
 private fun ReleaseCard(
     release: UpdateRelease,
     downloading: Boolean,
+    paused: Boolean,
     progress: Float,
     downloadError: String?,
     onDownload: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onCancel: () -> Unit,
     onOpenReleases: () -> Unit,
 ) {
     val asset = remember(release) { UpdateRepository.pickAsset(release, Build.SUPPORTED_ABIS.toList()) }
@@ -464,13 +472,30 @@ private fun ReleaseCard(
             Text(stringResource(R.string.update_download_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             Text(downloadError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (downloading) {
+        if (downloading || paused) {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
             Text(
-                stringResource(R.string.update_downloading, (progress * 100).roundToInt()),
+                if (paused) stringResource(R.string.update_paused, (progress * 100).roundToInt())
+                else stringResource(R.string.update_downloading, (progress * 100).roundToInt()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (downloading) {
+                    OutlinedButton(onClick = onPause, shapes = ButtonDefaults.shapes()) {
+                        Text(stringResource(R.string.update_pause))
+                    }
+                } else {
+                    Button(onClick = onResume, shapes = ButtonDefaults.shapes(), enabled = asset != null) {
+                        Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.update_resume))
+                    }
+                }
+                OutlinedButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.update_cancel_download))
+                }
+            }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onDownload, shapes = ButtonDefaults.shapes(), enabled = asset != null) {

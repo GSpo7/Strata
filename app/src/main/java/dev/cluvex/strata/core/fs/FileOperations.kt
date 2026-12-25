@@ -8,7 +8,9 @@ import dev.cluvex.strata.core.root.RootCommands
 import dev.cluvex.strata.core.root.RootFileAccess
 import dev.cluvex.strata.core.root.RootManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -88,17 +90,24 @@ object FileOperations {
     }
 
     fun delete(items: List<FileItem>, access: FileAccess = LocalFileAccess): Flow<OpProgress> = flow {
-        val total = items.size
         var done = 0
         val failed = mutableListOf<String>()
+        val job = currentCoroutineContext()[Job]
+        val cancel = { if (job != null && !job.isActive) throw CancellationException() }
         for (item in items) {
             currentCoroutineContext().ensureActive()
-            emit(OpProgress.Running(item.name, done.toLong(), total.toLong(), done, total))
+            emit(OpProgress.Running(item.name, 0, 0, 0, 0))
             // Root deletes go through one `rm -rf` call instead of one remote
             // IPC per entry, which is what makes large trees slow over the root fs.
             val removed = access is RootFileAccess && RootManager.isGranted &&
                 runCatching { RootManager.exec("rm -rf -- ${RootCommands.quote(item.path)}").code == 0 }.getOrDefault(false)
-            val ok = removed || runCatching { FsUtil.deleteRecursively(access.file(item.path), access) }.getOrDefault(false)
+            val ok = removed || try {
+                FsUtil.deleteRecursively(access.file(item.path), access, cancel)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
             if (ok) {
                 PasswordStore.forgetForFile(item.path)
                 done++
@@ -171,17 +180,33 @@ object FileOperations {
         keepTime: Boolean,
     ): Flow<OpProgress> = flow {
         val dest = to.file(destDir)
-        val totalBytes = items.sumOf { FsUtil.sizeOf(from.file(it.path), from) }
         val totalFiles = items.size
-        var doneBytes = 0L
         var done = 0
+        val job = currentCoroutineContext()[Job]
+        val cancel = { if (job != null && !job.isActive) throw CancellationException() }
         val failed = mutableListOf<String>()
         val skipped = mutableListOf<String>()
         val created = mutableListOf<String>()
+        val finished = mutableListOf<Triple<File, File, Boolean>>()
 
+        fun rollback() {
+            for ((src, target, merge) in finished.asReversed()) {
+                if (merge) continue
+                if (move) {
+                    if (FsUtil.exists(target, to) && !FsUtil.exists(src, from)) {
+                        runCatching { FsUtil.move(target, src, to, from) }
+                    }
+                } else {
+                    runCatching { FsUtil.deleteRecursively(target, to) }
+                }
+            }
+            finished.clear()
+        }
+
+        try {
         for (item in items) {
             currentCoroutineContext().ensureActive()
-            emit(OpProgress.Running(item.name, doneBytes, totalBytes, done, totalFiles))
+            emit(OpProgress.Running(item.name, 0, 0, 0, 0))
             val src = from.file(item.path)
 
             if (src.isDirectory && !from.isSymlink(src) && FsUtil.isSameOrDescendant(src, dest)) {
@@ -208,7 +233,7 @@ object FileOperations {
                     Conflict.OVERWRITE -> {
                         if (src.isDirectory && target.isDirectory && !to.isSymlink(target)) {
                             merge = true
-                        } else if (!FsUtil.deleteRecursively(target, to)) {
+                } else if (!FsUtil.deleteRecursively(target, to, cancel)) {
                             failed += tr(R.string.files_cannot_replace, item.name)
                             continue
                         }
@@ -216,24 +241,46 @@ object FileOperations {
                 }
             }
 
-            val ok = runCatching { transferOne(src, target, move, merge, from, to, keepTime) }.getOrDefault(false)
+            val ok = try {
+                transferOne(src, target, move, merge, from, to, keepTime, cancel)
+            } catch (e: CancellationException) {
+                if (!merge && FsUtil.exists(target, to)) {
+                    runCatching { FsUtil.deleteRecursively(target, to) }
+                }
+                throw e
+            } catch (_: Exception) {
+                false
+            }
             if (ok) {
                 done++
-                doneBytes += FsUtil.sizeOf(target, to)
                 created += target.absolutePath
+                finished += Triple(src, target, merge)
             } else {
                 failed += item.name
             }
         }
+        } catch (e: CancellationException) {
+            rollback()
+            throw e
+        }
         emit(OpProgress.Finished(done, failed, skipped, created))
     }.flowOn(Dispatchers.IO)
 
-    private fun transferOne(src: File, target: File, move: Boolean, merge: Boolean, from: FileAccess, to: FileAccess, keepTime: Boolean): Boolean {
+    private fun transferOne(
+        src: File,
+        target: File,
+        move: Boolean,
+        merge: Boolean,
+        from: FileAccess,
+        to: FileAccess,
+        keepTime: Boolean,
+        cancel: () -> Unit,
+    ): Boolean {
         if (merge) {
-            val copied = FsUtil.copyTree(src, target, from, overwrite = true, to = to, keepTime = move || keepTime)
-            return if (move) copied && FsUtil.deleteRecursively(src, from) else copied
+            val copied = FsUtil.copyTree(src, target, from, overwrite = true, to = to, keepTime = move || keepTime, cancel = cancel)
+            return if (move) copied && FsUtil.deleteRecursively(src, from, cancel) else copied
         }
-        return if (move) FsUtil.move(src, target, from, to) else FsUtil.copyTree(src, target, from, overwrite = false, to = to, keepTime = keepTime)
+        return if (move) FsUtil.move(src, target, from, to, cancel) else FsUtil.copyTree(src, target, from, overwrite = false, to = to, keepTime = keepTime, cancel = cancel)
     }
 
     private suspend fun <T> io(block: suspend CoroutineScope.() -> T): T =

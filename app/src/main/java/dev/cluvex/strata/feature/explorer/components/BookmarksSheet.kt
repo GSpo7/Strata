@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Bookmarks
-import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -59,6 +58,7 @@ class BookmarkActions(
     val onOpen: (Bookmark) -> Unit,
     val onAddCurrent: () -> Unit,
     val onAddTree: () -> Unit,
+    val onAddFile: () -> Unit = {},
     val onReauthorize: (Bookmark) -> Unit,
     val onUpdate: (path: String, edited: Bookmark) -> Unit,
     val onMove: (path: String, offset: Int) -> Unit,
@@ -74,6 +74,7 @@ fun BookmarksSheet(bookmarks: List<Bookmark>, actions: BookmarkActions, onDismis
     var deleting by remember { mutableStateOf<Bookmark?>(null) }
     var renamingGroup by remember { mutableStateOf<String?>(null) }
     var deletingGroup by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
     val groups = Bookmarks.groups(bookmarks).filter { g -> g == Bookmarks.DEFAULT_GROUP || bookmarks.any { it.group == g } }
     val showHeaders = groups.size > 1
 
@@ -83,8 +84,20 @@ fun BookmarksSheet(bookmarks: List<Bookmark>, actions: BookmarkActions, onDismis
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.common_bookmarks), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = actions.onAddTree) {
-                Icon(Icons.Rounded.CreateNewFolder, contentDescription = stringResource(R.string.explorer_add_tree_bookmark))
+            Box {
+                TextButton(onClick = { adding = true }) {
+                    Text(stringResource(R.string.explorer_bookmark_select) + "…")
+                }
+                DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.explorer_bookmark_file)) },
+                        onClick = { adding = false; actions.onAddFile() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.explorer_bookmark_directory)) },
+                        onClick = { adding = false; actions.onAddTree() },
+                    )
+                }
             }
             TextButton(onClick = actions.onAddCurrent) {
                 Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
@@ -271,7 +284,12 @@ fun BookmarkEditDialog(bookmark: Bookmark, groups: List<String>, onSave: (Bookma
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(Bookmark(name.trim(), path.trim(), group.trim(), bookmark.treeUri)) }, enabled = valid) { Text(stringResource(R.string.common_save)) }
+            TextButton(
+                onClick = {
+                    onSave(Bookmark(name.trim(), path.trim(), group.trim(), bookmark.treeUri, bookmark.fileUri))
+                },
+                enabled = valid,
+            ) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )

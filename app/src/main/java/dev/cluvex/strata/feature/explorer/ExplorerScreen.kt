@@ -17,6 +17,17 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -98,6 +109,8 @@ import dev.cluvex.strata.core.model.FolderSorts
 import dev.cluvex.strata.core.archive.ArchiveFormat
 import dev.cluvex.strata.core.fs.Conflict
 import dev.cluvex.strata.core.fs.FileBackup
+import dev.cluvex.strata.core.text.Base64Tool
+import dev.cluvex.strata.feature.explorer.components.Base64Dialog
 import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.model.PaneMode
 import dev.cluvex.strata.core.open.Opener
@@ -193,6 +206,7 @@ fun ExplorerScreen(
     drawerOpen: Boolean = false,
     appSnackbar: SnackbarHostState? = null,
     onTransferActiveChange: (Boolean) -> Unit = {},
+    onSidePanelChange: (Boolean) -> Unit = {},
 ) {
     val ui by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -214,11 +228,20 @@ fun ExplorerScreen(
             }
         }
     }
+    val fileBookmarkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.addFileBookmark(uri)
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.refreshTaskNotifications()
+    }
     var copyAnchor by remember { mutableFloatStateOf(0f) }
     var moveAnchor by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(transferSlider) { onTransferActiveChange(transferSlider != null) }
     DisposableEffect(Unit) { onDispose { onTransferActiveChange(false) } }
     var lastBackPress by remember { mutableLongStateOf(0L) }
+    var taskPanelOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(taskPanelOpen) { onSidePanelChange(taskPanelOpen) }
+    DisposableEffect(Unit) { onDispose { onSidePanelChange(false) } }
     LaunchedEffect(pendingProperties) {
         pendingProperties?.let { items ->
             dialog = Dialog.Properties(items)
@@ -251,6 +274,10 @@ fun ExplorerScreen(
     }
 
     BackHandler(enabled = !drawerOpen) {
+        if (taskPanelOpen) {
+            taskPanelOpen = false
+            return@BackHandler
+        }
         val pane = ui.activePane
         when {
             pane.hasSelection -> vm.clearSelection(ui.active)
@@ -328,7 +355,7 @@ fun ExplorerScreen(
         !item.isDirectory && ArchiveVolumes.isSplitMember(File(item.path))
 
     fun handleOpen(pane: Pane, item: FileItem) {
-        if (!item.isDirectory && FileBackup.isBackup(item.name)) {
+        if (!item.isDirectory && (FileBackup.isBackup(item.name) || Base64Tool.isBase64File(item.name))) {
             dialog = Dialog.Rename(pane, item)
             return
         }
@@ -399,7 +426,9 @@ fun ExplorerScreen(
             } else {
                 TopAppBar(
                     navigationIcon = {
-                        IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, contentDescription = stringResource(R.string.explorer_menu)) }
+                        IconButton(onClick = { if (taskPanelOpen) taskPanelOpen = false else onOpenDrawer() }) {
+                            Icon(Icons.Rounded.Menu, contentDescription = stringResource(R.string.explorer_menu))
+                        }
                     },
                     title = { ExplorerTitle(ui.activePane, visibleItems(ui.activePane, ui.settings, ui.query)) },
                     actions = {
@@ -449,6 +478,14 @@ fun ExplorerScreen(
                                         onClick = { overflow = false; termux.openSsh(c.host, c.port, c.username, dir) },
                                     )
                                 }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.explorer_tasks)) },
+                                    onClick = {
+                                        overflow = false
+                                        vm.hideVisibleTasks(notify = false)
+                                        taskPanelOpen = true
+                                    },
+                                )
                             }
                         }
                     },
@@ -550,6 +587,7 @@ fun ExplorerScreen(
                     },
                     onMoveToVault = { vm.moveSelectionToVault(ui.active) },
                     onRestore = { vm.restoreFromVault(ui.active) },
+                    onBase64 = { vm.openBase64Selection(ui.active) },
                     onTransferAnchor = { move, centerX ->
                         if (move) moveAnchor = centerX else copyAnchor = centerX
                     },
@@ -654,6 +692,42 @@ fun ExplorerScreen(
             },
         )
     }
+    ui.dropChoice?.let { request ->
+        AlertDialog(
+            onDismissRequest = vm::cancelDropChoice,
+            title = { Text(stringResource(R.string.explorer_drop_choice_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.explorer_drop_choice_message,
+                        request.items.size,
+                        request.destination,
+                    ),
+                )
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = { vm.confirmDropChoice(move = false) }) {
+                        Text(stringResource(R.string.explorer_drop_copy))
+                    }
+                    TextButton(onClick = { vm.confirmDropChoice(move = true) }) {
+                        Text(stringResource(R.string.explorer_drop_move))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::cancelDropChoice) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
+
+    ui.base64?.let { view ->
+        Base64Dialog(
+            entries = view.entries,
+            onSave = vm::saveBase64,
+            onDismiss = vm::dismissBase64,
+        )
+    }
 
     when (val d = dialog) {
         Dialog.None -> Unit
@@ -676,6 +750,7 @@ fun ExplorerScreen(
                     treeBookmarkPick = null
                     treeBookmarkPicker.launch(null)
                 },
+                onAddFile = { fileBookmarkPicker.launch(arrayOf("*/*")) },
                 onReauthorize = { bookmark ->
                     dialog = Dialog.None
                     treeBookmarkPick = bookmark
@@ -767,6 +842,8 @@ fun ExplorerScreen(
             val restore: (@Composable () -> Unit)? =
                 if (FileBackup.isBackup(d.item.name)) {
                     { TextButton(onClick = { vm.restoreBackup(d.pane, d.item); dialog = Dialog.None }) { Text(stringResource(R.string.explorer_restore_backup)) } }
+                } else if (Base64Tool.isBase64File(d.item.name)) {
+                    { TextButton(onClick = { vm.restoreBase64(d.pane, d.item); dialog = Dialog.None }) { Text(stringResource(R.string.explorer_base64_restore)) } }
                 } else {
                     null
                 }
@@ -851,6 +928,7 @@ fun ExplorerScreen(
                 onJarToDex = { localOnly(d.item) { dialog = Dialog.None; vm.jarToDex(d.pane, d.item) } },
                 onMoveToVault = { localOnly(d.item) { dialog = Dialog.None; vm.moveToVault(d.pane, listOf(d.item)) } },
                 onRestore = { dialog = Dialog.None; vm.restoreFromVault(d.pane, listOf(d.item)) },
+                onBase64 = { vm.openBase64(d.pane, d.item); dialog = Dialog.None },
                 onExportList = {
                     val expandable = d.item.isDirectory || ArchiveReader.supports(d.item.name)
                     if (expandable) {
@@ -969,9 +1047,113 @@ fun ExplorerScreen(
         )
     }
 
-    ui.task?.let { TaskOverlay(it) }
+    AnimatedVisibility(
+        visible = taskPanelOpen,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.fillMaxSize().zIndex(30f),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.4f))
+                .clickable { taskPanelOpen = false },
+        )
+    }
+    AnimatedVisibility(
+        visible = taskPanelOpen,
+        enter = slideInHorizontally { it },
+        exit = slideOutHorizontally { it },
+        modifier = Modifier.fillMaxSize().zIndex(31f),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Surface(
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(320.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 6.dp,
+            ) {
+                Column(Modifier.fillMaxHeight().padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.explorer_tasks),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { taskPanelOpen = false }) {
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_close))
+                        }
+                    }
+                    val tasks = ui.tasks
+                    if (tasks.isEmpty()) {
+                        Text(
+                            stringResource(R.string.explorer_task_panel_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 24.dp),
+                        )
+                    } else {
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .padding(top = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            tasks.forEach { task ->
+                                Surface(
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text(task.title, style = MaterialTheme.typography.titleMedium)
+                                        if (task.detail.isNotEmpty()) {
+                                            Text(
+                                                task.detail,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        if (task.indeterminate) {
+                                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 10.dp))
+                                        } else {
+                                            LinearProgressIndicator(
+                                                progress = { task.fraction },
+                                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                                            )
+                                        }
+                                        Row(Modifier.padding(top = 8.dp)) {
+                                            TextButton(onClick = {
+                                                taskPanelOpen = false
+                                                vm.showTask(task.id)
+                                            }) { Text(stringResource(R.string.explorer_task_show)) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    ui.tasks.lastOrNull { it.visible }?.let {
+        TaskOverlay(
+            it,
+            onCancel = { vm.cancelTask(it.id) },
+            onHide = {
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                vm.hideTask(it.id)
+            },
+        )
+    }
     ui.build?.let { dev.cluvex.strata.feature.build.BuildDialog(it, onClose = vm::closeBuild) }
-    if ((ui.task != null || ui.build?.finished == false) && ui.settings.behavior.keepScreenOnTasks) {
+    if ((ui.tasks.isNotEmpty() || ui.build?.finished == false) && ui.settings.behavior.keepScreenOnTasks) {
         val view = LocalView.current
         DisposableEffect(view) {
             view.keepScreenOn = true

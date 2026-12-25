@@ -10,9 +10,9 @@
 
 **استراتا** یک مدیر فایل رایگان و متن‌باز برای اندروید است که ابزارهای مورد نیاز کاربران حرفه‌ای را ارائه می‌دهد: دو پنل، آرشیوها، ویرایش APK و DEX، ویرایشگر کد، فضای ذخیره‌سازی شبکه‌ای و گاوصندوق رمزنگاری‌شده. بدون تبلیغات، بدون حساب کاربری، بدون ردیابی.
 
-**نگهداری توسط جامعه** → فورکی از پروژه اصلی [Strata](https://github.com/CluvexStudio/Strata). گزارش مشکلات و درخواست‌های ادغام در همین مخزن پذیرفته می‌شوند.
+**نگهداری توسط یک نفر** → این فورک در حال حاضر توسط یک نفر نگهداری می‌شود و همکاری با او مورد استقبال است. فورکی از پروژه اصلی [Strata](https://github.com/CluvexStudio/Strata). گزارش مشکلات و درخواست‌های ادغام در همین مخزن پذیرفته می‌شوند.
 
-از مشارکت شما استقبال می‌کنیم — برای گزارش مشکل، ارسال Pull Request و کمک به ترجمه، [CONTRIBUTING.md](CONTRIBUTING.md) را ببینید.
+از مشارکت شما استقبال می‌کنیم — این پروژه در حال حاضر توسط یک نفر نگهداری می‌شود، بنابراین کمک در نگهداری، گزارش مشکل، Pull Request و ترجمه بسیار ارزشمند است. جزئیات را در [CONTRIBUTING.md](CONTRIBUTING.md) ببینید.
 
 ## امکانات
 
@@ -70,15 +70,17 @@ native/build.sh
 
 ## قدردانی
 
-استراتا بر پروژه‌های شخص ثالثی بنا شده که در **تنظیمات → درباره استراتا** فهرست شده‌اند، از جمله:
+استراتا بر پروژه‌ها و دارایی‌های شخص ثالثی بنا شده که در **تنظیمات → درباره استراتا** فهرست شده‌اند، از جمله:
 
-- **رابط کاربری** — Jetpack Compose، AndroidX، Material 3، Kotlin، Coil، Telephoto، Media3.
-- **ویرایشگر و ابزارهای APK/DEX** — sora-editor، Oniguruma، jadx، smali، dex2jar، D8، apksig، ARSCLib.
-- **آرشیوها، رمزنگاری و قالب‌ها** — Bouncy Castle، Apache Commons Compress، XZ for Java، zstd-jni، zip4j، UnRAR، dshz-archive (ظرف DSHZ و پشتیبانی بازیابی آن).
-- **شبکه** — sshj، smbj، OkHttp، dnsjava، Apache FtpServer، Ktor.
-- **یکپارچگی اندروید و رسانه** — libsu، Shizuku، Dhizuku، PDFium.
+- **رابط کاربری و پایه** — Jetpack Compose، AndroidX و Material 3؛ Kotlin، kotlinx.coroutines و kotlinx.serialization؛ MaterialKolor؛ Coil؛ Telephoto؛ Media3 (ExoPlayer).
+- **ویرایشگرها و ابزارهای APK/DEX** — sora-editor و language-textmate؛ Oniguruma؛ jadx؛ smali و baksmali؛ dex2jar؛ D8 (پروژه R8) با ASM، Guava، fastutil و kotlinx-metadata؛ apksig؛ ARSCLib.
+- **آرشیوها، رمزنگاری و قالب‌های فایل** — Bouncy Castle؛ Apache Commons Compress و Commons Net؛ XZ for Java؛ zstd-jni؛ zip4j؛ UnRAR؛ dshz-archive (ظرف DSHZ و پشتیبانی بازیابی آن).
+- **شبکه** — sshj؛ smbj؛ smbj-rpc (dcerpc)؛ OkHttp و okhttp-digest؛ dnsjava؛ Apache FtpServer و MINA؛ Ktor.
+- **یکپارچگی اندروید و رسانه** — libsu؛ Shizuku؛ Dhizuku؛ Multiplatform Markdown Renderer؛ PDFium (ساخت pdfium-binaries)؛ صداهای رابط و تصاویر (ElevenLabs).
 
-هر مؤلفه مجوز خود را حفظ می‌کند؛ فهرست کامل در برنامه نمایش داده می‌شود.
+هر مؤلفه مجوز خود را حفظ می‌کند؛ فهرست کامل و مجوزها در برنامه نمایش داده می‌شوند.
+
+سپاس ویژه از [MT Manager](https://mt2.cn/) برای الهام‌بخشی به بسیاری از کارکردهای پیشرفته استراتا، از پروژه [Strata](https://github.com/CluvexStudio/Strata) و مشارکت‌کنندگانش، و از همه کسانی که مشکل گزارش می‌دهند، ترجمه می‌کنند یا به این فورک کمک می‌کنند.
 
 ## مجوز
 

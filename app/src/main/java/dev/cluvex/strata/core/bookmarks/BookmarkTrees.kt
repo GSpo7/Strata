@@ -5,8 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import dev.cluvex.strata.core.remote.RemoteConnection
-import dev.cluvex.strata.core.remote.RemoteConnectionRepository
 import dev.cluvex.strata.core.remote.RemoteProtocol
+import dev.cluvex.strata.core.remote.RemoteConnectionRepository
 import dev.cluvex.strata.core.remote.RemoteUri
 import dev.cluvex.strata.core.remote.SafFileSystem
 import java.util.UUID
@@ -21,6 +21,11 @@ data class TreeProviderApp(
 object BookmarkTrees {
 
     fun isTree(bookmark: Bookmark): Boolean = !bookmark.treeUri.isNullOrBlank()
+
+    fun isFile(bookmark: Bookmark): Boolean = !bookmark.fileUri.isNullOrBlank()
+
+    fun isTreeConnection(connection: RemoteConnection): Boolean =
+        connection.protocol == RemoteProtocol.SAF && connection.host.startsWith("content://")
 
     fun providerApp(context: Context, treeUri: String?): TreeProviderApp? {
         val authority = treeUri?.let { runCatching { Uri.parse(it).authority }.getOrNull() }?.takeIf { it.isNotBlank() } ?: return null

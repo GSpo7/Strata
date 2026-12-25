@@ -47,6 +47,12 @@ enum class StartFolder(@StringRes val label: Int) {
     CUSTOM(R.string.model_start_custom),
 }
 
+enum class DropAction(@StringRes val label: Int) {
+    ASK(R.string.model_drop_ask),
+    COPY(R.string.model_drop_copy),
+    MOVE(R.string.model_drop_move),
+}
+
 data class BehaviorPrefs(
     val startFolder: StartFolder = StartFolder.HOME,
     val startPath: String = "",
@@ -59,6 +65,8 @@ data class BehaviorPrefs(
     val doubleBackToExit: Boolean = true,
     val iconTapSelects: Boolean = true,
     val keepScreenOnTasks: Boolean = false,
+    val dropAction: DropAction = DropAction.MOVE,
+    val dropOpenDelayMs: Int = 950,
 )
 
 enum class ConflictChoice(@StringRes val label: Int) {

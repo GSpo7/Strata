@@ -18,16 +18,21 @@ object MediaFiles {
     fun readable(file: File, access: FileAccess, cacheDir: File): File {
         val plain = java.io.File(file.path)
         if (plain.canRead()) return plain
-        cacheDir.mkdirs()
-        val dot = plain.name.lastIndexOf('.')
-        val base = if (dot > 0) plain.name.substring(0, dot) else plain.name
-        val ext = if (dot > 0) plain.name.substring(dot) else ""
-        val cached = java.io.File(cacheDir, "${base}_${plain.path.hashCode().toUInt().toString(16)}$ext")
-        if (cached.exists() && cached.length() > 0) return cached
-        access.openInput(file).use { input ->
-            cached.outputStream().use { output -> input.copyTo(output, 256 * 1024) }
+        return runCatching {
+            cacheDir.mkdirs()
+            val dot = plain.name.lastIndexOf('.')
+            val base = if (dot > 0) plain.name.substring(0, dot) else plain.name
+            val ext = if (dot > 0) plain.name.substring(dot) else ""
+            val cached = java.io.File(cacheDir, "${base}_${plain.path.hashCode().toUInt().toString(16)}$ext")
+            if (cached.exists() && cached.length() > 0) return cached
+            access.openInput(file).use { input ->
+                cached.outputStream().use { output -> input.copyTo(output, 256 * 1024) }
+            }
+            cached
+        }.getOrElse {
+            // The file may have been deleted or renamed after the row was composed.
+            plain
         }
-        return cached
     }
 
     /**

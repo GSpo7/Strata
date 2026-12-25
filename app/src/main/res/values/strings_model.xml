@@ -200,4 +200,9 @@
     <string name="model_protocol_webdavs">WebDAV over HTTPS</string>
     <string name="model_protocol_saf">Local storage</string>
     <string name="model_protocol_vault">Vault</string>
+    <string name="model_drop_ask">Ask every time</string>
+    <string name="model_drop_copy">Copy</string>
+    <string name="model_drop_move">Move</string>
+    <string name="model_selection_base64">Base64</string>
+    <string name="model_sheet_base64">Base64</string>
 </resources>

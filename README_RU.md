@@ -10,9 +10,9 @@
 
 **Ярус** — бесплатный файловый менеджер для Android с открытым исходным кодом и инструментами для продвинутых пользователей: две панели, архивы, редактирование APK и DEX, редактор кода, сетевые хранилища и зашифрованный сейф. Без рекламы, без аккаунтов, без отслеживания.
 
-**Поддерживается сообществом** → Форк оригинального проекта [Strata](https://github.com/CluvexStudio/Strata). Сообщения о проблемах и пул-реквесты приветствуются в этом репозитории.
+**Поддерживается одним человеком** → Сейчас этот форк поддерживается одним человеком, и сотрудничество приветствуется. Форк оригинального проекта [Strata](https://github.com/CluvexStudio/Strata). Сообщения о проблемах и пул-реквесты приветствуются в этом репозитории.
 
-Мы рады вкладу — как сообщать об ошибках, отправлять пул-реквесты и помогать с переводом, см. в [CONTRIBUTING.md](CONTRIBUTING.md).
+Мы рады вкладу — проект поддерживается одним человеком, поэтому помощь с поддержкой, отчётами об ошибках, пул-реквестами и переводом особенно ценна. Подробности см. в [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Возможности
 
@@ -70,15 +70,17 @@ native/build.sh
 
 ## Благодарности
 
-Ярус опирается на сторонние проекты, перечисленные в приложении в разделе **Настройки → О Ярус**, в том числе:
+Ярус опирается на сторонние проекты и материалы, перечисленные в приложении в разделе **Настройки → О Ярус**, в том числе:
 
-- **Интерфейс** — Jetpack Compose, AndroidX, Material 3, Kotlin, Coil, Telephoto, Media3.
-- **Редактор и инструменты APK/DEX** — sora-editor, Oniguruma, jadx, smali, dex2jar, D8, apksig, ARSCLib.
-- **Архивы, шифрование и форматы** — Bouncy Castle, Apache Commons Compress, XZ for Java, zstd-jni, zip4j, UnRAR, dshz-archive (контейнер DSHZ и его восстановление).
-- **Сеть** — sshj, smbj, OkHttp, dnsjava, Apache FtpServer, Ktor.
-- **Интеграция с Android и медиа** — libsu, Shizuku, Dhizuku, PDFium.
+- **Интерфейс и основа** — Jetpack Compose, AndroidX и Material 3; Kotlin, kotlinx.coroutines и kotlinx.serialization; MaterialKolor; Coil; Telephoto; Media3 (ExoPlayer).
+- **Редакторы и инструменты APK/DEX** — sora-editor и language-textmate; Oniguruma; jadx; smali и baksmali; dex2jar; D8 (проект R8) с входящими ASM, Guava, fastutil и kotlinx-metadata; apksig; ARSCLib.
+- **Архивы, шифрование и форматы файлов** — Bouncy Castle; Apache Commons Compress и Commons Net; XZ for Java; zstd-jni; zip4j; UnRAR; dshz-archive (контейнер DSHZ и его восстановление).
+- **Сеть** — sshj; smbj; smbj-rpc (dcerpc); OkHttp и okhttp-digest; dnsjava; Apache FtpServer и MINA; Ktor.
+- **Интеграция с Android и медиа** — libsu; Shizuku; Dhizuku; Multiplatform Markdown Renderer; PDFium (сборка pdfium-binaries); звуки интерфейса и иллюстрации (ElevenLabs).
 
-Каждый компонент сохраняет свою лицензию; полный список показан в приложении.
+Каждый компонент сохраняет свою лицензию; полный список и лицензии показаны в приложении.
+
+Особая благодарность [MT Manager](https://mt2.cn/) за вдохновение для многих продвинутых сценариев Яруса, проекту [Strata](https://github.com/CluvexStudio/Strata) и его участникам, а также всем, кто сообщает об ошибках, помогает с переводом или развивает этот форк.
 
 ## Лицензия
 

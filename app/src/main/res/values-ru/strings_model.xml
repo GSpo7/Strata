@@ -186,4 +186,9 @@
     <string name="model_protocol_webdavs">WebDAV через HTTPS</string>
     <string name="model_protocol_saf">Локальное хранилище</string>
     <string name="model_protocol_vault">Сейф</string>
+    <string name="model_drop_ask">Спрашивать каждый раз</string>
+    <string name="model_drop_copy">Копировать</string>
+    <string name="model_drop_move">Переместить</string>
+    <string name="model_selection_base64">Base64</string>
+    <string name="model_sheet_base64">Base64</string>
 </resources>

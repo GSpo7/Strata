@@ -114,6 +114,7 @@ class BottomBarActions(
     val onMoveToVault: () -> Unit = {},
     val onRestore: () -> Unit = {},
     val onExportList: () -> Unit = {},
+    val onBase64: () -> Unit = {},
     /** Reports the window centre of the copy/move button so the slider can align with it. */
     val onTransferAnchor: (move: Boolean, centerX: Float) -> Unit = { _, _ -> },
 )
@@ -309,6 +310,7 @@ private fun BrowseActions(
 
 @Composable
 private fun SelectionAction.text(dual: Boolean, activeIsLeft: Boolean, activeIsCenter: Boolean = false, triple: Boolean = false): String = when (this) {
+    SelectionAction.BASE64 -> stringResource(label)
     SelectionAction.COPY -> stringResource(
         when {
             !dual -> R.string.common_copy
@@ -354,6 +356,7 @@ private fun SelectionAction.run(a: BottomBarActions, dual: Boolean) = when (this
     SelectionAction.SELECT_ALL -> a.onSelectAll()
     SelectionAction.INVERT -> a.onInvert()
     SelectionAction.EXPORT -> a.onExportList()
+    SelectionAction.BASE64 -> a.onBase64()
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

@@ -2,6 +2,7 @@ package dev.cluvex.strata.core.data
 
 import dev.cluvex.strata.core.model.BehaviorPrefs
 import dev.cluvex.strata.core.model.StartFolder
+import dev.cluvex.strata.core.remote.RemoteUri
 
 object StartFolders {
 
@@ -24,6 +25,10 @@ object StartFolders {
         )
     }
 
-    private fun usable(path: String?, home: String): String =
-        path?.trim()?.takeIf { it.startsWith("/") && !it.contains('\u0000') }?.trimEnd('/')?.ifEmpty { "/" } ?: home
+    private fun usable(path: String?, home: String): String {
+        val p = path?.trim()?.takeIf { it.isNotEmpty() && !it.contains('\u0000') } ?: return home
+        if (RemoteUri.isRemote(p)) return p
+        if (!p.startsWith("/")) return home
+        return p.trimEnd('/').ifEmpty { "/" }
+    }
 }

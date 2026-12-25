@@ -186,4 +186,9 @@
     <string name="model_protocol_webdavs">基于 HTTPS 的 WebDAV</string>
     <string name="model_protocol_saf">本地存储</string>
     <string name="model_protocol_vault">保险箱</string>
+    <string name="model_drop_ask">每次询问</string>
+    <string name="model_drop_copy">复制</string>
+    <string name="model_drop_move">移动</string>
+    <string name="model_selection_base64">Base64</string>
+    <string name="model_sheet_base64">Base64</string>
 </resources>

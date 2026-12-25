@@ -24,6 +24,7 @@ import java.io.File
 
 data class DbUiState(
     val loading: Boolean = true,
+    val loadingMore: Boolean = false,
     val error: String? = null,
     val path: String = "",
     val readOnly: Boolean = false,
@@ -34,6 +35,10 @@ data class DbUiState(
     val sqlMode: Boolean = false,
     val sql: String = "",
     val message: String? = null,
+    val filterColumn: String? = null,
+    val filterValue: String = "",
+    val filterExact: Boolean = false,
+    val totalRows: Int = 0,
 )
 
 class DbViewModel(app: Application) : AndroidViewModel(app) {
@@ -118,24 +123,102 @@ class DbViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectTable(name: String?) {
         if (name == null) {
-            _state.update { it.copy(table = null, columns = emptyList(), result = null, error = null) }
+            _state.update {
+                it.copy(
+                    table = null,
+                    columns = emptyList(),
+                    result = null,
+                    error = null,
+                    filterColumn = null,
+                    filterValue = "",
+                    filterExact = false,
+                    totalRows = 0,
+                )
+            }
             return
         }
+        val current = _state.value
+        _state.update {
+            it.copy(
+                table = name,
+                result = null,
+                error = null,
+                filterColumn = null,
+                filterValue = "",
+                filterExact = false,
+                totalRows = 0,
+            )
+        }
+        queryTable(reset = true, filterColumn = null, filterValue = "", exact = false)
+    }
+
+    fun setFilter(column: String?, value: String, exact: Boolean) {
+        if (_state.value.table == null) return
+        _state.update { it.copy(filterColumn = column, filterValue = value, filterExact = exact) }
+        queryTable(reset = true, filterColumn = column, filterValue = value, exact = exact)
+    }
+
+    private fun queryTable(reset: Boolean, filterColumn: String?, filterValue: String, exact: Boolean, append: Boolean = false) {
         val db = database ?: return
+        val table = _state.value.table ?: return
+        val existingRows = if (append) _state.value.result?.rows.orEmpty() else emptyList()
+        val offset = existingRows.size
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, table = name, error = null, result = null) }
-            runCatching {
+            _state.update { it.copy(loading = reset, loadingMore = append, error = null) }
+            val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val columns = DatabaseEditor.columns(db, name)
-                    val rows = DatabaseEditor.readTable(db, name)
-                    columns to rows
+                    val columns = DatabaseEditor.columns(db, table)
+                    val page = DatabaseEditor.readTable(
+                        db = db,
+                        table = table,
+                        limit = PAGE_SIZE,
+                        offset = offset,
+                        filterColumn = filterColumn,
+                        filterValue = filterValue,
+                        exact = exact,
+                        columns = columns,
+                    )
+                    val total = if (reset) {
+                        DatabaseEditor.countRows(db, table, filterColumn, filterValue, exact, columns)
+                    } else {
+                        _state.value.totalRows
+                    }
+                    Triple(columns, page, total)
                 }
-            }.onSuccess { (columns, rows) ->
-                _state.update { it.copy(loading = false, columns = columns, result = rows) }
+            }
+            result.onSuccess { (columns, page, total) ->
+                _state.update { state ->
+                    val merged = if (append) {
+                        val base = state.result
+                        if (base == null) page else base.copy(rows = base.rows + page.rows)
+                    } else {
+                        page
+                    }
+                    state.copy(
+                        loading = false,
+                        loadingMore = false,
+                        columns = columns,
+                        result = merged,
+                        totalRows = total,
+                    )
+                }
             }.onFailure { error ->
-                _state.update { it.copy(loading = false, error = error.message ?: error.javaClass.simpleName) }
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        loadingMore = false,
+                        error = error.message ?: error.javaClass.simpleName,
+                    )
+                }
             }
         }
+    }
+
+    fun loadMore() {
+        val state = _state.value
+        val shown = state.result?.rows?.size ?: 0
+        if (state.loading || state.loadingMore || shown >= state.totalRows) return
+        queryTable(reset = false, filterColumn = state.filterColumn, filterValue = state.filterValue, exact = state.filterExact, append = true)
     }
 
     fun setSqlMode(enabled: Boolean) = _state.update { it.copy(sqlMode = enabled, error = null, message = null) }
@@ -154,7 +237,7 @@ class DbViewModel(app: Application) : AndroidViewModel(app) {
                 result
             }
                 .onSuccess { result ->
-                    _state.update { it.copy(loading = false, result = result, message = result.message) }
+                    _state.update { it.copy(loading = false, result = result, message = result.message, totalRows = result.rows.size) }
                 }
                 .onFailure { error ->
                     _state.update { it.copy(loading = false, error = error.message ?: error.javaClass.simpleName) }
@@ -163,8 +246,13 @@ class DbViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshTable() {
-        val table = _state.value.table
-        if (table == null) load(_state.value.path, rootEnabled) else selectTable(table)
+        val state = _state.value
+        val table = state.table
+        if (table == null) {
+            load(state.path, rootEnabled)
+        } else {
+            queryTable(reset = true, filterColumn = state.filterColumn, filterValue = state.filterValue, exact = state.filterExact)
+        }
     }
 
     fun updateRow(rowId: String, values: Map<String, String?>) {
@@ -177,7 +265,25 @@ class DbViewModel(app: Application) : AndroidViewModel(app) {
             }
                 .onSuccess {
                     _state.update { it.copy(message = tr(R.string.db_saved)) }
-                    selectTable(table)
+                    refreshTable()
+                }
+                .onFailure { error -> _state.update { it.copy(error = error.message ?: error.javaClass.simpleName) } }
+        }
+    }
+
+    fun insertRow(values: Map<String, String?>) {
+        val db = database ?: return
+        val table = _state.value.table ?: return
+        val info = _state.value.tables.firstOrNull { it.name == table }
+        if (info?.isView == true) return
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { DatabaseEditor.insertRow(db, table, values) }
+                persistCopiedFile()
+            }
+                .onSuccess {
+                    _state.update { it.copy(message = tr(R.string.db_inserted)) }
+                    refreshTable()
                 }
                 .onFailure { error -> _state.update { it.copy(error = error.message ?: error.javaClass.simpleName) } }
         }
@@ -193,7 +299,7 @@ class DbViewModel(app: Application) : AndroidViewModel(app) {
             }
                 .onSuccess {
                     _state.update { it.copy(message = tr(R.string.db_deleted)) }
-                    selectTable(table)
+                    refreshTable()
                 }
                 .onFailure { error -> _state.update { it.copy(error = error.message ?: error.javaClass.simpleName) } }
         }
@@ -208,5 +314,9 @@ class DbViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         closeDatabase()
+    }
+
+    companion object {
+        private const val PAGE_SIZE = 200
     }
 }

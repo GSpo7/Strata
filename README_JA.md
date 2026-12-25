@@ -10,9 +10,9 @@
 
 **ストラタ** は、パワーユーザー向けの機能を備えた Android 用の無料オープンソースファイルマネージャーです。2 ペイン、アーカイブ、APK と DEX の編集、コードエディタ、ネットワークストレージ、暗号化保管庫を提供します。広告なし、アカウントなし、トラッキングなし。
 
-**コミュニティによって維持** → 上流の [Strata](https://github.com/CluvexStudio/Strata) からのフォークです。不具合報告やプルリクエストはこのリポジトリで受け付けています。
+**ひとりで維持** → このフォークは現在ひとりで維持しており、協力していただける方を歓迎します。上流の [Strata](https://github.com/CluvexStudio/Strata) からのフォークです。不具合報告やプルリクエストはこのリポジトリで受け付けています。
 
-コントリビュートを歓迎します。不具合報告、プルリクエスト、翻訳への参加方法は [CONTRIBUTING.md](CONTRIBUTING.md) をご覧ください。
+コントリビュートを歓迎します。現在はひとりで維持しているため、メンテナンス、不具合報告、プルリクエスト、翻訳への協力を特に歓迎します。詳しくは [CONTRIBUTING.md](CONTRIBUTING.md) をご覧ください。
 
 ## 機能
 
@@ -70,15 +70,17 @@ native/build.sh
 
 ## 謝辞
 
-ストラタは **設定 → ストラタについて** に記載されたサードパーティのプロジェクトに支えられています。主なものは次のとおりです。
+ストラタは **設定 → ストラタについて** に記載されたサードパーティのプロジェクトや素材に支えられています。主なものは次のとおりです。
 
-- **UI と基盤** — Jetpack Compose、AndroidX、Material 3、Kotlin、Coil、Telephoto、Media3。
-- **エディタと APK/DEX ツール** — sora-editor、Oniguruma、jadx、smali、dex2jar、D8、apksig、ARSCLib。
-- **アーカイブ、暗号、ファイル形式** — Bouncy Castle、Apache Commons Compress、XZ for Java、zstd-jni、zip4j、UnRAR、dshz-archive（DSHZ コンテナとその復元サポート）。
-- **ネットワーク** — sshj、smbj、OkHttp、dnsjava、Apache FtpServer、Ktor。
-- **Android 統合とメディア** — libsu、Shizuku、Dhizuku、PDFium。
+- **UI と基盤** — Jetpack Compose、AndroidX、Material 3、Kotlin、kotlinx.coroutines、kotlinx.serialization、MaterialKolor、Coil、Telephoto、Media3（ExoPlayer）。
+- **エディタと APK/DEX ツール** — sora-editor、language-textmate、Oniguruma、jadx、smali、baksmali、dex2jar、D8（R8 プロジェクト）と同梱の ASM・Guava・fastutil・kotlinx-metadata、apksig、ARSCLib。
+- **アーカイブ、暗号、ファイル形式** — Bouncy Castle、Apache Commons Compress、Apache Commons Net、XZ for Java、zstd-jni、zip4j、UnRAR、dshz-archive（DSHZ コンテナとその復元サポート）。
+- **ネットワーク** — sshj、smbj、smbj-rpc（dcerpc）、OkHttp、okhttp-digest、dnsjava、Apache FtpServer、MINA、Ktor。
+- **Android 統合とメディア** — libsu、Shizuku、Dhizuku、Multiplatform Markdown Renderer、PDFium（pdfium-binaries ビルド）、UI 効果音とイラスト（ElevenLabs）。
 
-各コンポーネントはそれぞれのライセンスを保持します。完全な一覧はアプリ内に表示されます。
+各コンポーネントはそれぞれのライセンスを保持します。完全な一覧とライセンスはアプリ内に表示されます。
+
+ストラタの多くのパワーユーザー向け機能に着想を与えてくれた [MT Manager](https://mt2.cn/)、上流の [Strata](https://github.com/CluvexStudio/Strata) プロジェクトとそのコントリビューター、そして問題報告・翻訳・貢献をしてくださるすべての方に特別な感謝を表します。
 
 ## ライセンス
 

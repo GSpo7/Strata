@@ -8,6 +8,7 @@ enum class ActionMenu(val label: String) {
     OPEN_WITH("打开方式"),
     OPEN_AS_TEXT("作为文本打开"),
     HEX("十六进制查看"),
+    BASE64("Base64"),
     RENAME("重命名"),
     SHARE("分享"),
     CHECKSUM("校验和"),

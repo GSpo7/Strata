@@ -28,6 +28,7 @@ import dev.cluvex.strata.core.model.DrawerComponent
 import dev.cluvex.strata.core.model.ContrastLevel
 import dev.cluvex.strata.core.model.CornerStyle
 import dev.cluvex.strata.core.model.DateStyle
+import dev.cluvex.strata.core.model.DropAction
 import dev.cluvex.strata.core.model.FolderSorts
 import dev.cluvex.strata.core.model.IconShape
 import dev.cluvex.strata.core.model.ListPrefs
@@ -128,6 +129,9 @@ data class StrataSettings(
     val updateDownloadMirror: Boolean = true,
     val updateDownloadMirrorUrl: String = dev.cluvex.strata.core.update.UpdateRepository.DEFAULT_MIRROR,
     val updateDownloadMirrors: List<String> = emptyList(),
+    val apiEnabled: Boolean = false,
+    val apiPolicies: Map<String, String> = emptyMap(),
+    val apiDefaultPolicy: String = "ASK",
 )
 
 fun StrataSettings.sortFor(path: String): SortOrder = FolderSorts.effective(path, sortOrder, folderSorts)
@@ -178,6 +182,8 @@ class SettingsRepository(private val context: Context) {
         val DOUBLE_BACK = booleanPreferencesKey("double_back_exit")
         val ICON_SELECTS = booleanPreferencesKey("icon_tap_selects")
         val KEEP_SCREEN_TASKS = booleanPreferencesKey("keep_screen_on_tasks")
+        val DROP_ACTION = stringPreferencesKey("drop_action")
+        val DROP_OPEN_DELAY = intPreferencesKey("drop_open_delay_ms")
         val CONFLICT = stringPreferencesKey("conflict_choice")
         val BACKUP_ENABLED = booleanPreferencesKey("backup_enabled")
         val BACKUP_TIMESTAMPED = booleanPreferencesKey("backup_timestamped")
@@ -248,6 +254,9 @@ class SettingsRepository(private val context: Context) {
         val UPDATE_DOWNLOAD_MIRROR = booleanPreferencesKey("update_download_mirror")
         val UPDATE_DOWNLOAD_MIRROR_URL = stringPreferencesKey("update_download_mirror_url")
         val UPDATE_DOWNLOAD_MIRRORS = stringPreferencesKey("update_download_mirrors")
+        val API_ENABLED = booleanPreferencesKey("api_enabled")
+        val API_POLICIES = stringPreferencesKey("api_policies")
+        val API_DEFAULT_POLICY = stringPreferencesKey("api_default_policy")
 
         val BOOLEANS = listOf(
             SORT_DESC, DIRS_FIRST, SHOW_HIDDEN, DYNAMIC, PURE_BLACK, COLORFUL_ICONS, HAPTICS, SOUNDS, SOUNDS_IN_SILENT, THUMBNAILS, APK_ICONS, SHOW_DATE,
@@ -257,8 +266,9 @@ class SettingsRepository(private val context: Context) {
             EDITOR_HIGHLIGHT_BRACKETS, EDITOR_PINCH_ZOOM, EDITOR_STICKY_SCROLL, EDITOR_INDENT_GUIDES, EDITOR_PIN_LINE_NUMBERS,
             EDITOR_CURSOR_ANIMATION, EDITOR_KEEP_SCREEN_ON, READER_KEEP_SCREEN, APP_LOCK, PERSIAN_CALENDAR, USE_THIRD_PARTY_INSTALLER,
             UPDATE_AUTO_CHECK, UPDATE_AUTO_DOWNLOAD, UPDATE_CHECK_MIRROR, UPDATE_DOWNLOAD_MIRROR,
+            API_ENABLED,
                     )
-        val INTS = listOf(SEED, TRASH_CLEAN_DAYS, EDITOR_TAB_WIDTH)
+        val INTS = listOf(SEED, TRASH_CLEAN_DAYS, EDITOR_TAB_WIDTH, DROP_OPEN_DELAY)
         val FLOATS = listOf(TEXT_SCALE, EDITOR_TEXT_SIZE)
         val STRINGS = listOf(
             SORT_BY, FOLDER_SORTS, THEME_MODE, THEME_STYLE, CONTRAST, CORNERS, ICON_SHAPE, MOTION, VIEW_MODE, DATE_STYLE, SIZE_UNITS,
@@ -266,6 +276,9 @@ class SettingsRepository(private val context: Context) {
             RENAME_HISTORY, RECENT_COLORS, PLUGIN_PINS, LAST_LEFT, LAST_RIGHT, LAST_MIDDLE, PANE_MODE, RUN_COMMANDS, READER_THEME, READER_SPOTS, READER_MARKS,
             ACTION_LAYOUT, LOCK_DELAY, VAULT_LOCK_DELAY, CONTROL_BACKEND, CONTROL_BACKENDS, INSTALL_PRIORITY, DRAWER_BOX, THIRD_PARTY_INSTALLER_PACKAGE,
             UPDATE_CHECK_MIRROR_URL, UPDATE_CHECK_MIRRORS, UPDATE_DOWNLOAD_MIRROR_URL, UPDATE_DOWNLOAD_MIRRORS,
+            DROP_ACTION,
+            API_POLICIES,
+            API_DEFAULT_POLICY,
         )
 
         val PRIVATE: Set<String> = setOf(
@@ -353,6 +366,15 @@ class SettingsRepository(private val context: Context) {
     suspend fun setTrashByDefault(value: Boolean) = context.dataStore.edit { it[Keys.TRASH_DEFAULT] = value }
     suspend fun setTrashAutoCleanDays(days: Int) = context.dataStore.edit { it[Keys.TRASH_CLEAN_DAYS] = days }
     suspend fun setRootAccess(value: Boolean) = context.dataStore.edit { it[Keys.ROOT_ACCESS] = value }
+    suspend fun setApiEnabled(value: Boolean) = context.dataStore.edit { it[Keys.API_ENABLED] = value }
+    suspend fun setApiPolicy(packageName: String, policy: String?) = context.dataStore.edit { prefs ->
+        val map = decodeApiPolicies(prefs[Keys.API_POLICIES]).toMutableMap()
+        if (policy == null) map.remove(packageName) else map[packageName] = policy
+        prefs[Keys.API_POLICIES] = encodeApiPolicies(map)
+    }
+    suspend fun setApiDefaultPolicy(policy: String) = context.dataStore.edit { prefs ->
+        prefs[Keys.API_DEFAULT_POLICY] = policy.takeIf { it in setOf("ASK", "ALLOW", "DENY") } ?: "ASK"
+    }
     suspend fun setShizukuAccess(value: Boolean) = context.dataStore.edit { it[Keys.SHIZUKU_ACCESS] = value }
     suspend fun setDhizukuAccess(value: Boolean) = context.dataStore.edit { it[Keys.DHIZUKU_ACCESS] = value }
     suspend fun setUiDensity(value: UiDensity) = context.dataStore.edit { it[Keys.UI_DENSITY] = value.name }
@@ -573,7 +595,21 @@ class SettingsRepository(private val context: Context) {
             updateDownloadMirror = p[Keys.UPDATE_DOWNLOAD_MIRROR] ?: true,
             updateDownloadMirrorUrl = p[Keys.UPDATE_DOWNLOAD_MIRROR_URL] ?: dev.cluvex.strata.core.update.UpdateRepository.DEFAULT_MIRROR,
             updateDownloadMirrors = decodeLineList(p[Keys.UPDATE_DOWNLOAD_MIRRORS]),
+            apiEnabled = p[Keys.API_ENABLED] ?: false,
+            apiPolicies = decodeApiPolicies(p[Keys.API_POLICIES]),
+            apiDefaultPolicy = p[Keys.API_DEFAULT_POLICY]?.takeIf { it in setOf("ASK", "ALLOW", "DENY") } ?: "ASK",
         )
+
+        private fun decodeApiPolicies(raw: String?): Map<String, String> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return raw.split('\n').mapNotNull { line ->
+                val cut = line.indexOf('=')
+                if (cut <= 0) null else line.substring(0, cut).trim() to line.substring(cut + 1).trim()
+            }.filter { it.first.isNotEmpty() && it.second in setOf("ASK", "ALLOW", "DENY") }.toMap()
+        }
+
+        private fun encodeApiPolicies(map: Map<String, String>): String =
+            map.entries.sortedBy { it.key }.joinToString("\n") { "${it.key}=${it.value}" }
 
         private fun decodeActionMenu(raw: String?): List<ActionMenu> {
             if (raw == null) return ActionMenu.entries
@@ -676,6 +712,8 @@ class SettingsRepository(private val context: Context) {
             doubleBackToExit = p[Keys.DOUBLE_BACK] ?: true,
             iconTapSelects = p[Keys.ICON_SELECTS] ?: true,
             keepScreenOnTasks = p[Keys.KEEP_SCREEN_TASKS] ?: false,
+            dropAction = enumOf(p[Keys.DROP_ACTION], DropAction.MOVE),
+            dropOpenDelayMs = (p[Keys.DROP_OPEN_DELAY] ?: 950).coerceIn(200, 3000),
         )
 
         private fun writeBehavior(p: MutablePreferences, b: BehaviorPrefs) {
@@ -690,6 +728,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.DOUBLE_BACK] = b.doubleBackToExit
             p[Keys.ICON_SELECTS] = b.iconTapSelects
             p[Keys.KEEP_SCREEN_TASKS] = b.keepScreenOnTasks
+            p[Keys.DROP_ACTION] = b.dropAction.name
+            p[Keys.DROP_OPEN_DELAY] = b.dropOpenDelayMs.coerceIn(200, 3000)
         }
 
         internal fun readOperations(p: Preferences) = OperationPrefs(

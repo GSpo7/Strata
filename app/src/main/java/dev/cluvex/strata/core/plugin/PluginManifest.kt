@@ -12,12 +12,13 @@ data class PluginManifest(
     val author: String? = null,
     val description: String? = null,
     val api: Int = API,
-    val minApp: Int? = null,
+    val minApp: Int,
     val entry: String? = null,
     val preUninstall: List<PluginOperation> = emptyList(),
 ) {
     companion object {
         const val API = 3
+        const val MIN_APP_FLOOR = 20_000
 
         private val ID = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
         private val ENTRY = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+")
@@ -31,7 +32,7 @@ data class PluginManifest(
             manifest.author?.let { require(it.length <= 80) { "invalid plugin author" } }
             manifest.description?.let { require(it.length <= 4000) { "invalid plugin description" } }
             manifest.entry?.let { require(it.matches(ENTRY)) { "invalid plugin entry" } }
-            manifest.minApp?.let { require(it >= 0) { "invalid minApp" } }
+            require(manifest.minApp >= MIN_APP_FLOOR) { "minApp must be at least 2.0.0" }
             manifest.preUninstall.forEach { it.validate() }
             return manifest
         }
