@@ -173,6 +173,8 @@ object SettingsIndex {
         SettingEntry(R.string.settings_double_back, SettingsPage.BEHAVIOR, R.string.settings_kw_double_back),
         SettingEntry(R.string.settings_icon_tap, SettingsPage.BEHAVIOR, R.string.settings_kw_icon_tap),
         SettingEntry(R.string.settings_screen_on_tasks, SettingsPage.BEHAVIOR, R.string.settings_kw_screen_on_tasks),
+        SettingEntry(R.string.settings_drag_drop, SettingsPage.BEHAVIOR, R.string.settings_kw_drag_drop),
+        SettingEntry(R.string.settings_drag_selected_only, SettingsPage.BEHAVIOR, R.string.settings_kw_drag_drop),
         SettingEntry(R.string.settings_drag_drop_action, SettingsPage.BEHAVIOR, R.string.settings_kw_drag_drop),
         SettingEntry(R.string.settings_drag_open_delay, SettingsPage.BEHAVIOR, R.string.settings_kw_drag_drop),
         SettingEntry(R.string.settings_conflict, SettingsPage.OPERATIONS, R.string.settings_kw_conflict),

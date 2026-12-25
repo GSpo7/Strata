@@ -154,6 +154,7 @@ import dev.cluvex.strata.feature.explorer.components.SortSheet
 import dev.cluvex.strata.feature.explorer.components.SplitDialog
 import dev.cluvex.strata.feature.explorer.components.TaskOverlay
 import dev.cluvex.strata.feature.explorer.components.TransferDialog
+import dev.cluvex.strata.feature.explorer.components.DropActionDialog
 import dev.cluvex.strata.feature.explorer.components.RenameConflictDialog
 import dev.cluvex.strata.feature.props.PropertiesSheet
 import dev.cluvex.strata.feature.remote.HostKeyChangedDialog
@@ -693,31 +694,11 @@ fun ExplorerScreen(
         )
     }
     ui.dropChoice?.let { request ->
-        AlertDialog(
-            onDismissRequest = vm::cancelDropChoice,
-            title = { Text(stringResource(R.string.explorer_drop_choice_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.explorer_drop_choice_message,
-                        request.items.size,
-                        request.destination,
-                    ),
-                )
-            },
-            confirmButton = {
-                Row {
-                    TextButton(onClick = { vm.confirmDropChoice(move = false) }) {
-                        Text(stringResource(R.string.explorer_drop_copy))
-                    }
-                    TextButton(onClick = { vm.confirmDropChoice(move = true) }) {
-                        Text(stringResource(R.string.explorer_drop_move))
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = vm::cancelDropChoice) { Text(stringResource(R.string.common_cancel)) }
-            },
+        DropActionDialog(
+            count = request.items.size,
+            destination = ui.displayPath(request.destination),
+            onChoose = { move -> vm.confirmDropChoice(move) },
+            onDismiss = vm::cancelDropChoice,
         )
     }
 

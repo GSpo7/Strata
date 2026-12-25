@@ -286,6 +286,21 @@ fun BehaviorPage(settings: StrataSettings, act: SettingsActions, activeFolder: S
         SettingsGroup(stringResource(R.string.settings_group_gestures)) {
             switch(tr(R.string.settings_double_back), b.doubleBackToExit, { v -> act.behavior { it.copy(doubleBackToExit = v) } }, summary = tr(R.string.settings_double_back_summary), icon = Icons.AutoMirrored.Rounded.ExitToApp)
             switch(tr(R.string.settings_icon_tap), b.iconTapSelects, { v -> act.behavior { it.copy(iconTapSelects = v) } }, summary = tr(R.string.settings_icon_tap_summary), icon = Icons.Rounded.SelectAll)
+            switch(
+                tr(R.string.settings_drag_drop),
+                b.dragAndDrop,
+                { v -> act.behavior { it.copy(dragAndDrop = v) } },
+                summary = tr(R.string.settings_drag_drop_summary),
+                icon = Icons.Rounded.DragIndicator,
+            )
+            switch(
+                tr(R.string.settings_drag_selected_only),
+                b.dragSelectedOnly,
+                { v -> act.behavior { it.copy(dragSelectedOnly = v) } },
+                summary = tr(R.string.settings_drag_selected_only_summary),
+                icon = Icons.Rounded.SelectAll,
+                enabled = b.dragAndDrop,
+            )
             pick(
                 tr(R.string.settings_drag_drop_action),
                 DropAction.entries,
@@ -293,6 +308,7 @@ fun BehaviorPage(settings: StrataSettings, act: SettingsActions, activeFolder: S
                 { tr(it.label) },
                 { a -> act.behavior { it.copy(dropAction = a) } },
                 icon = Icons.Rounded.DragIndicator,
+                enabled = b.dragAndDrop,
             )
             slider(
                 title = tr(R.string.settings_drag_open_delay),
@@ -302,6 +318,7 @@ fun BehaviorPage(settings: StrataSettings, act: SettingsActions, activeFolder: S
                 valueLabel = { ms -> tr(R.string.settings_drag_open_delay_value, ms.toInt()) },
                 onChange = { v -> act.behavior { it.copy(dropOpenDelayMs = v.toInt()) } },
                 icon = Icons.Rounded.Schedule,
+                enabled = b.dragAndDrop,
             )
         }
         SettingsGroup(stringResource(R.string.settings_group_working)) {

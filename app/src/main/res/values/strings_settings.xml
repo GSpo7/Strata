@@ -232,6 +232,10 @@
     <string name="settings_double_back_summary">So one stray back press doesn\'t close Strata</string>
     <string name="settings_icon_tap">Tap the icon to select</string>
     <string name="settings_icon_tap_summary">Tapping a file\'s icon selects it; tapping its name opens it</string>
+    <string name="settings_drag_drop">Hold and drag files</string>
+    <string name="settings_drag_drop_summary">Long-press a file or folder, then drag it onto a folder or another pane</string>
+    <string name="settings_drag_selected_only">Drag selected items only</string>
+    <string name="settings_drag_selected_only_summary">Unselected items cannot be dragged so a long press never moves anything by mistake</string>
     <string name="settings_group_working">While working</string>
     <string name="settings_screen_on_tasks">Keep the screen on during tasks</string>
     <string name="settings_screen_on_tasks_summary">The screen stays awake while files are copied, moved or packed</string>
@@ -609,7 +613,7 @@
     <string name="settings_drag_drop_action_summary">What happens when you drop files onto a folder</string>
     <string name="settings_drag_open_delay">Folder open delay</string>
     <string name="settings_drag_open_delay_value">%1$d ms</string>
-    <string name="settings_kw_drag_drop">drag drop move copy ask hover folder delay</string>
+    <string name="settings_kw_drag_drop">drag drop move copy ask hover folder delay hold long press selected</string>
     <string name="settings_start_pick_title">Choose a folder</string>
     <string name="settings_start_pick_builtin">Built-in file picker</string>
     <string name="settings_start_pick_tree">System folder picker</string>

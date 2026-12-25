@@ -231,6 +231,10 @@
     <string name="settings_double_back_summary">تا یک بار زدن اتفاقی «بازگشت» Strata را نبندد</string>
     <string name="settings_icon_tap">انتخاب با لمس نماد</string>
     <string name="settings_icon_tap_summary">لمس نماد فایل آن را انتخاب میکند و لمس نامش آن را باز میکند</string>
+    <string name="settings_drag_drop">نگه داشتن و کشیدن فایل‌ها</string>
+    <string name="settings_drag_drop_summary">فایل یا پوشه را نگه دارید، سپس آن را روی یک پوشه یا قاب دیگر بکشید</string>
+    <string name="settings_drag_selected_only">فقط موارد انتخاب‌شده کشیده شوند</string>
+    <string name="settings_drag_selected_only_summary">موارد انتخاب‌نشده کشیده نمی‌شوند تا هیچ لمس طولانی‌ای چیزی را اشتباه جابه‌جایی نکند</string>
     <string name="settings_group_working">هنگام کار</string>
     <string name="settings_screen_on_tasks">روشن ماندن صفحه هنگام انجام کارها</string>
     <string name="settings_screen_on_tasks_summary">تا وقتی فایلها کپی، منتقل یا فشرده میشوند، صفحه خاموش نمیشود</string>
@@ -607,7 +611,7 @@
     <string name="settings_drag_drop_action_summary">کاری که هنگام رها کردن فایل روی پوشه انجام می‌شود</string>
     <string name="settings_drag_open_delay">تأخیر باز شدن پوشه</string>
     <string name="settings_drag_open_delay_value">%1$d میلی‌ثانیه</string>
-    <string name="settings_kw_drag_drop">کشیدن رها کردن کپی انتقال پرسیدن پوشه تأخیر</string>
+    <string name="settings_kw_drag_drop">کشیدن رها کردن کپی انتقال پرسیدن پوشه تأخیر نگه داشتن لمس طولانی انتخاب</string>
     <string name="settings_start_pick_title">انتخاب پوشه</string>
     <string name="settings_start_pick_builtin">انتخابگر داخلی فایل</string>
     <string name="settings_start_pick_tree">انتخابگر پوشه سیستم</string>

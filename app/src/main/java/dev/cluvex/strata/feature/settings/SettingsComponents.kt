@@ -419,7 +419,7 @@ fun <T> SettingsGroupScope.pick(
     detail: ((T) -> String?)? = null,
 ) = item { shapes ->
     var open by remember { mutableStateOf(false) }
-    PickItem(title, label(selected), icon, tint, enabled, shapes) { open = true }
+    PickItem(title, label(selected), icon, tint, enabled, shapes) { if (enabled) open = true }
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
@@ -475,6 +475,7 @@ fun SettingsGroupScope.slider(
     icon: ImageVector? = null,
     tint: Tint = Tint.SECONDARY,
     preview: (@Composable (Float) -> Unit)? = null,
+    enabled: Boolean = true,
 ) = custom(title = title, icon = icon, tint = tint) {
     var live by remember(value) { mutableFloatStateOf(value) }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -484,6 +485,7 @@ fun SettingsGroupScope.slider(
             onValueChangeFinished = { onChange(live) },
             valueRange = range,
             steps = steps,
+            enabled = enabled,
             modifier = Modifier.weight(1f).testTag("setting-slider"),
         )
         Text(valueLabel(live), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 12.dp))

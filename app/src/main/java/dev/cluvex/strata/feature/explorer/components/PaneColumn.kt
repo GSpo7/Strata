@@ -275,7 +275,7 @@ fun PaneColumn(
     ) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, shadowElevation = 6.dp) {
             Text(
-                stringResource(R.string.explorer_move_here),
+                stringResource(R.string.explorer_drop_here),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -725,7 +725,14 @@ private fun EmptyFolder(
     }
 }
 
-private class DragLinks(val drag: FileDragState?, val pane: Pane, val folder: FolderPage, val selected: Set<String>) {
+private class DragLinks(
+    val drag: FileDragState?,
+    val pane: Pane,
+    val folder: FolderPage,
+    val selected: Set<String>,
+    val canDrag: Boolean,
+    val selectedOnly: Boolean,
+) {
     private val paths = drag?.paths ?: emptySet()
     private val hoverKey = drag?.hover?.key
     private val gulp = drag?.gulp
@@ -767,6 +774,7 @@ private class DragLinks(val drag: FileDragState?, val pane: Pane, val folder: Fo
 
     fun start(item: FileItem): ((Offset, PointerId) -> Boolean)? {
         val d = drag ?: return null
+        if (!canDrag || (selectedOnly && item.path !in selected)) return null
         return { at, id ->
             val items = if (item.path in selected) folder.items.filter { it.path in selected } else listOf(item)
             d.begin(DragSession(pane, items, item, id, Rect(at, at)), at)
@@ -776,5 +784,7 @@ private class DragLinks(val drag: FileDragState?, val pane: Pane, val folder: Fo
 }
 
 @Composable
-private fun rememberDragLinks(drag: FileDragState?, pane: Pane, folder: FolderPage, selected: Set<String>): DragLinks =
-    DragLinks(drag, pane, folder, selected)
+private fun rememberDragLinks(drag: FileDragState?, pane: Pane, folder: FolderPage, selected: Set<String>): DragLinks {
+    val behavior = LocalSettings.current.behavior
+    return DragLinks(drag, pane, folder, selected, behavior.dragAndDrop, behavior.dragSelectedOnly)
+}

@@ -103,6 +103,7 @@
     </plurals>
     <string name="explorer_upload_failed">بارگذاری ناموفق بود — \u2068%1$s\u2069</string>
     <string name="explorer_move_here">انتقال به اینجا</string>
+    <string name="explorer_drop_here">اینجا رها کنید</string>
     <string name="explorer_paste_here">جای‌گذاری در اینجا</string>
     <string name="explorer_run_project_kind">اجرای پروژه (\u2068%1$s\u2069)</string>
     <string name="explorer_new_project">پروژه جدید…</string>
@@ -248,6 +249,11 @@
     <string name="explorer_conflict_one">\u200F«\u2068%1$s\u2069» از قبل در مقصد وجود دارد.</string>
     <string name="explorer_conflict_many">\u200F%1$d مورد از %2$d مورد از قبل در مقصد وجود دارد:</string>
     <string name="explorer_conflict_question">چه کاری انجام شود؟</string>
+    <string name="explorer_drop_title">انتقال یا کپی؟</string>
+    <plurals name="explorer_drop_message">
+        <item quantity="one">\u200F%d مورد رها شد روی:</item>
+        <item quantity="other">\u200F%d مورد رها شد روی:</item>
+    </plurals>
     <string name="explorer_conflict_keep_both">نگه داشتن هر دو (تغییر نام مورد جدید)</string>
     <string name="explorer_conflict_replace">جایگزینی (پوشه‌ها ادغام می‌شوند)</string>
     <string name="explorer_checksums">چک‌سام‌ها</string>
@@ -293,10 +299,6 @@
     <string name="explorer_bookmark_select">انتخاب</string>
     <string name="explorer_bookmark_file">فایل</string>
     <string name="explorer_bookmark_directory">پوشه</string>
-    <string name="explorer_drop_choice_title">رها کردن فایل‌ها</string>
-    <string name="explorer_drop_choice_message">افزودن %1$d مورد به %2$s؟</string>
-    <string name="explorer_drop_copy">کپی</string>
-    <string name="explorer_drop_move">انتقال</string>
     <string name="explorer_base64_title">Base64</string>
     <string name="explorer_base64_restore">تبدیل به فایل اصلی</string>
     <string name="explorer_base64_saved">ذخیره شد %1$s</string>

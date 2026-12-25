@@ -97,6 +97,7 @@
     </plurals>
     <string name="explorer_upload_failed">上传失败：%1$s</string>
     <string name="explorer_move_here">移动到此处</string>
+    <string name="explorer_drop_here">拖放到此处</string>
     <string name="explorer_paste_here">粘贴到此处</string>
     <string name="explorer_run_project_kind">运行项目 · %1$s</string>
     <string name="explorer_new_project">新建项目…</string>
@@ -236,6 +237,10 @@
     <string name="explorer_conflict_one">目标位置已存在“%1$s”。</string>
     <string name="explorer_conflict_many">%2$d 项中有 %1$d 项已存在于目标位置：</string>
     <string name="explorer_conflict_question">要如何处理？</string>
+    <string name="explorer_drop_title">移动还是复制？</string>
+    <plurals name="explorer_drop_message">
+        <item quantity="other">%d 项已放到：</item>
+    </plurals>
     <string name="explorer_conflict_keep_both">保留两者（重命名新项）</string>
     <string name="explorer_conflict_replace">替换（文件夹将合并）</string>
     <string name="explorer_checksums">校验值</string>
@@ -281,10 +286,6 @@
     <string name="explorer_bookmark_select">选择</string>
     <string name="explorer_bookmark_file">文件</string>
     <string name="explorer_bookmark_directory">目录</string>
-    <string name="explorer_drop_choice_title">放下文件</string>
-    <string name="explorer_drop_choice_message">将 %1$d 个项目放下到 %2$s？</string>
-    <string name="explorer_drop_copy">复制</string>
-    <string name="explorer_drop_move">移动</string>
     <string name="explorer_base64_title">Base64</string>
     <string name="explorer_base64_restore">转为原文件</string>
     <string name="explorer_base64_saved">已保存 %1$s</string>

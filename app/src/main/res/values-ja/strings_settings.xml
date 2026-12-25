@@ -232,6 +232,10 @@
     <string name="settings_double_back_summary">誤って 1 回戻るを押しても Strata が閉じません</string>
     <string name="settings_icon_tap">アイコンをタップして選択</string>
     <string name="settings_icon_tap_summary">ファイルのアイコンをタップすると選択され、名前をタップすると開きます</string>
+    <string name="settings_drag_drop">長押ししてファイルをドラッグ</string>
+    <string name="settings_drag_drop_summary">ファイルやフォルダーを長押しし、フォルダーや別のペインにドラッグします</string>
+    <string name="settings_drag_selected_only">選択した項目のみドラッグ</string>
+    <string name="settings_drag_selected_only_summary">選択していない項目はドラッグできないため、長押しで誤って移動することがありません</string>
     <string name="settings_group_working">処理中</string>
     <string name="settings_screen_on_tasks">処理中は画面をオンのままにする</string>
     <string name="settings_screen_on_tasks_summary">ファイルのコピー、移動、圧縮中は画面がスリープしません</string>
@@ -597,7 +601,7 @@
     <string name="settings_drag_drop_action_summary">ファイルをフォルダーにドロップしたときの動作</string>
     <string name="settings_drag_open_delay">フォルダーを開くまでの時間</string>
     <string name="settings_drag_open_delay_value">%1$d ミリ秒</string>
-    <string name="settings_kw_drag_drop">ドラッグ ドロップ コピー 移動 確認 フォルダー 遅延</string>
+    <string name="settings_kw_drag_drop">ドラッグ ドロップ コピー 移動 確認 フォルダー 遅延 長押し 選択</string>
     <string name="settings_start_pick_title">フォルダーを選択</string>
     <string name="settings_start_pick_builtin">内蔵ファイル選択</string>
     <string name="settings_start_pick_tree">システムのフォルダー選択</string>

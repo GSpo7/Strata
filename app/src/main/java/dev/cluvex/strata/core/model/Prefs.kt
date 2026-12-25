@@ -64,6 +64,8 @@ data class BehaviorPrefs(
     val middlePath: String = "",
     val doubleBackToExit: Boolean = true,
     val iconTapSelects: Boolean = true,
+    val dragAndDrop: Boolean = true,
+    val dragSelectedOnly: Boolean = false,
     val keepScreenOnTasks: Boolean = false,
     val dropAction: DropAction = DropAction.MOVE,
     val dropOpenDelayMs: Int = 950,

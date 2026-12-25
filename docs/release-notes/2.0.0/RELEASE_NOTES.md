@@ -16,7 +16,7 @@ This release adds the file API, an SO editor, Base64 tools, resumable update dow
 - **SO editor** — a read-only ELF browser with overview, sections, symbols, imports, exports and strings. Its interface is only modeled after the MT Manager SO editor (UI imitation only).
 - **Base64 tools** — long-press a file to convert it to Base64 with copy and save-as-`.base64` buttons; opening a `.base64` file offers conversion back to the original file. Multi-select conversions use a scrollable dialog and ignore folders.
 - **Update downloads** — pause and resume with HTTP Range continuation, cancel removes the downloaded data, old files are removed before a new download, and update installation honours the third-party installer setting (otherwise the system package installer).
-- **Drag and drop settings** — choose ask/copy/move when dropping files (default move) and adjust the folder-hover confirmation delay.
+- **Drag and drop settings** — choose ask/copy/move when dropping files (default move), adjust the folder-hover confirmation delay, turn long-press dragging off, or restrict dragging to selected items.
 - **Bookmarks** — the add button is now a Select menu with File (ACTION_OPEN_DOCUMENT) and Folder (ACTION_OPEN_DOCUMENT_TREE) choices; SAF tree bookmarks are no longer shown as cloud storage.
 - **Update history** — a separate page in Settings; **Feedback** opens a new GitHub issue.
 - **Database editor** — rebuilt with filters, paging, schema view, row insertion and an MT-style layout, still supporting restricted folders.

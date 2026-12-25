@@ -181,6 +181,8 @@ class SettingsRepository(private val context: Context) {
         val MIDDLE_PATH = stringPreferencesKey("middle_path")
         val DOUBLE_BACK = booleanPreferencesKey("double_back_exit")
         val ICON_SELECTS = booleanPreferencesKey("icon_tap_selects")
+        val DRAG_AND_DROP = booleanPreferencesKey("drag_and_drop")
+        val DRAG_SELECTED_ONLY = booleanPreferencesKey("drag_selected_only")
         val KEEP_SCREEN_TASKS = booleanPreferencesKey("keep_screen_on_tasks")
         val DROP_ACTION = stringPreferencesKey("drop_action")
         val DROP_OPEN_DELAY = intPreferencesKey("drop_open_delay_ms")
@@ -260,7 +262,7 @@ class SettingsRepository(private val context: Context) {
 
         val BOOLEANS = listOf(
             SORT_DESC, DIRS_FIRST, SHOW_HIDDEN, DYNAMIC, PURE_BLACK, COLORFUL_ICONS, HAPTICS, SOUNDS, SOUNDS_IN_SILENT, THUMBNAILS, APK_ICONS, SHOW_DATE,
-            SHOW_SIZE, USE_24H, WRAP_NAMES, SHOW_EXTENSIONS, DOUBLE_BACK, ICON_SELECTS, KEEP_SCREEN_TASKS, KEEP_MTIME, SECURE_SCREEN,
+            SHOW_SIZE, USE_24H, WRAP_NAMES, SHOW_EXTENSIONS, DOUBLE_BACK, ICON_SELECTS, DRAG_AND_DROP, DRAG_SELECTED_ONLY, KEEP_SCREEN_TASKS, KEEP_MTIME, SECURE_SCREEN,
             DUAL_PANE, TRASH_DEFAULT, ROOT_ACCESS, SHIZUKU_ACCESS, DHIZUKU_ACCESS, VERIFY_BEFORE_INSTALL, INSTALL_WITH_ROOT, INSTALL_WITH_SHIZUKU, INSTALL_WITH_DHIZUKU, EDITOR_WRAP, BACKUP_ENABLED, BACKUP_TIMESTAMPED, BACKUP_BOOKMARKS, BACKUP_COMMAND_FAVORITES,
             EDITOR_LINE_NUMBERS, EDITOR_WHITESPACE, EDITOR_SYMBOL_BAR, EDITOR_AUTO_INDENT, EDITOR_AUTO_PAIRS, EDITOR_HIGHLIGHT_LINE,
             EDITOR_HIGHLIGHT_BRACKETS, EDITOR_PINCH_ZOOM, EDITOR_STICKY_SCROLL, EDITOR_INDENT_GUIDES, EDITOR_PIN_LINE_NUMBERS,
@@ -711,6 +713,8 @@ class SettingsRepository(private val context: Context) {
             middlePath = p[Keys.MIDDLE_PATH] ?: "",
             doubleBackToExit = p[Keys.DOUBLE_BACK] ?: true,
             iconTapSelects = p[Keys.ICON_SELECTS] ?: true,
+            dragAndDrop = p[Keys.DRAG_AND_DROP] ?: true,
+            dragSelectedOnly = p[Keys.DRAG_SELECTED_ONLY] ?: false,
             keepScreenOnTasks = p[Keys.KEEP_SCREEN_TASKS] ?: false,
             dropAction = enumOf(p[Keys.DROP_ACTION], DropAction.MOVE),
             dropOpenDelayMs = (p[Keys.DROP_OPEN_DELAY] ?: 950).coerceIn(200, 3000),
@@ -727,6 +731,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.MIDDLE_PATH] = b.middlePath.trim()
             p[Keys.DOUBLE_BACK] = b.doubleBackToExit
             p[Keys.ICON_SELECTS] = b.iconTapSelects
+            p[Keys.DRAG_AND_DROP] = b.dragAndDrop
+            p[Keys.DRAG_SELECTED_ONLY] = b.dragSelectedOnly
             p[Keys.KEEP_SCREEN_TASKS] = b.keepScreenOnTasks
             p[Keys.DROP_ACTION] = b.dropAction.name
             p[Keys.DROP_OPEN_DELAY] = b.dropOpenDelayMs.coerceIn(200, 3000)

@@ -115,6 +115,7 @@
     </plurals>
     <string name="explorer_upload_failed">Не удалось загрузить — %1$s</string>
     <string name="explorer_move_here">Переместить сюда</string>
+    <string name="explorer_drop_here">Перетащить сюда</string>
     <string name="explorer_paste_here">Вставить сюда</string>
     <string name="explorer_run_project_kind">Запустить проект · %1$s</string>
     <string name="explorer_new_project">Новый проект…</string>
@@ -272,6 +273,13 @@
     <string name="explorer_conflict_one">«%1$s» уже есть в папке назначения.</string>
     <string name="explorer_conflict_many">%1$d из %2$d уже есть в папке назначения:</string>
     <string name="explorer_conflict_question">Что сделать?</string>
+    <string name="explorer_drop_title">Переместить или копировать?</string>
+    <plurals name="explorer_drop_message">
+        <item quantity="one">%d элемент перетащен в:</item>
+        <item quantity="few">%d элемента перетащены в:</item>
+        <item quantity="many">%d элементов перетащено в:</item>
+        <item quantity="other">%d элемента перетащены в:</item>
+    </plurals>
     <string name="explorer_conflict_keep_both">Оставить оба (переименовать новый)</string>
     <string name="explorer_conflict_replace">Заменить (папки объединяются)</string>
     <string name="explorer_checksums">Контрольные суммы</string>
@@ -317,10 +325,6 @@
     <string name="explorer_bookmark_select">Выбрать</string>
     <string name="explorer_bookmark_file">Файл</string>
     <string name="explorer_bookmark_directory">Папка</string>
-    <string name="explorer_drop_choice_title">Перетащить файлы</string>
-    <string name="explorer_drop_choice_message">Перетащить %1$d элемент(ов) в %2$s?</string>
-    <string name="explorer_drop_copy">Копировать</string>
-    <string name="explorer_drop_move">Переместить</string>
     <string name="explorer_base64_title">Base64</string>
     <string name="explorer_base64_restore">Преобразовать в исходный файл</string>
     <string name="explorer_base64_saved">Сохранено %1$s</string>

@@ -168,7 +168,7 @@ fun DragLayer(state: FileDragState, origin: () -> Offset) {
     val above = with(density) { 52.dp.toPx() }
     val hint = when {
         hover == null -> if (ghost.items.size > 1) pluralStringResource(R.plurals.common_items, ghost.items.size, ghost.items.size) else stringResource(R.string.explorer_drop_on_folder)
-        hover.kind == DropKind.PANE -> stringResource(R.string.explorer_move_here)
+        hover.kind == DropKind.PANE -> stringResource(R.string.explorer_drop_here)
         hover.kind == DropKind.PARENT -> stringResource(R.string.explorer_up_one_folder)
         else -> stringResource(R.string.explorer_drop_into, hover.dir.substringAfterLast('/'))
     }

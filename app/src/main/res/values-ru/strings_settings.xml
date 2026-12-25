@@ -231,6 +231,10 @@
     <string name="settings_double_back_summary">Чтобы случайное нажатие «Назад» не закрывало Strata</string>
     <string name="settings_icon_tap">Выделение нажатием на значок</string>
     <string name="settings_icon_tap_summary">Нажатие на значок файла выделяет его, нажатие на имя — открывает</string>
+    <string name="settings_drag_drop">Перетаскивание удержанием</string>
+    <string name="settings_drag_drop_summary">Удерживайте файл или папку, затем перетащите на папку или другую панель</string>
+    <string name="settings_drag_selected_only">Перетаскивать только выделенное</string>
+    <string name="settings_drag_selected_only_summary">Невыделенные элементы нельзя перетащить, поэтому долгое нажатие ничего не переместит случайно</string>
     <string name="settings_group_working">Во время работы</string>
     <string name="settings_screen_on_tasks">Не выключать экран во время задач</string>
     <string name="settings_screen_on_tasks_summary">Экран не гаснет, пока файлы копируются, перемещаются или упаковываются</string>
@@ -625,7 +629,7 @@
     <string name="settings_drag_drop_action_summary">Что делать при перетаскивании файлов в папку</string>
     <string name="settings_drag_open_delay">Задержка открытия папки</string>
     <string name="settings_drag_open_delay_value">%1$d мс</string>
-    <string name="settings_kw_drag_drop">перетаскивание копировать переместить спрашивать папка задержка</string>
+    <string name="settings_kw_drag_drop">перетаскивание копировать переместить спрашивать папка задержка удержание долгое нажатие выбор</string>
     <string name="settings_start_pick_title">Выберите папку</string>
     <string name="settings_start_pick_builtin">Встроенный выбор файлов</string>
     <string name="settings_start_pick_tree">Системный выбор папки</string>

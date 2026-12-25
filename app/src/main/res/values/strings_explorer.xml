@@ -103,6 +103,7 @@
     </plurals>
     <string name="explorer_upload_failed">Upload failed — %1$s</string>
     <string name="explorer_move_here">Move here</string>
+    <string name="explorer_drop_here">Drop here</string>
     <string name="explorer_paste_here">Paste here</string>
     <string name="explorer_run_project_kind">Run project · %1$s</string>
     <string name="explorer_new_project">New project…</string>
@@ -248,6 +249,11 @@
     <string name="explorer_conflict_one">\"%1$s\" already exists in the destination.</string>
     <string name="explorer_conflict_many">%1$d of %2$d item(s) already exist in the destination:</string>
     <string name="explorer_conflict_question">What should happen?</string>
+    <string name="explorer_drop_title">Move or copy?</string>
+    <plurals name="explorer_drop_message">
+        <item quantity="one">%d item was dropped on:</item>
+        <item quantity="other">%d items were dropped on:</item>
+    </plurals>
     <string name="explorer_conflict_keep_both">Keep both (rename the new one)</string>
     <string name="explorer_conflict_replace">Replace (folders are merged)</string>
     <string name="explorer_checksums">Checksums</string>
@@ -293,10 +299,6 @@
     <string name="explorer_bookmark_select">Select</string>
     <string name="explorer_bookmark_file">File</string>
     <string name="explorer_bookmark_directory">Folder</string>
-    <string name="explorer_drop_choice_title">Drop files</string>
-    <string name="explorer_drop_choice_message">Drop %1$d item(s) into %2$s?</string>
-    <string name="explorer_drop_copy">Copy</string>
-    <string name="explorer_drop_move">Move</string>
     <string name="explorer_base64_title">Base64</string>
     <string name="explorer_base64_restore">Convert to original file</string>
     <string name="explorer_base64_saved">Saved %1$s</string>
