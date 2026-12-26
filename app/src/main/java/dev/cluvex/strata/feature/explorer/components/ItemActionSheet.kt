@@ -107,6 +107,7 @@ class ItemActions(
     val onMoveToVault: () -> Unit = {},
     val onRestore: () -> Unit = {},
     val onExportList: () -> Unit = {},
+    val onBase64: () -> Unit = {},
 )
 
 private class SheetEntry(val icon: ImageVector, @StringRes val label: Int, val onClick: () -> Unit)
@@ -161,6 +162,7 @@ fun ItemActionSheet(
         SheetAction.RESTORE -> SheetEntry(a.icon, a.label, actions.onRestore)
         SheetAction.PROPERTIES -> SheetEntry(a.icon, a.label, actions.onProperties)
         SheetAction.EXPORT -> SheetEntry(Icons.Rounded.Description, a.label, actions.onExportList)
+        SheetAction.BASE64 -> SheetEntry(a.icon, a.label, actions.onBase64)
     }
 
     val primary = layout.zones[0].filter { it.available(context) }.map(::entry)

@@ -30,6 +30,9 @@ import dev.cluvex.strata.R
 fun UpdateDialog(
     ui: UpdateUiState,
     onDownload: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onCancel: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val release = ui.release ?: return
@@ -74,13 +77,22 @@ fun UpdateDialog(
                     } else {
                         Spacer(Modifier.weight(1f))
                     }
-                    if (ui.downloading) {
+                    if (ui.downloading || ui.paused) {
                         LinearProgressIndicator(progress = { ui.progress }, modifier = Modifier.fillMaxWidth())
                         Text(
-                            stringResource(R.string.update_downloading, (ui.progress * 100).toInt()),
+                            if (ui.paused) stringResource(R.string.update_paused, (ui.progress * 100).toInt())
+                            else stringResource(R.string.update_downloading, (ui.progress * 100).toInt()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (ui.downloading) {
+                                TextButton(onClick = onPause) { Text(stringResource(R.string.update_pause)) }
+                            } else {
+                                TextButton(onClick = onResume) { Text(stringResource(R.string.update_resume)) }
+                            }
+                            TextButton(onClick = onCancel) { Text(stringResource(R.string.update_cancel_download)) }
+                        }
                     }
                     if (ui.downloadError != null) {
                         Text(
@@ -95,8 +107,10 @@ fun UpdateDialog(
                         horizontalArrangement = Arrangement.End,
                     ) {
                         TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) }
-                        TextButton(onClick = onDownload, enabled = !ui.downloading) {
-                            Text(stringResource(R.string.update_download))
+                        if (!ui.paused) {
+                            TextButton(onClick = onDownload, enabled = !ui.downloading) {
+                                Text(stringResource(R.string.update_download))
+                            }
                         }
                     }
                 }

@@ -10,9 +10,9 @@
 
 **Strata** is a free, open-source file manager for Android with the tools power users need: two panes, archives, APK and DEX editing, a code editor, network storages and an encrypted vault. No ads, no accounts, no tracking.
 
-**Community maintained** → Forked from upstream [Strata](https://github.com/CluvexStudio/Strata). Issues and pull requests are welcome here.
+**Solo maintained** → This fork is currently maintained by one person alone, and collaboration is welcome. Forked from upstream [Strata](https://github.com/CluvexStudio/Strata). Issues and pull requests are welcome here.
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs, send pull requests and help with translations.
+Contributions are welcome — the project is currently maintained by a single person, so help with maintenance, reports, pull requests and translations is especially appreciated. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
 ## Features
 
@@ -80,7 +80,7 @@ Strata is built on third-party projects and assets listed in the app under **Set
 
 Each component keeps its own license; the full list and licenses are shown in the app.
 
-Special thanks to [MT Manager](https://mt2.cn/) for the inspiration behind many of Strata's power-user workflows, and to the upstream [Strata](https://github.com/CluvexStudio/Strata) project and its contributors.
+Special thanks to [MT Manager](https://mt2.cn/) for the inspiration behind many of Strata's power-user workflows, to the upstream [Strata](https://github.com/CluvexStudio/Strata) project and its contributors, and to everyone who reports issues, translates or contributes to this fork.
 
 ## License
 

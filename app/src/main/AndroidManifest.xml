@@ -32,6 +32,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <queries>
@@ -103,6 +105,12 @@
             android:theme="@style/Theme.Strata" />
 
         <activity
+            android:name=".feature.api.ApiPermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Strata" />
+
+        <activity
             android:name=".feature.picker.PickerBridgeActivity"
             android:exported="true"
             android:excludeFromRecents="true"
@@ -150,12 +158,24 @@
                 android:value="User-started local-network file server (FTP and a browser file manager) that keeps serving the user's computer until the user stops it." />
         </service>
 
+        <service
+            android:name=".core.task.TaskService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started file operations that keep running in the background until they finish or are cancelled." />
+        </service>
+
         <receiver
             android:name=".core.apk.install.InstallResultReceiver"
             android:exported="false" />
 
         <receiver
             android:name=".core.termux.TermuxResultReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".core.task.TaskCancelReceiver"
             android:exported="false" />
 
         <provider
@@ -185,5 +205,9 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <provider
+            android:name=".core.api.StrataApiProvider"
+            android:authorities="${applicationId}.api"
+            android:exported="true" />
     </application>
 </manifest>

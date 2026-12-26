@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.fs.FsUtil
+import dev.cluvex.strata.core.bookmarks.BookmarkTrees
 import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.i18n.trPlural
 import dev.cluvex.strata.core.remote.RemoteConnection
@@ -60,7 +61,11 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private val opened = LinkedHashMap<String, OpenedRemote>()
 
     init {
-        viewModelScope.launch { repo.connections.collect { list -> _state.update { it.copy(connections = list) } } }
+        viewModelScope.launch {
+            repo.connections.collect { list ->
+                _state.update { it.copy(connections = list.filterNot { BookmarkTrees.isTreeConnection(it) }) }
+            }
+        }
     }
 
     fun saveConnection(connection: RemoteConnection) = viewModelScope.launch { repo.save(connection) }

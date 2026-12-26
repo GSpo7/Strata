@@ -97,6 +97,7 @@
     </plurals>
     <string name="explorer_upload_failed">アップロードに失敗しました — %1$s</string>
     <string name="explorer_move_here">ここへ移動</string>
+    <string name="explorer_drop_here">ここにドロップ</string>
     <string name="explorer_paste_here">ここに貼り付け</string>
     <string name="explorer_run_project_kind">プロジェクトを実行 · %1$s</string>
     <string name="explorer_new_project">新しいプロジェクト…</string>
@@ -282,4 +283,22 @@
     <string name="explorer_tree_provider_title">お知らせ</string>
     <string name="explorer_tree_provider_body">「%1$s」が提供するストレージに一時的にアクセスできません。アプリが起動していない可能性があります。起動しますか？</string>
     <string name="explorer_tree_provider_start">アプリを起動</string>
+    <string name="explorer_bookmark_select">選択</string>
+    <string name="explorer_bookmark_file">ファイル</string>
+    <string name="explorer_bookmark_directory">フォルダー</string>
+    <string name="explorer_base64_title">Base64</string>
+    <string name="explorer_base64_restore">元のファイルに変換</string>
+    <string name="explorer_base64_saved">%1$s を保存しました</string>
+    <string name="explorer_base64_restored">%1$s を復元しました</string>
+    <string name="explorer_base64_invalid">有効な Base64 ファイルではありません</string>
+    <string name="explorer_base64_none">変換するファイルがありません</string>
+    <string name="explorer_base64_copied">コピーしました</string>
+    <string name="explorer_task_cancel">タスクをキャンセル</string>
+    <string name="explorer_task_cancel_hint">もう一度戻るを押すとタスクをキャンセルします</string>
+    <string name="explorer_task_cancelled">タスクをキャンセルしました</string>
+    <string name="task_channel_name">ファイルタスク</string>
+    <string name="explorer_tasks">タスク</string>
+    <string name="explorer_task_hide">バックグラウンドに隠す</string>
+    <string name="explorer_task_panel_empty">バックグラウンドタスクはありません</string>
+    <string name="explorer_task_show">表示</string>
 </resources>

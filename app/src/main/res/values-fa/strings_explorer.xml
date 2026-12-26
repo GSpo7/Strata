@@ -103,6 +103,7 @@
     </plurals>
     <string name="explorer_upload_failed">بارگذاری ناموفق بود — \u2068%1$s\u2069</string>
     <string name="explorer_move_here">انتقال به اینجا</string>
+    <string name="explorer_drop_here">اینجا رها کنید</string>
     <string name="explorer_paste_here">جای‌گذاری در اینجا</string>
     <string name="explorer_run_project_kind">اجرای پروژه (\u2068%1$s\u2069)</string>
     <string name="explorer_new_project">پروژه جدید…</string>
@@ -295,4 +296,22 @@
     <string name="explorer_tree_provider_title">اعلان</string>
     <string name="explorer_tree_provider_body">در حال حاضر دسترسی به فضای ذخیره‌سازی ارائه‌شده توسط «%1$s» ممکن نیست. ممکن است برنامه اجرا نشده باشد. اجرا شود؟</string>
     <string name="explorer_tree_provider_start">اجرای برنامه</string>
+    <string name="explorer_bookmark_select">انتخاب</string>
+    <string name="explorer_bookmark_file">فایل</string>
+    <string name="explorer_bookmark_directory">پوشه</string>
+    <string name="explorer_base64_title">Base64</string>
+    <string name="explorer_base64_restore">تبدیل به فایل اصلی</string>
+    <string name="explorer_base64_saved">ذخیره شد %1$s</string>
+    <string name="explorer_base64_restored">بازیابی شد %1$s</string>
+    <string name="explorer_base64_invalid">فایل Base64 معتبر نیست</string>
+    <string name="explorer_base64_none">فایلی برای تبدیل وجود ندارد</string>
+    <string name="explorer_base64_copied">کپی شد</string>
+    <string name="explorer_task_cancel">لغو کار</string>
+    <string name="explorer_task_cancel_hint">برای لغو کار دوباره دکمهٔ بازگشت را بزنید</string>
+    <string name="explorer_task_cancelled">کار لغو شد</string>
+    <string name="task_channel_name">کارهای فایل</string>
+    <string name="explorer_tasks">کارها</string>
+    <string name="explorer_task_hide">پنهان کردن در پس‌زمینه</string>
+    <string name="explorer_task_panel_empty">کاری در پس‌زمینه نیست</string>
+    <string name="explorer_task_show">نمایش</string>
 </resources>

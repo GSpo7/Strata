@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.CopyAll
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EnhancedEncryption
@@ -99,6 +100,7 @@ val SelectionAction.icon: ImageVector
         SelectionAction.SELECT_ALL -> Icons.Rounded.SelectAll
         SelectionAction.INVERT -> Icons.Rounded.Flip
         SelectionAction.EXPORT -> Icons.Rounded.Description
+        SelectionAction.BASE64 -> Icons.Rounded.DataObject
     }
 
 val SheetAction.icon: ImageVector
@@ -126,4 +128,5 @@ val SheetAction.icon: ImageVector
         SheetAction.RESTORE -> Icons.Rounded.Outbox
         SheetAction.EXPORT -> Icons.Rounded.Description
         SheetAction.PROPERTIES -> Icons.Rounded.Info
+        SheetAction.BASE64 -> Icons.Rounded.DataObject
     }

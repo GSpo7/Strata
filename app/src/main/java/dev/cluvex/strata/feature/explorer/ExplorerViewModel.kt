@@ -14,8 +14,11 @@ import dev.cluvex.strata.core.vault.VaultLockedException
 import dev.cluvex.strata.core.vault.VaultStore
 import dev.cluvex.strata.core.vault.VaultTransfers
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import android.os.Environment
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -35,6 +38,8 @@ import dev.cluvex.strata.core.data.PasswordStore
 import dev.cluvex.strata.core.bookmarks.Bookmark
 import dev.cluvex.strata.core.bookmarks.BookmarkRepository
 import dev.cluvex.strata.core.bookmarks.BookmarkTrees
+import dev.cluvex.strata.core.text.Base64Tool
+import dev.cluvex.strata.core.task.TaskNotifier
 import dev.cluvex.strata.core.bookmarks.Bookmarks
 import dev.cluvex.strata.core.crypto.FileCipher
 import dev.cluvex.strata.core.crypto.IncorrectPasswordException
@@ -81,6 +86,7 @@ import dev.cluvex.strata.core.rename.RenameOrder
 import dev.cluvex.strata.core.rename.RenamePlan
 import dev.cluvex.strata.core.rename.RenameRule
 import dev.cluvex.strata.core.root.RootManager
+import dev.cluvex.strata.core.root.RootShell
 import dev.cluvex.strata.core.shizuku.ShizukuManager
 import dev.cluvex.strata.core.root.RootPaths
 import dev.cluvex.strata.core.sound.UiSound
@@ -133,10 +139,39 @@ class ExplorerViewModel(
 
     private val lister = DirectoryLister(
         storageRoot = rootPath,
-        local = { p -> withContext(Dispatchers.IO) { File(p).takeIf { it.isDirectory }?.listFiles()?.map { FileItem.of(it, LocalFileAccess) } } },
-        root = { p -> privilegedAccess()?.let { a -> withContext(Dispatchers.IO) { a.list(p) } } },
+        local = { p ->
+            withContext(Dispatchers.IO) {
+                val dir = File(p).takeIf { it.isDirectory } ?: return@withContext null
+                val files = dir.listFiles() ?: return@withContext null
+                val showHidden = _state.value.settings.showHidden
+                val visible = if (showHidden) files.toList() else files.filter { !it.name.startsWith(".") }
+                if (visible.size < 128) {
+                    visible.map { FileItem.of(it, LocalFileAccess) }
+                } else {
+                    runCatching {
+                        visible.parallelStream().map { FileItem.of(it, LocalFileAccess) }.collect(java.util.stream.Collectors.toList())
+                    }.getOrElse { visible.map { FileItem.of(it, LocalFileAccess) } }
+                }
+            }
+        },
+        root = { p ->
+            val shellList = if (rootEnabled) withContext(Dispatchers.IO) { RootShell.list(p) } else null
+            Log.i("StrataNav", "root list p=$p rootEnabled=$rootEnabled shell=${shellList?.size}")
+            shellList ?: privilegedAccess()?.let { a ->
+                runCatching { withContext(Dispatchers.IO) { a.list(p) } }
+                    .onFailure { Log.w("StrataNav", "RootFileAccess list failed p=$p", it) }
+                    .getOrNull()
+            }
+        },
         missing = { p -> isMissing(p) },
-        fallback = { p -> if (p == "/") withContext(Dispatchers.IO) { TopLevel.probe() } else null },
+        fallback = { p ->
+            withContext(Dispatchers.IO) {
+                when (p) {
+                    "/" -> TopLevel.probe()
+                    else -> TopLevel.probeVirtual(p, rootPath, externalVolumes())
+                }
+            }
+        },
         remote = { uri -> listRemote(uri) },
     )
 
@@ -153,9 +188,18 @@ class ExplorerViewModel(
 
     private val navJobs = mutableMapOf<Pane, Job>()
     private val blockJobs = mutableMapOf<Pane, Job>()
+    private val taskJobs = mutableMapOf<Long, Job>()
+    private var nextTaskId = 1L
 
     private val rootEnabled: Boolean get() = _state.value.settings.rootAccess
     private val shizukuEnabled: Boolean get() = _state.value.settings.shizukuAccess
+
+    private fun externalVolumes(): List<String> =
+        runCatching {
+            getApplication<Application>().getExternalFilesDirs(null)
+                .filterNotNull()
+                .mapNotNull { it.absolutePath.substringBefore("/Android/").takeIf { path -> path != it.absolutePath } }
+        }.getOrDefault(emptyList())
 
     suspend fun listForExport(path: String): List<dev.cluvex.strata.core.model.FileItem>? =
         runCatching { lister.list(path, rootEnabled).items }.getOrNull()
@@ -176,6 +220,7 @@ class ExplorerViewModel(
     private val renameInfo = AndroidRenameInfo(app)
 
     init {
+        TaskNotifier.cancelHandler = { id -> cancelTask(id) }
         viewModelScope.launch {
             var previousRoot: Boolean? = null
             settingsRepo.settings.collect { s ->
@@ -188,7 +233,7 @@ class ExplorerViewModel(
         viewModelScope.launch {
             var previous = emptyMap<String, RemoteConnection>()
             remoteRepo.connections.collect { c ->
-                _state.update { it.copy(storages = c) }
+                _state.update { it.copy(storages = c.filterNot { BookmarkTrees.isTreeConnection(it) }) }
                 val now = c.associateBy { it.id }
                 previous.forEach { (id, old) ->
                     val new = now[id]
@@ -344,7 +389,9 @@ class ExplorerViewModel(
         navigate(pane, _state.value.pane(pane).path, refresh = true, history = HistoryOp.NONE, reveal = reveal)
 
     fun refreshAll() {
-        for (pane in _state.value.visiblePanes) refresh(pane)
+        for (pane in _state.value.visiblePanes) {
+            if (!_state.value.pane(pane).loading) refresh(pane)
+        }
     }
 
     fun refreshForBroadcast(action: String?, data: Uri?) {
@@ -377,7 +424,7 @@ class ExplorerViewModel(
         updatePane(pane) { it.copy(loading = true, blocking = immediateLoading, selected = if (immediateLoading) emptySet() else it.selected) }
         if (!immediateLoading) {
             blockJobs[pane] = viewModelScope.launch {
-                kotlinx.coroutines.delay(500)
+                kotlinx.coroutines.delay(800)
                 if (navJobs[pane]?.isActive == true) {
                     updatePane(pane) { it.copy(blocking = true, selected = emptySet()) }
                 }
@@ -390,6 +437,7 @@ class ExplorerViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Log.w("StrataNav", "navigate failed pane=$pane path=$path", e)
                 updatePane(pane) { it.copy(loading = false, blocking = false, error = if (initial) e.message else it.error) }
                 if (!initial && !askAboutStorage(pane, path, e)) {
                     val shown = if (RemoteUri.isRemote(path)) _state.value.displayPath(path) else File(path).name.ifEmpty { path }
@@ -398,6 +446,7 @@ class ExplorerViewModel(
                 return@launch
             }
             val items = listing.items
+            Log.i("StrataNav", "navigate ok pane=$pane path=$opened items=${items.size} viaRoot=${listing.viaRoot}")
             updatePane(pane) { p ->
                 val samePath = p.path == opened
                 val dir = directionOf(p.path, opened)
@@ -645,6 +694,80 @@ class ExplorerViewModel(
         return !ps.viaRoot && !RootPaths.needsRoot(File(ps.path), rootPath, write = true)
     }
 
+    fun openBase64(pane: Pane, item: FileItem) = openBase64Items(pane, listOf(item))
+
+    fun openBase64Selection(pane: Pane) = openBase64Items(pane, selectedItems(pane))
+
+    private fun openBase64Items(pane: Pane, items: List<FileItem>) {
+        val files = items.filter { !it.isDirectory && !RemoteUri.isRemote(it.path) && !Vault.isVault(it.path) }
+        if (files.isEmpty()) {
+            postMessage(tr(R.string.explorer_base64_none))
+            return
+        }
+        viewModelScope.launch {
+            val ps = _state.value.pane(pane)
+            val entries = withContext(Dispatchers.IO) {
+                files.mapNotNull { item ->
+                    runCatching {
+                        val dir = item.parentPath ?: ps.path
+                        val access = access(dir, write = false, viaRoot = ps.viaRoot)
+                        val text = access.openInput(access.file(item.path)).use { Base64Tool.encode(it.readBytes()) }
+                        Base64Entry(item.name, item.path, dir, text, pane)
+                    }.getOrNull()
+                }
+            }
+            if (entries.isEmpty()) {
+                postMessage(tr(R.string.explorer_base64_none))
+            } else {
+                _state.update { it.copy(base64 = Base64View(entries)) }
+            }
+        }
+    }
+
+    fun dismissBase64() = _state.update { it.copy(base64 = null) }
+
+    fun saveBase64(entry: Base64Entry) = viewModelScope.launch {
+        val ps = _state.value.pane(entry.pane)
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                val access = access(entry.parentPath, write = true, viaRoot = ps.viaRoot)
+                val parent = access.file(entry.parentPath)
+                val target = FsUtil.uniqueSibling(
+                    access.child(parent, Base64Tool.encodedName(entry.name)),
+                    isDirectory = false,
+                    access = access,
+                )
+                access.openOutput(target).use { it.write(entry.text.toByteArray(Charsets.US_ASCII)) }
+                target
+            }
+        }
+        result.onSuccess { target ->
+            refreshAllRevealing(entry.parentPath, listOf(target.path))
+            postMessage(tr(R.string.explorer_base64_saved, target.name))
+        }.onFailure { postMessage(it.message) }
+    }
+
+    fun restoreBase64(pane: Pane, item: FileItem) = viewModelScope.launch {
+        if (RemoteUri.isRemote(item.path)) return@launch postMessage(tr(R.string.explorer_not_on_storage))
+        val dir = item.parentPath ?: return@launch
+        val original = Base64Tool.originalName(item.name) ?: return@launch postMessage(tr(R.string.explorer_base64_invalid))
+        val ps = _state.value.pane(pane)
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                val access = access(dir, write = true, viaRoot = ps.viaRoot)
+                val text = access.openInput(access.file(item.path)).use { it.readBytes().toString(Charsets.UTF_8) }
+                val bytes = Base64Tool.decode(text)
+                val target = access.child(access.file(dir), original)
+                access.openOutput(target).use { it.write(bytes) }
+                target
+            }
+        }
+        result.onSuccess { target ->
+            refreshAllRevealing(dir, listOf(target.path))
+            postMessage(tr(R.string.explorer_base64_restored, target.name))
+        }.onFailure { postMessage(tr(R.string.explorer_base64_invalid)) }
+    }
+
     fun deleteSelection(pane: Pane, toRecycleBin: Boolean) {
         val items = selectedItems(pane)
         if (items.isEmpty()) return
@@ -659,7 +782,7 @@ class ExplorerViewModel(
         val useBin = toRecycleBin && canRecycle(pane)
         runTask(tr(if (useBin) R.string.explorer_task_to_bin else R.string.explorer_task_deleting), {
             if (useBin) recycleBin.moveToTrash(items) else FileOperations.delete(items, access(ps.path, write = true, viaRoot = ps.viaRoot))
-        }, sound = UiSound.TRASH) {
+        }, sound = UiSound.TRASH, cancellable = !useBin) {
             clearSelection(pane)
             refreshAll()
         }
@@ -702,7 +825,7 @@ class ExplorerViewModel(
         if (RemoteUri.isRemote(clip.sourceDir) || RemoteUri.isRemote(dst.path)) {
             runTask(title, {
                 RemoteTransfers.transfer(clip.items, Place.of(dst.path), clip.move, conflict, sessions, transferTemp())
-            }, sound = UiSound.LAND) { done ->
+            }, sound = UiSound.LAND, cancellable = !clip.move) { done ->
                 _state.update { it.copy(clipboard = null) }
                 refreshAllRevealing(dst.path, done.created)
             }
@@ -716,7 +839,7 @@ class ExplorerViewModel(
             } else {
                 FileOperations.copy(clip.items, dst.path, conflict, from = from, to = to, keepTime = keepTime)
             }
-        }, sound = UiSound.LAND) { done ->
+        }, sound = UiSound.LAND, cancellable = !clip.move) { done ->
             _state.update { it.copy(clipboard = null) }
             refreshAllRevealing(dst.path, done.created)
         }
@@ -764,7 +887,7 @@ class ExplorerViewModel(
     fun confirmTransfer(conflict: Conflict) {
         val prompt = _state.value.transferPrompt ?: return
         _state.update { it.copy(transferPrompt = null) }
-        prompt.drop?.let { return landDropped(it.pane, it.items, it.destination, prompt.move, conflict) }
+        prompt.drop?.let { return transferDropped(prompt.move, it, conflict) }
         val pane = prompt.pastePane
         if (pane != null) pasteWith(pane, conflict) else transferToOther(prompt.move, conflict, prompt.targetPane)
     }
@@ -775,59 +898,63 @@ class ExplorerViewModel(
             return
         }
         if (DropRules.verdict(items.map { it.path }, destination) != DropVerdict.MOVE) return
+        val request = DropRequest(fromPane, items, destination)
         when (_state.value.settings.behavior.dropAction) {
-            DropAction.ASK -> _state.update { it.copy(dropPrompt = DropRequest(fromPane, items, destination)) }
-            DropAction.MOVE -> transferDropped(fromPane, items, destination, move = true)
-            DropAction.COPY -> transferDropped(fromPane, items, destination, move = false)
+            DropAction.ASK -> _state.update { it.copy(dropChoice = request) }
+            DropAction.COPY -> performDrop(request, move = false)
+            DropAction.MOVE -> performDrop(request, move = true)
         }
     }
 
-    fun confirmDrop(move: Boolean) {
-        val drop = _state.value.dropPrompt ?: return
-        _state.update { it.copy(dropPrompt = null) }
-        transferDropped(drop.pane, drop.items, drop.destination, move)
+    fun confirmDropChoice(move: Boolean) {
+        val request = _state.value.dropChoice ?: return
+        _state.update { it.copy(dropChoice = null) }
+        performDrop(request, move)
     }
 
-    fun cancelDrop() = _state.update { it.copy(dropPrompt = null) }
+    fun cancelDropChoice() = _state.update { it.copy(dropChoice = null) }
 
-    private fun transferDropped(fromPane: Pane, items: List<FileItem>, destination: String, move: Boolean) {
-        conflictPolicy()?.let { return landDropped(fromPane, items, destination, move, it) }
+    private fun performDrop(request: DropRequest, move: Boolean) {
+        conflictPolicy()?.let { return transferDropped(move, request, it) }
         viewModelScope.launch {
-            val viaRoot = viaRootFor(destination) || _state.value.pane(fromPane).viaRoot
-            val conflicts = conflictsAt(destination, viaRoot, items.map { it.name })
+            val viaRoot = viaRootFor(request.destination) || _state.value.pane(request.pane).viaRoot
+            val conflicts = conflictsAt(request.destination, viaRoot, request.items.map { it.name })
             if (conflicts.isEmpty()) {
-                landDropped(fromPane, items, destination, move, Conflict.KEEP_BOTH)
+                transferDropped(move, request, Conflict.KEEP_BOTH)
             } else {
                 UiSounds.play(UiSound.ATTENTION)
                 _state.update {
-                    it.copy(transferPrompt = TransferPrompt(move, items.size, destination, conflicts, drop = DropRequest(fromPane, items, destination)))
+                    it.copy(transferPrompt = TransferPrompt(move, request.items.size, request.destination, conflicts, drop = request))
                 }
             }
         }
     }
 
-    private fun landDropped(fromPane: Pane, items: List<FileItem>, destination: String, move: Boolean, conflict: Conflict) {
+    private fun transferDropped(move: Boolean, request: DropRequest, conflict: Conflict) {
+        val fromPane = request.pane
+        val items = request.items
+        val destination = request.destination
         val src = _state.value.pane(fromPane)
         val sourceDir = items.first().parentPath ?: src.path
         val title = tr(if (move) R.string.explorer_task_moving else R.string.explorer_task_copying)
         if (RemoteUri.isRemote(sourceDir) || RemoteUri.isRemote(destination)) {
             runTask(title, {
                 RemoteTransfers.transfer(items, Place.of(destination), move, conflict, sessions, transferTemp())
-            }, sound = UiSound.LAND) { done ->
+            }, sound = UiSound.LAND, cancellable = !move) { done ->
                 clearSelection(fromPane)
                 refreshAllRevealing(destination, done.created)
             }
             return
         }
         runTask(title, {
-            val from = access(sourceDir, write = move, viaRoot = src.viaRoot)
+            val from = access(sourceDir, write = true, viaRoot = src.viaRoot)
             val to = access(destination, write = true, viaRoot = viaRootFor(destination) || src.viaRoot)
             if (move) {
                 FileOperations.move(items, destination, conflict, from, to)
             } else {
                 FileOperations.copy(items, destination, conflict, from, to, keepTime)
             }
-        }, sound = UiSound.LAND) { done ->
+        }, sound = UiSound.LAND, cancellable = !move) { done ->
             clearSelection(fromPane)
             refreshAllRevealing(destination, done.created)
             if (move && done.created.isNotEmpty()) {
@@ -852,7 +979,7 @@ class ExplorerViewModel(
             val to = access(undo.backTo, write = true, viaRoot = viaRoot)
             val items = undo.moved.map { FileOperations.itemOf(from.file(it), from) }
             FileOperations.move(items, undo.backTo, Conflict.KEEP_BOTH, from, to)
-        }, sound = UiSound.LAND) { done -> refreshAllRevealing(undo.backTo, done.created) }
+        }, sound = UiSound.LAND, cancellable = false) { done -> refreshAllRevealing(undo.backTo, done.created) }
     }
 
     fun consumeUndo(seq: Int) = _state.update { if (it.undo?.seq == seq) it.copy(undo = null) else it }
@@ -870,7 +997,7 @@ class ExplorerViewModel(
         if (RemoteUri.isRemote(src.path) || RemoteUri.isRemote(dst.path)) {
             runTask(title, {
                 RemoteTransfers.transfer(items, Place.of(dst.path), move, conflict, sessions, transferTemp())
-            }, sound = UiSound.LAND) { done ->
+            }, sound = UiSound.LAND, cancellable = !move) { done ->
                 clearSelection(fromPane)
                 refreshAllRevealing(dst.path, done.created)
             }
@@ -884,7 +1011,7 @@ class ExplorerViewModel(
             } else {
                 FileOperations.copy(items, dst.path, conflict, from, to, keepTime)
             }
-        }, sound = UiSound.LAND) { done ->
+        }, sound = UiSound.LAND, cancellable = !move) { done ->
             clearSelection(fromPane)
             refreshAllRevealing(dst.path, done.created)
         }
@@ -1265,6 +1392,29 @@ class ExplorerViewModel(
         postMessage(tr(if (added) R.string.explorer_bookmark_added else R.string.explorer_bookmark_exists))
     }
 
+    fun addFileBookmark(uri: Uri) = viewModelScope.launch {
+        val app = getApplication<Application>()
+        BookmarkTrees.takePermission(app, uri)
+        val name = withContext(Dispatchers.IO) {
+            runCatching {
+                app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/') ?: uri.toString()
+        }
+        val path = uri.toString()
+        var added = false
+        bookmarkRepo.edit { list ->
+            if (list.any { it.path == path }) {
+                list
+            } else {
+                added = true
+                list + Bookmark(name = name, path = path, fileUri = path)
+            }
+        }
+        postMessage(tr(if (added) R.string.explorer_bookmark_added else R.string.explorer_bookmark_exists))
+    }
+
     fun reauthorizeBookmark(bookmark: Bookmark, uri: Uri) = viewModelScope.launch {
         val app = getApplication<Application>()
         val updated = runCatching { withContext(Dispatchers.IO) { BookmarkTrees.bookmarkFor(app, uri, bookmark) } }.getOrNull() ?: return@launch
@@ -1274,6 +1424,17 @@ class ExplorerViewModel(
 
     fun openBookmark(pane: Pane, bookmark: Bookmark) = viewModelScope.launch {
         setActive(pane)
+        if (BookmarkTrees.isFile(bookmark)) {
+            val app = getApplication<Application>()
+            val uri = Uri.parse(bookmark.fileUri)
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, app.contentResolver.getType(uri) ?: "*/*")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { app.startActivity(intent) }.isFailure) {
+                postMessage(tr(R.string.explorer_bookmark_missing, bookmark.name, bookmark.path))
+            }
+            return@launch
+        }
         if (BookmarkTrees.isTree(bookmark)) {
             val app = getApplication<Application>()
             val treeUri = bookmark.treeUri
@@ -1456,22 +1617,50 @@ class ExplorerViewModel(
         }
     }
 
+    private fun updateTask(id: Long, transform: (TaskState) -> TaskState) {
+        _state.update { s -> s.copy(tasks = s.tasks.map { if (it.id == id) transform(it) else it }) }
+    }
+
+    private fun removeTask(id: Long) {
+        _state.update { s -> s.copy(tasks = s.tasks.filterNot { it.id == id }) }
+    }
+
+    private fun showNotificationFor(task: TaskState) {
+        TaskNotifier.show(
+            getApplication(),
+            task.id,
+            task.title,
+            task.detail,
+            task.indeterminate,
+            task.fraction,
+            task.cancellable,
+        )
+    }
+
     private fun runTask(
         title: String,
         work: suspend () -> Flow<OpProgress>,
         onError: (Exception) -> Boolean = { false },
         onFinally: () -> Unit = {},
         sound: UiSound? = null,
+        cancellable: Boolean = true,
         onDone: (OpProgress.Finished) -> Unit,
     ) {
-        viewModelScope.launch {
-            _state.update { it.copy(task = TaskState(title = title, indeterminate = true)) }
+        val id = nextTaskId++
+        _state.update { it.copy(tasks = it.tasks + TaskState(title = title, indeterminate = true, id = id, cancellable = cancellable)) }
+        val job = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { work() }.collect { p ->
                     when (p) {
-                        is OpProgress.Running -> _state.update { it.copy(task = taskState(title, p)) }
+                        is OpProgress.Running -> {
+                            val current = _state.value.tasks.firstOrNull { it.id == id } ?: return@collect
+                            val next = taskState(title, p, id, cancellable).copy(visible = current.visible, notified = current.notified)
+                            updateTask(id) { next }
+                            if (next.notified) showNotificationFor(next)
+                        }
                         is OpProgress.Finished -> {
-                            _state.update { it.copy(task = null) }
+                            removeTask(id)
+                            TaskNotifier.clear(getApplication(), id)
                             if (sound == null) {
                                 UiSounds.forTask(title, failed = p.failed.isNotEmpty(), okCount = p.okCount)
                             } else if (p.failed.isNotEmpty()) {
@@ -1497,10 +1686,49 @@ class ExplorerViewModel(
                 }
                 refreshAll()
             } finally {
-                _state.update { it.copy(task = null) }
+                removeTask(id)
+                TaskNotifier.clear(getApplication(), id)
+                taskJobs.remove(id)
                 onFinally()
             }
         }
+        taskJobs[id] = job
+    }
+
+    fun hideTask(id: Long, notify: Boolean = true) {
+        val task = _state.value.tasks.firstOrNull { it.id == id } ?: return
+        val notified = task.notified || notify
+        updateTask(id) { it.copy(visible = false, notified = notified) }
+        if (notified) showNotificationFor(task.copy(visible = false, notified = true))
+    }
+
+    fun hideVisibleTasks(notify: Boolean = false) {
+        _state.value.tasks.filter { it.visible }.forEach { hideTask(it.id, notify) }
+    }
+
+    fun showTask(id: Long) {
+        TaskNotifier.clear(getApplication(), id)
+        _state.update { s ->
+            s.copy(
+                tasks = s.tasks.map {
+                    if (it.id == id) it.copy(visible = true, notified = false) else it.copy(visible = false)
+                },
+            )
+        }
+    }
+
+    fun refreshTaskNotifications() {
+        _state.value.tasks.filter { it.notified }.forEach { showNotificationFor(it) }
+    }
+
+    fun cancelTask(id: Long) {
+        val task = _state.value.tasks.firstOrNull { it.id == id } ?: return
+        if (!task.cancellable) return
+        taskJobs[id]?.cancel()
+        taskJobs.remove(id)
+        removeTask(id)
+        TaskNotifier.clear(getApplication(), id)
+        postMessage(tr(R.string.explorer_task_cancelled))
     }
 
     private suspend fun listRemote(uri: String): List<FileItem> = withContext(Dispatchers.IO) {
@@ -1543,7 +1771,7 @@ class ExplorerViewModel(
     fun openRemote(item: FileItem, onReady: (FileItem) -> Unit) {
         val (id, path) = RemoteUri.parse(item.path) ?: return
         viewModelScope.launch {
-            _state.update { it.copy(task = TaskState(tr(R.string.explorer_opening, item.name), indeterminate = true)) }
+            val taskId = beginSimpleTask(tr(R.string.explorer_opening, item.name))
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     val local = File(File(getApplication<Application>().cacheDir, "remote-panes/\$id"), path.removePrefix("/"))
@@ -1554,7 +1782,7 @@ class ExplorerViewModel(
                     local
                 }
             }
-            _state.update { it.copy(task = null) }
+            endSimpleTask(taskId)
             result.onSuccess { onReady(FileItem.of(it)) }.onFailure { postMessage(tr(R.string.explorer_couldnt_open, item.name, it.message ?: it.javaClass.simpleName)) }
         }
     }
@@ -1570,7 +1798,7 @@ class ExplorerViewModel(
         if (edits.isEmpty()) return
         _state.update { it.copy(remoteEdits = emptyList()) }
         viewModelScope.launch {
-            _state.update { it.copy(task = TaskState(tr(R.string.explorer_task_uploading), indeterminate = true)) }
+            val taskId = beginSimpleTask(tr(R.string.explorer_task_uploading))
             val failed = ArrayList<String>()
             withContext(Dispatchers.IO) {
                 for (e in edits) {
@@ -1585,10 +1813,21 @@ class ExplorerViewModel(
                         .onFailure { failed += "\${RemoteUri.name(e.uri)}: \${it.message}" }
                 }
             }
-            _state.update { it.copy(task = null) }
+            endSimpleTask(taskId)
             postMessage(if (failed.isEmpty()) trPlural(R.plurals.explorer_uploaded, edits.size, edits.size) else tr(R.string.explorer_upload_failed, failed.first()))
             refreshAll()
         }
+    }
+
+    private fun beginSimpleTask(title: String): Long {
+        val id = nextTaskId++
+        _state.update { it.copy(tasks = it.tasks + TaskState(title = title, indeterminate = true, id = id, cancellable = false)) }
+        return id
+    }
+
+    private fun endSimpleTask(id: Long) {
+        removeTask(id)
+        TaskNotifier.clear(getApplication(), id)
     }
 
     fun keepRemoteEdits() {
@@ -1666,7 +1905,7 @@ class ExplorerViewModel(
     private fun runVaultMove(pane: Pane, items: List<FileItem>) {
         clearSelection(pane)
         val conflict = conflictPolicy() ?: Conflict.KEEP_BOTH
-        runTask(tr(R.string.vault_task_moving), { VaultTransfers.moveIn(items, Vault.store, "/", conflict) }, sound = UiSound.LOCK) { done ->
+        runTask(tr(R.string.vault_task_moving), { VaultTransfers.moveIn(items, Vault.store, "/", conflict) }, sound = UiSound.LOCK, cancellable = false) { done ->
             if (done.okCount > 0) postMessage(trPlural(R.plurals.vault_moved, done.okCount, done.okCount))
             refreshAll()
         }
@@ -1680,7 +1919,7 @@ class ExplorerViewModel(
         val other = state.pane(transferTargetFor(pane, state)).path
         val fallback = if (!RemoteUri.isRemote(other)) File(other) else File(rootPath, Environment.DIRECTORY_DOWNLOADS)
         val conflict = conflictPolicy() ?: Conflict.KEEP_BOTH
-        runTask(tr(R.string.vault_task_restoring), { VaultTransfers.restore(paths, Vault.store, fallback, conflict) }, sound = UiSound.UNLOCK) { done ->
+        runTask(tr(R.string.vault_task_restoring), { VaultTransfers.restore(paths, Vault.store, fallback, conflict) }, sound = UiSound.UNLOCK, cancellable = false) { done ->
             if (done.created.isNotEmpty()) postMessage(trPlural(R.plurals.vault_restored, done.created.size, done.created.size))
             refreshAll()
         }

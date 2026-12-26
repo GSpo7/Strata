@@ -10,9 +10,9 @@
 
 **层韵** 是一款免费的 Android 开源文件管理器，为高级用户提供所需工具：双窗格、压缩包、APK 与 DEX 编辑、代码编辑器、网络存储以及加密保险箱。无广告、无账号、无追踪。
 
-**社区维护** → 派生自上游项目 [Strata](https://github.com/CluvexStudio/Strata)。欢迎在本仓库提交问题和拉取请求。
+**个人维护** → 本项目目前由我一个人维护，欢迎与我合作。派生自上游项目 [Strata](https://github.com/CluvexStudio/Strata)。欢迎在本仓库提交问题和拉取请求。
 
-欢迎贡献——如何报告问题、提交拉取请求和参与翻译，请见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+欢迎贡献——本项目目前由我个人维护，非常欢迎你一起参与维护、提交问题和拉取请求或参与翻译，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 功能
 
@@ -80,7 +80,7 @@ native/build.sh
 
 各组件保留自己的许可证，完整清单与许可证见应用内说明。
 
-特别感谢 [MT Manager](https://mt2.cn/) 为层韵的许多高级工作流带来灵感，也感谢上游 [Strata](https://github.com/CluvexStudio/Strata) 项目及其贡献者。
+特别感谢 [MT Manager](https://mt2.cn/) 为层韵的许多高级工作流带来灵感，感谢上游 [Strata](https://github.com/CluvexStudio/Strata) 项目及其贡献者，也感谢每一位为这个分支提交问题、参与翻译或贡献代码的人。
 
 ## 许可证
 

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.update.NoReleaseException
+import dev.cluvex.strata.core.update.UpdateDownloader
 import dev.cluvex.strata.core.update.UpdateRelease
 import dev.cluvex.strata.core.update.UpdateRepository
 import kotlinx.coroutines.Job
@@ -24,6 +25,7 @@ data class UpdateUiState(
     val noRelease: Boolean = false,
     val checkError: String? = null,
     val downloading: Boolean = false,
+    val paused: Boolean = false,
     val progress: Float = 0f,
     val installFile: File? = null,
     val downloadError: String? = null,
@@ -36,6 +38,7 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
 
     private var job: Job? = null
+    private var downloader: UpdateDownloader? = null
     private var autoDownloadedVersion: String? = null
     private var autoChecked = false
 
@@ -47,10 +50,13 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
 
     fun check(mirror: String? = null, auto: Boolean = false) {
         if (_state.value.checking || _state.value.downloading) return
+        downloader?.cancel()
+        downloader = null
         job?.cancel()
         _state.update {
             it.copy(
                 checking = true,
+                paused = false,
                 release = null,
                 upToDate = false,
                 noRelease = false,
@@ -106,16 +112,29 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(downloadError = tr(R.string.update_no_apk)) }
             return
         }
+        val resume = _state.value.paused
+        val dir = File(getApplication<Application>().cacheDir, "updates")
+        val newDownloader = UpdateDownloader(asset, dir, mirror)
+        downloader = newDownloader
+        _state.update {
+            it.copy(
+                downloading = true,
+                paused = false,
+                progress = if (resume) it.progress else 0f,
+                downloadError = null,
+                installFile = null,
+            )
+        }
         job = viewModelScope.launch {
-            _state.update { it.copy(downloading = true, progress = 0f, downloadError = null) }
-            val dir = File(getApplication<Application>().cacheDir, "updates")
             runCatching {
-                UpdateRepository.download(asset, dir, mirror) { progress ->
+                newDownloader.download(resume) { progress ->
                     _state.update { it.copy(progress = progress) }
                 }
             }.onSuccess { file ->
+                if (downloader !== newDownloader) return@onSuccess
                 _state.update { it.copy(downloading = false, progress = 1f, installFile = file) }
             }.onFailure { error ->
+                if (downloader !== newDownloader) return@onFailure
                 _state.update {
                     it.copy(
                         downloading = false,
@@ -123,6 +142,45 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
+        }
+    }
+
+    fun pause() {
+        if (!_state.value.downloading || _state.value.paused) return
+        downloader?.cancel()
+        downloader = null
+        job?.cancel()
+        _state.update { it.copy(downloading = false, paused = true) }
+    }
+
+    fun resume(mirror: String? = null) {
+        if (!_state.value.paused) return
+        download(mirror)
+    }
+
+    fun cancelDownload() {
+        downloader?.cancel()
+        downloader = null
+        job?.cancel()
+        val release = _state.value.release
+        if (release != null) {
+            val asset = UpdateRepository.pickAsset(release, Build.SUPPORTED_ABIS.toList())
+            if (asset != null) {
+                val dir = File(getApplication<Application>().cacheDir, "updates")
+                val safeName = File(asset.name).name.ifBlank { "strata-update.apk" }
+                File(dir, safeName).delete()
+                File(dir, "$safeName.part").delete()
+            }
+        }
+        _state.value.installFile?.delete()
+        _state.update {
+            it.copy(
+                downloading = false,
+                paused = false,
+                progress = 0f,
+                installFile = null,
+                downloadError = null,
+            )
         }
     }
 

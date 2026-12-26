@@ -18,4 +18,42 @@ object TopLevel {
         val item = FileItem.of(f)
         if (item.isDirectory || f.isFile || '.' in name) item else item.copy(isDirectory = true, size = 0)
     }
+
+    fun virtualChildren(path: String, storageRoot: String, volumes: List<String> = emptyList()): List<String>? {
+        val p = path.trimEnd('/').ifEmpty { "/" }
+        return when (p) {
+            "/storage" -> (listOf("emulated", "self") + volumes.mapNotNull { File(it).name.takeIf { name -> name.isNotEmpty() } }).distinct()
+            "/storage/emulated" -> {
+                val users = linkedSetOf<String>()
+                val primary = storageRoot.trimEnd('/').removePrefix("/storage/emulated/").substringBefore('/')
+                if (primary.isNotEmpty() && primary.all { it.isDigit() }) users += primary
+                for (id in 0..9) {
+                    if (File("/storage/emulated/$id").exists() || "$id" in users) users += id.toString()
+                }
+                users.toList()
+            }
+            "/storage/self" -> listOf("primary")
+            else -> null
+        }
+    }
+
+    fun probeVirtual(path: String, storageRoot: String, volumes: List<String> = emptyList()): List<FileItem>? {
+        val names = virtualChildren(path, storageRoot, volumes) ?: return null
+        val dir = File(path)
+        return names.map { name ->
+            val f = File(dir, name)
+            FileItem(
+                name = name,
+                path = f.absolutePath,
+                isDirectory = true,
+                size = 0,
+                lastModified = f.lastModified(),
+                isHidden = false,
+                canRead = true,
+                canWrite = false,
+                isSymlink = FsUtil.isSymlink(f),
+            )
+        }
+    }
+
 }

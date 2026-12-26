@@ -275,7 +275,7 @@ fun PaneColumn(
     ) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, shadowElevation = 6.dp) {
             Text(
-                stringResource(R.string.explorer_move_here),
+                stringResource(R.string.explorer_drop_here),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -725,7 +725,14 @@ private fun EmptyFolder(
     }
 }
 
-private class DragLinks(val drag: FileDragState?, val pane: Pane, val folder: FolderPage, val selected: Set<String>, val canDrag: Boolean, val selectedOnly: Boolean,) {
+private class DragLinks(
+    val drag: FileDragState?,
+    val pane: Pane,
+    val folder: FolderPage,
+    val selected: Set<String>,
+    val canDrag: Boolean,
+    val selectedOnly: Boolean,
+) {
     private val paths = drag?.paths ?: emptySet()
     private val hoverKey = drag?.hover?.key
     private val gulp = drag?.gulp

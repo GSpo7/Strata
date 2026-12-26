@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -338,12 +339,14 @@ private fun Field(label: String, value: String, mono: Boolean = false, copy: Boo
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PathField(label: String, path: String, onOpen: () -> Unit) {
-    val clipboard = rememberTextClipboard()
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .combinedClickable(onClick = onOpen, onLongClick = { clipboard.setText(path) })
+            .clickable {
+                android.util.Log.i("StrataNav", "PathField click label=$label path=$path")
+                onOpen()
+            }
             .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

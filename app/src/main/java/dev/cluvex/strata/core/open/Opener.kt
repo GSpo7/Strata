@@ -25,6 +25,7 @@ enum class Opener(@StringRes val label: Int) {
     DEX_EDITOR(R.string.model_opener_dex),
     ARSC_EDITOR(R.string.model_opener_arsc),
     DB_EDITOR(R.string.db_title),
+    SO_EDITOR(R.string.so_title),
 }
 
 sealed interface OpenTarget {
@@ -74,6 +75,7 @@ object OpenResolver {
             ext in splitBundles -> Opener.SPLIT_APK_INSTALLER
             ext == "dex" || ext == "odex" -> Opener.DEX_EDITOR
             ext == "arsc" -> Opener.ARSC_EDITOR
+            ext == "so" -> Opener.SO_EDITOR
             ext in databases -> Opener.DB_EDITOR
             ext in browsable || dev.cluvex.strata.core.plugin.PluginRuntime.isArchive(item.name) -> Opener.ARCHIVE_VIEWER
             ext in fonts -> Opener.FONT_VIEWER
@@ -102,6 +104,7 @@ object OpenResolver {
         Opener.TEXT_EDITOR, Opener.MARKDOWN_VIEWER, Opener.HTML_VIEWER, Opener.PDF_READER, Opener.HEX_EDITOR, Opener.ARCHIVE_VIEWER, Opener.IMAGE_VIEWER, Opener.NINE_PATCH_EDITOR,
         Opener.MUSIC_PLAYER, Opener.VIDEO_PLAYER, Opener.FONT_VIEWER, Opener.APK_VIEWER,
         Opener.SPLIT_APK_INSTALLER, Opener.DEX_EDITOR, Opener.ARSC_EDITOR, Opener.DB_EDITOR, Opener.SIGNING_KEY,
+        Opener.SO_EDITOR,
     )
 
     fun candidates(item: FileItem): List<Opener> = (listOfNotNull(builtIn(item)) + anyFile).distinct()

@@ -117,6 +117,9 @@ fun PickerScreen(
             if (pending == null) vm.addTreeBookmark(uri) else vm.reauthorizeBookmark(pending, uri)
         }
     }
+    val fileBookmarkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.addFileBookmark(uri)
+    }
     var saveOpen by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
     var jumpOpen by remember { mutableStateOf(false) }
@@ -345,6 +348,7 @@ fun PickerScreen(
                     treeBookmarkPick = null
                     treeBookmarkPicker.launch(null)
                 },
+                onAddFile = { fileBookmarkPicker.launch(arrayOf("*/*")) },
                 onReauthorize = { bookmark ->
                     bookmarksOpen = false
                     treeBookmarkPick = bookmark

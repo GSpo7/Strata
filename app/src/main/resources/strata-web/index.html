@@ -17,6 +17,7 @@
   .crumbs span { color:var(--muted); }
   button.act, label.act { background:var(--accent); color:var(--accent-text); border:0; border-radius:20px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; }
   button.ghost { background:none; border:1px solid var(--line); color:var(--text); border-radius:20px; padding:6px 12px; font:inherit; cursor:pointer; }
+  select.langSel { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:20px; padding:6px 10px; font:inherit; cursor:pointer; }
   main { max-width:1000px; margin:0 auto; padding:16px 20px 60px; }
   table { width:100%; border-collapse:collapse; background:var(--card); border-radius:16px; overflow:hidden; }
   th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); }
@@ -43,24 +44,26 @@
 <body>
 <div id="login" class="hidden">
   <h2>Strata</h2>
-  <p class="muted">Enter the password shown on the phone.</p>
-  <form id="loginForm"><input id="pw" type="password" autocomplete="current-password" autofocus placeholder="Password"><button class="act" type="submit">Open</button></form>
+  <p class="muted" data-i18n="login_hint">Enter the password shown on the phone.</p>
+  <form id="loginForm"><input id="pw" type="password" autocomplete="current-password" autofocus placeholder="Password" data-i18n-placeholder="login_placeholder"><button class="act" type="submit" data-i18n="login_open">Open</button></form>
   <p id="loginErr" class="err"></p>
+  <select class="langSel" aria-label="Language"></select>
 </div>
 <div id="app" class="hidden">
   <header>
     <h1>Strata</h1>
     <nav class="crumbs" id="crumbs"></nav>
     <span id="writeOps">
-      <button class="ghost" id="newFolder">New folder</button>
-      <label class="act" for="files">Upload</label><input id="files" type="file" multiple>
+      <button class="ghost" id="newFolder" data-i18n="new_folder">New folder</button>
+      <label class="act" for="files" data-i18n="upload">Upload</label><input id="files" type="file" multiple>
     </span>
+    <select class="langSel" aria-label="Language"></select>
   </header>
   <main>
     <div id="progress"></div>
-    <div id="drop" class="writeOnly">Drop files here to upload them to this folder</div>
+    <div id="drop" class="writeOnly" data-i18n="drop_hint">Drop files here to upload them to this folder</div>
     <p id="msg" class="err"></p>
-    <table><thead><tr><th>Name</th><th class="size">Size</th><th class="date">Modified</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <table><thead><tr><th data-i18n="col_name">Name</th><th class="size" data-i18n="col_size">Size</th><th class="date" data-i18n="col_modified">Modified</th><th></th></tr></thead><tbody id="rows"></tbody></table>
     <p class="muted" id="readOnlyNote"></p>
   </main>
 </div>
@@ -69,6 +72,106 @@
 const $ = (id) => document.getElementById(id);
 let cwd = "/", readOnly = false;
 
+const STR = {
+  en: {
+    app_title: "Strata · Wi-Fi access", login_hint: "Enter the password shown on the phone.", login_placeholder: "Password", login_open: "Open",
+    new_folder: "New folder", upload: "Upload", col_name: "Name", col_size: "Size", col_modified: "Modified",
+    drop_hint: "Drop files here to upload them to this folder", read_only: "Read-only: the phone shares this folder for downloading only.",
+    home: "Home", empty_folder: "Empty folder", rename: "Rename", delete: "Delete", new_name_prompt: "New name",
+    delete_confirm: "Delete {name}{dir}?", delete_dir_suffix: " and everything in it", folder_name_prompt: "Folder name",
+    upload_conflict: "Some files already existed and were skipped", upload_failed: "Upload failed ({code})", upload_failed_plain: "Upload failed",
+    cant_open: "Can't open that folder", sign_in_again: "Sign in again", already_exists: "Already exists", not_allowed: "Not allowed",
+    failed: "Failed ({code})", too_many: "Too many tries — wait {sec} s", wrong_password: "Wrong password", few_seconds: "a few", language: "Language"
+  },
+  zh: {
+    app_title: "Strata · 无线访问", login_hint: "请输入手机上显示的密码。", login_placeholder: "密码", login_open: "打开",
+    new_folder: "新建文件夹", upload: "上传", col_name: "名称", col_size: "大小", col_modified: "修改时间",
+    drop_hint: "将文件拖放到此处以上传到当前文件夹", read_only: "只读：手机仅共享此文件夹供下载。",
+    home: "主目录", empty_folder: "空文件夹", rename: "重命名", delete: "删除", new_name_prompt: "新名称",
+    delete_confirm: "删除 {name}{dir}？", delete_dir_suffix: "及其中所有内容", folder_name_prompt: "文件夹名称",
+    upload_conflict: "部分文件已存在，已跳过", upload_failed: "上传失败（{code}）", upload_failed_plain: "上传失败",
+    cant_open: "无法打开该文件夹", sign_in_again: "请重新登录", already_exists: "已存在", not_allowed: "不允许",
+    failed: "失败（{code}）", too_many: "尝试次数过多——请等待 {sec} 秒", wrong_password: "密码错误", few_seconds: "几", language: "语言"
+  },
+  ru: {
+    app_title: "Strata · Wi-Fi доступ", login_hint: "Введите пароль, показанный на телефоне.", login_placeholder: "Пароль", login_open: "Войти",
+    new_folder: "Новая папка", upload: "Загрузить", col_name: "Имя", col_size: "Размер", col_modified: "Изменён",
+    drop_hint: "Перетащите файлы сюда, чтобы загрузить их в эту папку", read_only: "Только чтение: телефон предоставляет эту папку только для скачивания.",
+    home: "Домой", empty_folder: "Пустая папка", rename: "Переименовать", delete: "Удалить", new_name_prompt: "Новое имя",
+    delete_confirm: "Удалить {name}{dir}?", delete_dir_suffix: " и всё содержимое", folder_name_prompt: "Имя папки",
+    upload_conflict: "Некоторые файлы уже существовали и были пропущены", upload_failed: "Ошибка загрузки ({code})", upload_failed_plain: "Ошибка загрузки",
+    cant_open: "Не удалось открыть папку", sign_in_again: "Войдите снова", already_exists: "Уже существует", not_allowed: "Не разрешено",
+    failed: "Ошибка ({code})", too_many: "Слишком много попыток — подождите {sec} с", wrong_password: "Неверный пароль", few_seconds: "несколько", language: "Язык"
+  },
+  fa: {
+    app_title: "Strata · دسترسی Wi-Fi", login_hint: "رمز عبوری را که روی گوشی نمایش داده می‌شود وارد کنید.", login_placeholder: "رمز عبور", login_open: "ورود",
+    new_folder: "پوشهٔ جدید", upload: "بارگذاری", col_name: "نام", col_size: "اندازه", col_modified: "تغییر زمان",
+    drop_hint: "فایل‌ها را اینجا رها کنید تا در این پوشه بارگذاری شوند", read_only: "فقط خواندنی: گوشی این پوشه را فقط برای دانلود به اشتراک می‌گذارد.",
+    home: "خانه", empty_folder: "پوشهٔ خالی", rename: "تغییر نام", delete: "حذف", new_name_prompt: "نام جدید",
+    delete_confirm: "حذف {name}{dir}؟", delete_dir_suffix: " و همهٔ محتویات آن", folder_name_prompt: "نام پوشه",
+    upload_conflict: "برخی فایل‌ها از قبل وجود داشتند و رد شدند", upload_failed: "بارگذاری ناموفق بود ({code})", upload_failed_plain: "بارگذاری ناموفق بود",
+    cant_open: "نمی‌توان این پوشه را باز کرد", sign_in_again: "دوباره وارد شوید", already_exists: "از قبل وجود دارد", not_allowed: "مجاز نیست",
+    failed: "ناموفق ({code})", too_many: "تلاش‌های زیاد — {sec} ثانیه صبر کنید", wrong_password: "رمز نادرست است", few_seconds: "چند", language: "زبان"
+  },
+  ja: {
+    app_title: "Strata · Wi-Fi アクセス", login_hint: "スマートフォンに表示されたパスワードを入力してください。", login_placeholder: "パスワード", login_open: "開く",
+    new_folder: "新しいフォルダー", upload: "アップロード", col_name: "名前", col_size: "サイズ", col_modified: "更新日時",
+    drop_hint: "ここにファイルをドロップしてこのフォルダーにアップロード", read_only: "読み取り専用: スマートフォンはこのフォルダーをダウンロード専用で共有しています。",
+    home: "ホーム", empty_folder: "空のフォルダー", rename: "名前を変更", delete: "削除", new_name_prompt: "新しい名前",
+    delete_confirm: "{name}{dir} を削除しますか？", delete_dir_suffix: "とそのすべての内容", folder_name_prompt: "フォルダー名",
+    upload_conflict: "一部のファイルは既に存在するためスキップされました", upload_failed: "アップロードに失敗しました ({code})", upload_failed_plain: "アップロードに失敗しました",
+    cant_open: "そのフォルダーを開けません", sign_in_again: "もう一度サインインしてください", already_exists: "既に存在します", not_allowed: "許可されていません",
+    failed: "失敗しました ({code})", too_many: "試行回数が多すぎます — {sec} 秒待ってください", wrong_password: "パスワードが違います", few_seconds: "数", language: "言語"
+  }
+};
+const LANG_NAMES = { en: "English", zh: "简体中文", ru: "Русский", fa: "فارسی", ja: "日本語" };
+let lang = localStorage.getItem("strata-web-lang") || detectLang();
+if (!STR[lang]) lang = "en";
+
+function detectLang() {
+  const l = (navigator.language || "en").toLowerCase();
+  if (l.startsWith("zh")) return "zh";
+  if (l.startsWith("ru")) return "ru";
+  if (l.startsWith("fa")) return "fa";
+  if (l.startsWith("ja")) return "ja";
+  return "en";
+}
+function t(key, vars) {
+  let s = (STR[lang] && STR[lang][key]) || STR.en[key] || key;
+  if (vars) Object.keys(vars).forEach(k => { s = s.replaceAll("{" + k + "}", vars[k]); });
+  return s;
+}
+function applyLang() {
+  const code = lang === "zh" ? "zh-CN" : lang;
+  document.documentElement.lang = code;
+  document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
+  document.title = t("app_title");
+  document.querySelectorAll("[data-i18n]").forEach(n => { n.textContent = t(n.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(n => { n.placeholder = t(n.dataset.i18nPlaceholder); });
+  document.querySelectorAll(".langSel").forEach(s => { s.value = lang; });
+  if (!readOnly) $("readOnlyNote").textContent = "";
+  else $("readOnlyNote").textContent = t("read_only");
+}
+function setUpLanguages() {
+  document.querySelectorAll(".langSel").forEach(s => {
+    s.replaceChildren();
+    Object.keys(LANG_NAMES).forEach(code => {
+      const o = document.createElement("option");
+      o.value = code; o.textContent = LANG_NAMES[code];
+      s.append(o);
+    });
+    s.value = lang;
+    s.setAttribute("aria-label", t("language"));
+    s.onchange = () => {
+      lang = s.value;
+      localStorage.setItem("strata-web-lang", lang);
+      applyLang();
+      if (!$("app").classList.contains("hidden")) load(cwd);
+      $("loginErr").textContent = "";
+    };
+  });
+}
+
 function el(tag, props, ...kids) { const e = document.createElement(tag); Object.assign(e, props || {}); kids.forEach(k => e.append(k)); return e; }
 function size(n) { if (n < 1024) return n + " B"; const u = ["KB","MB","GB","TB"]; let i = -1; do { n /= 1024; i++; } while (n >= 1024 && i < 3); return n.toFixed(n < 10 ? 1 : 0) + " " + u[i]; }
 function join(dir, name) { return (dir.endsWith("/") ? dir : dir + "/") + name; }
@@ -76,12 +179,12 @@ function q(params) { return Object.entries(params).map(([k, v]) => k + "=" + enc
 
 async function api(path, opts) {
   const r = await fetch(path, Object.assign({ credentials: "same-origin" }, opts || {}));
-  if (r.status === 401) { show(false); throw new Error("Sign in again"); }
+  if (r.status === 401) { show(false); throw new Error(t("sign_in_again")); }
   return r;
 }
 async function post(path) {
   const r = await api(path, { method: "POST", headers: { "X-Strata": "1" } });
-  if (!r.ok) throw new Error(r.status === 409 ? "Already exists" : r.status === 403 ? "Not allowed" : "Failed (" + r.status + ")");
+  if (!r.ok) throw new Error(r.status === 409 ? t("already_exists") : r.status === 403 ? t("not_allowed") : t("failed", { code: r.status }));
 }
 function say(t) { $("msg").textContent = t || ""; }
 
@@ -90,12 +193,12 @@ function show(app) { $("app").classList.toggle("hidden", !app); $("login").class
 async function load(dir) {
   say("");
   const r = await api("/api/list?" + q({ path: dir }));
-  if (!r.ok) { say("Can't open that folder"); return; }
+  if (!r.ok) { say(t("cant_open")); return; }
   cwd = dir;
   const items = await r.json();
   const crumbs = $("crumbs"); crumbs.replaceChildren();
   const parts = dir.split("/").filter(Boolean);
-  crumbs.append(el("button", { textContent: "Home", onclick: () => load("/") }));
+  crumbs.append(el("button", { textContent: t("home"), onclick: () => load("/") }));
   parts.forEach((p, i) => { crumbs.append(el("span", { textContent: "/" })); const to = "/" + parts.slice(0, i + 1).join("/"); crumbs.append(el("button", { textContent: p, onclick: () => load(to) })); });
   const rows = $("rows"); rows.replaceChildren();
   if (parts.length) rows.append(el("tr", {}, el("td", { className: "name" }, el("button", { textContent: "↩  ..", onclick: () => load("/" + parts.slice(0, -1).join("/")) })), el("td"), el("td"), el("td")));
@@ -106,17 +209,17 @@ async function load(dir) {
       : el("a", { href: "/api/download?" + q({ path }), download: it.name }, el("span", { className: "icon", textContent: "📄" }), it.name);
     const ops = el("td", { className: "ops" });
     if (!readOnly) {
-      ops.append(el("button", { textContent: "Rename", onclick: async () => {
-        const to = prompt("New name", it.name); if (!to || to === it.name) return;
+      ops.append(el("button", { textContent: t("rename"), onclick: async () => {
+        const to = prompt(t("new_name_prompt"), it.name); if (!to || to === it.name) return;
         try { await post("/api/rename?" + q({ path, to })); load(cwd); } catch (e) { say(e.message); } } }));
-      ops.append(el("button", { className: "del", textContent: "Delete", onclick: async () => {
-        if (!confirm("Delete " + it.name + (it.dir ? " and everything in it" : "") + "?")) return;
+      ops.append(el("button", { className: "del", textContent: t("delete"), onclick: async () => {
+        if (!confirm(t("delete_confirm", { name: it.name, dir: it.dir ? t("delete_dir_suffix") : "" }))) return;
         try { await post("/api/delete?" + q({ path })); load(cwd); } catch (e) { say(e.message); } } }));
     }
     rows.append(el("tr", {}, el("td", { className: "name" }, name), el("td", { className: "size", textContent: it.dir ? "" : size(it.size) }),
-      el("td", { className: "date", textContent: new Date(it.mtime).toLocaleString() }), ops));
+      el("td", { className: "date", textContent: new Date(it.mtime).toLocaleString(lang === "zh" ? "zh-CN" : lang) }), ops));
   }
-  if (!items.length) rows.append(el("tr", {}, el("td", { className: "muted", colSpan: 4, textContent: "Empty folder" })));
+  if (!items.length) rows.append(el("tr", {}, el("td", { className: "muted", colSpan: 4, textContent: t("empty_folder") })));
 }
 
 function upload(files) {
@@ -127,8 +230,8 @@ function upload(files) {
   xhr.open("POST", "/api/upload?" + q({ dir: cwd }));
   xhr.setRequestHeader("X-Strata", "1");
   xhr.upload.onprogress = (e) => { if (e.lengthComputable) $("progress").style.width = (100 * e.loaded / e.total) + "%"; };
-  xhr.onload = () => { $("progress").style.width = "0"; if (xhr.status === 409) say("Some files already existed and were skipped"); else if (xhr.status !== 200) say("Upload failed (" + xhr.status + ")"); load(cwd); };
-  xhr.onerror = () => { $("progress").style.width = "0"; say("Upload failed"); };
+  xhr.onload = () => { $("progress").style.width = "0"; if (xhr.status === 409) say(t("upload_conflict")); else if (xhr.status !== 200) say(t("upload_failed", { code: xhr.status })); load(cwd); };
+  xhr.onerror = () => { $("progress").style.width = "0"; say(t("upload_failed_plain")); };
   xhr.send(form);
 }
 
@@ -136,10 +239,10 @@ $("loginForm").onsubmit = async (e) => {
   e.preventDefault();
   const r = await fetch("/api/login", { method: "POST", headers: { "X-Strata": "1", "Content-Type": "application/x-www-form-urlencoded" }, body: q({ password: $("pw").value }) });
   if (r.status === 204) { $("pw").value = ""; $("loginErr").textContent = ""; await start(); }
-  else if (r.status === 429) $("loginErr").textContent = "Too many tries — wait " + (r.headers.get("Retry-After") || "a few") + " s";
-  else $("loginErr").textContent = "Wrong password";
+  else if (r.status === 429) $("loginErr").textContent = t("too_many", { sec: r.headers.get("Retry-After") || t("few_seconds") });
+  else $("loginErr").textContent = t("wrong_password");
 };
-$("newFolder").onclick = async () => { const name = prompt("Folder name"); if (!name) return; try { await post("/api/mkdir?" + q({ dir: cwd, name })); load(cwd); } catch (e) { say(e.message); } };
+$("newFolder").onclick = async () => { const name = prompt(t("folder_name_prompt")); if (!name) return; try { await post("/api/mkdir?" + q({ dir: cwd, name })); load(cwd); } catch (e) { say(e.message); } };
 $("files").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
 const drop = $("drop");
 drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
@@ -152,10 +255,12 @@ async function start() {
   const info = await r.json();
   readOnly = info.readOnly;
   document.querySelectorAll("#writeOps, .writeOnly").forEach(n => n.classList.toggle("hidden", readOnly));
-  $("readOnlyNote").textContent = readOnly ? "Read-only: the phone shares this folder for downloading only." : "";
+  applyLang();
   show(true);
   load("/");
 }
+setUpLanguages();
+applyLang();
 const pairing = new URLSearchParams(location.hash.slice(1)).get("code");
 if (pairing) {
   $("pw").value = pairing;

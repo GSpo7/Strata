@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.os.Build
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.i18n.tr
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.IOException
 
@@ -73,11 +74,12 @@ object FsUtil {
         else -> reason
     }
 
-    fun deleteRecursively(file: File, access: FileAccess = LocalFileAccess): Boolean {
+    fun deleteRecursively(file: File, access: FileAccess = LocalFileAccess, cancel: (() -> Unit)? = null): Boolean {
+        cancel?.invoke()
         if (access.isSymlink(file)) return file.delete()
         var ok = true
         if (file.isDirectory) {
-            file.listFiles()?.forEach { child -> if (!deleteRecursively(child, access)) ok = false }
+            file.listFiles()?.forEach { child -> if (!deleteRecursively(child, access, cancel)) ok = false }
         }
         val deleted = file.delete() || !file.exists()
         return deleted && ok
@@ -114,13 +116,15 @@ object FsUtil {
         overwrite: Boolean = false,
         to: FileAccess = from,
         keepTime: Boolean = true,
+        cancel: (() -> Unit)? = null,
     ): Boolean {
+        cancel?.invoke()
         if (src.isDirectory) {
             if (!dst.isDirectory && !dst.mkdirs()) return false
             val children = src.listFiles() ?: return false
             var ok = true
             for (child in children) {
-                if (!copyTree(child, to.child(dst, child.name), from, overwrite, to, keepTime)) ok = false
+                if (!copyTree(child, to.child(dst, child.name), from, overwrite, to, keepTime, cancel)) ok = false
             }
             if (keepTime) dst.setLastModified(src.lastModified())
             return ok
@@ -129,7 +133,7 @@ object FsUtil {
             if (!overwrite || dst.isDirectory) return false
         }
         dst.parentFile?.let { if (!it.isDirectory) it.mkdirs() }
-        if (!copyFile(src, dst, from, to)) return false
+        if (!copyFile(src, dst, from, to, cancel)) return false
         if (keepTime) dst.setLastModified(src.lastModified())
         return true
     }
@@ -139,7 +143,27 @@ object FsUtil {
      * bytes never pass through the app heap; other backends (root/Shizuku) stream
      * through a large buffer to cut down on IPC round-trips.
      */
-    private fun copyFile(src: File, dst: File, from: FileAccess, to: FileAccess): Boolean {
+    private fun copyFile(src: File, dst: File, from: FileAccess, to: FileAccess, cancel: (() -> Unit)? = null): Boolean {
+        if (cancel != null) {
+            return try {
+                from.openInput(src).use { input ->
+                    to.openOutput(dst).use { output ->
+                        val buffer = ByteArray(COPY_BUFFER)
+                        while (true) {
+                            cancel()
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            output.write(buffer, 0, n)
+                        }
+                    }
+                }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                false
+            }
+        }
         if (from === LocalFileAccess && to === LocalFileAccess && channelCopy(src, dst)) return true
         val length = src.length()
         val buffer = if (length > 0 && length < COPY_BUFFER.toLong()) length.toInt() else COPY_BUFFER
@@ -165,11 +189,17 @@ object FsUtil {
         }
     }.getOrDefault(false)
 
-    fun move(src: File, dst: File, from: FileAccess = LocalFileAccess, to: FileAccess = from): Boolean {
+    fun move(src: File, dst: File, from: FileAccess = LocalFileAccess, to: FileAccess = from, cancel: (() -> Unit)? = null): Boolean {
         if (from.sameProcessAs(to) && src.renameTo(dst)) return true
-        val copied = runCatching { copyTree(src, dst, from, overwrite = false, to = to) }.getOrDefault(false)
+        val copied = try {
+            copyTree(src, dst, from, overwrite = false, to = to, cancel = cancel)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            false
+        }
         if (!copied) return false
-        return deleteRecursively(src, from)
+        return deleteRecursively(src, from, cancel)
     }
 
     fun sizeOf(file: File, access: FileAccess = LocalFileAccess): Long {

@@ -157,6 +157,10 @@ import dev.cluvex.strata.feature.termux.CommandRunnerScreen
 import dev.cluvex.strata.feature.update.UpdateDialog
 import dev.cluvex.strata.feature.update.UpdateViewModel
 import dev.cluvex.strata.core.update.UpdateInstaller
+import dev.cluvex.strata.core.apk.install.ApkInstaller
+import dev.cluvex.strata.core.apk.install.ApkSource
+import dev.cluvex.strata.core.apk.install.InstallAccess
+import dev.cluvex.strata.core.apk.install.InstallResult
 import dev.cluvex.strata.core.plugin.PluginEvent
 import dev.cluvex.strata.core.plugin.PluginActionExecutor
 import dev.cluvex.strata.core.plugin.PluginMenu
@@ -168,6 +172,7 @@ import dev.cluvex.strata.plugin.api.PluginFile
 import androidx.core.content.FileProvider
 import android.os.Bundle
 import dev.cluvex.strata.feature.termux.LanguagesScreen
+import dev.cluvex.strata.feature.so.SoEditorScreen
 import dev.cluvex.strata.feature.termux.TermuxViewModel
 import dev.cluvex.strata.feature.trash.RecycleBinScreen
 import dev.cluvex.strata.ui.expressive.ExpressiveDialog
@@ -215,6 +220,7 @@ sealed interface Route {
     data class Compare(val left: String, val right: String) : Route
     data class Arsc(val path: String, val entry: String?) : Route
     data class Db(val path: String, val originalPath: String? = null) : Route
+    data class SoEditor(val path: String) : Route
     data class PluginScreen(val pluginId: String, val screenId: String, val title: String, val args: Bundle? = null) : Route
 }
 
@@ -271,6 +277,7 @@ fun AppShell(
     val vm: ExplorerViewModel = viewModel(factory = ExplorerViewModel.factory(app, settings))
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var transferActive by remember { mutableStateOf(false) }
+    var explorerSidePanel by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val stack = remember { RouteStack(app) }
     val route = stack.route
@@ -302,7 +309,22 @@ fun AppShell(
     }
     LaunchedEffect(updateUi.installFile) {
         val file = updateUi.installFile ?: return@LaunchedEffect
-        if (UpdateInstaller.install(context, file)) updateVm.consumeInstall() else updateVm.installFailed()
+        val thirdParty = InstallAccess.thirdPartyOf(settings)
+        val installed = if (thirdParty.active) {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    ApkInstaller(context).installWithThirdParty(
+                        listOf(ApkSource.FileApk(file)),
+                        null,
+                        thirdParty.packageName,
+                    )
+                }.getOrNull()
+            }
+            result is InstallResult.ThirdPartyDispatched
+        } else {
+            UpdateInstaller.install(context, file)
+        }
+        if (installed) updateVm.consumeInstall() else updateVm.installFailed()
     }
     val snackbar = remember { SnackbarHostState() }
     val saveable = rememberSaveableStateHolder()
@@ -427,6 +449,7 @@ fun AppShell(
             Opener.DEX_EDITOR -> stack.push(Route.Dex(item.path))
             Opener.ARSC_EDITOR -> stack.push(Route.Arsc(item.path, null))
             Opener.DB_EDITOR -> stack.push(Route.Db(item.path))
+            Opener.SO_EDITOR -> stack.push(Route.SoEditor(item.path))
         }
     }
 
@@ -535,6 +558,7 @@ fun AppShell(
     }
 
     fun locate(folder: String, reveal: String?) {
+        android.util.Log.i("StrataNav", "locate folder=$folder reveal=$reveal active=${vm.state.value.active} stack=${stack.entries.size}")
         stack.clear()
         openDialog = null
         vm.showInFolder(vm.state.value.active, folder, reveal)
@@ -590,7 +614,7 @@ fun AppShell(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
-        gesturesEnabled = route == Route.Files && !transferActive,
+        gesturesEnabled = route == Route.Files && !transferActive && !explorerSidePanel,
         drawerContent = {
             ModalDrawerSheet(
                 drawerShape = RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp),
@@ -653,6 +677,7 @@ fun AppShell(
                 ExplorerScreen(
                     vm = vm,
                     onTransferActiveChange = { transferActive = it },
+                    onSidePanelChange = { explorerSidePanel = it },
                     onOpenFile = { openFile(it) },
                     onOpenWithOpener = { item, opener -> openWith(item, opener) },
                     onOpenWith = { openDialog = OpenDialog.OpenWith(it) },
@@ -710,6 +735,9 @@ fun AppShell(
         UpdateDialog(
             ui = updateUi,
             onDownload = { updateVm.download(settings.updateDownloadMirrorUrl.takeIf { settings.updateDownloadMirror }) },
+            onPause = updateVm::pause,
+            onResume = { updateVm.resume(settings.updateDownloadMirrorUrl.takeIf { settings.updateDownloadMirror }) },
+            onCancel = updateVm::cancelDownload,
             onDismiss = updateVm::dismissPrompt,
         )
     }
@@ -1067,6 +1095,12 @@ private fun Screen(
             path = r.path,
             rootEnabled = settings.rootAccess,
             onBack = actions.pop,
+        )
+        is Route.SoEditor -> SoEditorScreen(
+            path = r.path,
+            rootEnabled = settings.rootAccess,
+            onBack = actions.pop,
+            onOpenHex = { actions.replace(Route.Hex(r.path)) },
         )
         is Route.Arsc -> ArscEditorScreen(
             path = r.path,

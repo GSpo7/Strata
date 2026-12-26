@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.cluvex.strata.core.model.MotionStyle
+import dev.cluvex.strata.ui.LocalSettings
 import dev.cluvex.strata.ui.expressive.MorphPainter
 import dev.cluvex.strata.ui.expressive.rememberPolygonMorph
 import dev.cluvex.strata.ui.theme.LocalAppearance
@@ -53,6 +54,7 @@ class DropAnimation(val hover: State<Float>, val ring: State<Float>, val gulp: S
 @Composable
 fun rememberDropAnimation(look: DropLook): DropAnimation {
     val reduced = LocalAppearance.current.motion == MotionStyle.REDUCED
+    val openDelayMs = LocalSettings.current.behavior.dropOpenDelayMs.coerceIn(200, 3000)
     val hover = animateFloatAsState(
         if (look.hovered) 1f else 0f,
         if (reduced) snap() else spring(dampingRatio = 0.48f, stiffness = 420f),
@@ -63,7 +65,7 @@ fun rememberDropAnimation(look: DropLook): DropAnimation {
     LaunchedEffect(look.hovered) {
         ring.snapTo(0f)
         if (look.hovered && open != null) {
-            ring.animateTo(1f, tween(SPRING_OPEN_MS, easing = LinearEasing))
+            ring.animateTo(1f, tween(openDelayMs, easing = LinearEasing))
             open?.invoke()
             ring.snapTo(0f)
         }

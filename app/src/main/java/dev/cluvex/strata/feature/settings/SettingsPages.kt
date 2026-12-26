@@ -76,7 +76,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.WrapText
@@ -100,7 +99,6 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Numbers
-import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
@@ -285,41 +283,42 @@ fun BehaviorPage(settings: StrataSettings, act: SettingsActions, activeFolder: S
                 icon = Icons.Rounded.ViewColumn,
             )
         }
-        SettingsGroup(stringResource(R.string.settings_group_gestures)) {
+        SettingsGroup(stringResource(R.string.settings_group_gestures), footer = stringResource(R.string.settings_drag_drop_footer)) {
             switch(tr(R.string.settings_double_back), b.doubleBackToExit, { v -> act.behavior { it.copy(doubleBackToExit = v) } }, summary = tr(R.string.settings_double_back_summary), icon = Icons.AutoMirrored.Rounded.ExitToApp)
             switch(tr(R.string.settings_icon_tap), b.iconTapSelects, { v -> act.behavior { it.copy(iconTapSelects = v) } }, summary = tr(R.string.settings_icon_tap_summary), icon = Icons.Rounded.SelectAll)
-        }
-        SettingsGroup(stringResource(R.string.settings_group_drag_drop), footer = stringResource(R.string.settings_drag_drop_footer)) {
             switch(
                 tr(R.string.settings_drag_drop),
                 b.dragAndDrop,
                 { v -> act.behavior { it.copy(dragAndDrop = v) } },
                 summary = tr(R.string.settings_drag_drop_summary),
-                icon = Icons.Rounded.OpenWith,
+                icon = Icons.Rounded.DragIndicator,
             )
             switch(
                 tr(R.string.settings_drag_selected_only),
                 b.dragSelectedOnly,
                 { v -> act.behavior { it.copy(dragSelectedOnly = v) } },
                 summary = tr(R.string.settings_drag_selected_only_summary),
-                icon = Icons.Rounded.CheckCircle,
+                icon = Icons.Rounded.SelectAll,
                 enabled = b.dragAndDrop,
             )
             pick(
-                tr(R.string.settings_drop_action),
+                tr(R.string.settings_drag_drop_action),
                 DropAction.entries,
                 b.dropAction,
                 { tr(it.label) },
                 { a -> act.behavior { it.copy(dropAction = a) } },
-                icon = Icons.AutoMirrored.Rounded.DriveFileMove,
+                icon = Icons.Rounded.DragIndicator,
                 enabled = b.dragAndDrop,
-                detail = {
-                    when (it) {
-                        DropAction.ASK -> tr(R.string.settings_drop_action_ask_detail)
-                        DropAction.MOVE -> tr(R.string.settings_drop_action_move_detail)
-                        DropAction.COPY -> tr(R.string.settings_drop_action_copy_detail)
-                    }
-                },
+            )
+            slider(
+                title = tr(R.string.settings_drag_open_delay),
+                value = b.dropOpenDelayMs.toFloat(),
+                range = 200f..2000f,
+                steps = 17,
+                valueLabel = { ms -> tr(R.string.settings_drag_open_delay_value, ms.toInt()) },
+                onChange = { v -> act.behavior { it.copy(dropOpenDelayMs = v.toInt()) } },
+                icon = Icons.Rounded.Schedule,
+                enabled = b.dragAndDrop,
             )
         }
         SettingsGroup(stringResource(R.string.settings_group_working)) {

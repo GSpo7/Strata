@@ -33,7 +33,7 @@ Strata 有两种插件机制：
   "author": "Example",
   "description": "Adds ZPAQ support.",
   "api": 3,
-  "minApp": 10000,
+  "minApp": 20000,
   "entry": "com.example.zpaq.ZpaqPlugin",
   "preUninstall": [
     { "type": "delete", "path": "cache/zpaq/index" },
@@ -42,7 +42,7 @@ Strata 有两种插件机制：
 }
 ```
 
-`id` 必须匹配 `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`。`name` 最长 80 个字符，`version` 最长 32 个字符。`api` 目前支持 `1` 到 `3`。`minApp` 是可选的最低 Strata 版本号（versionCode），需要更新版本的插件包会被拒绝。`entry` 是可选的完整类名，对应实现 `dev.cluvex.strata.plugin.api.StrataPlugin` 的类。未知字段会被忽略，以便格式继续演进。
+`id` 必须匹配 `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`。`name` 最长 80 个字符，`version` 最长 32 个字符。`api` 目前支持 `1` 到 `3`。`minApp` 为必填的最低 Strata 版本号（versionCode），且不得低于 `20000`（v2.0.0）；未声明、声明低于 v2.0.0 或需要更新版本的插件包都会被拒绝。`entry` 是可选的完整类名，对应实现 `dev.cluvex.strata.plugin.api.StrataPlugin` 的类。未知字段会被忽略，以便格式继续演进。
 
 ### 签名
 
@@ -108,7 +108,7 @@ openssl pkey -in plugin-key.pem -pubout -out plugin-key.pub
 
 `accent` 替换主题种子色；除非 `wallpaperColors` 为 `true`，否则会关闭壁纸取色。开屏文件在插件目录内解析；`durationMs` 限制在 600–5000 毫秒。`image` 作为标志显示，`background` 铺满屏幕，`sound` 在开屏显示期间播放。
 
-`hideDrawer` 接收抽屉组件名（`LANGUAGES`、`RUN_COMMAND`、`APPS`、`COLOR_PICKER`、`SIGNING_KEYS`、`PLUGINS`、`GRAMMAR`、`DRAWER_BOX`）。`hideSettings` 接收设置页名（`LANGUAGE`、`APPEARANCE`、`FILE_LIST`、`TOOLBAR`、`DRAWER_BOX`、`BEHAVIOR`、`START_LOCATION`、`OPERATIONS`、`EDITOR`、`READER`、`APPS`、`ACCESS`、`OPENING`、`SECURITY`、`BACKUP`、`UPDATE`、`ABOUT`、`SUPPORT`）。隐藏项仍在代码中，只是不再显示，因此无需删除功能即可定制外壳。
+`hideDrawer` 接收抽屉组件名（`LANGUAGES`、`RUN_COMMAND`、`APPS`、`COLOR_PICKER`、`SIGNING_KEYS`、`PLUGINS`、`GRAMMAR`、`DRAWER_BOX`）。`hideSettings` 接收设置页名（`LANGUAGE`、`APPEARANCE`、`FILE_LIST`、`TOOLBAR`、`DRAWER_BOX`、`BEHAVIOR`、`START_LOCATION`、`OPERATIONS`、`EDITOR`、`READER`、`APPS`、`ACCESS`、`OPENING`、`SECURITY`、`BACKUP`、`UPDATE`、`UPDATE_HISTORY`、`ABOUT`、`SUPPORT`、`API`）。隐藏项仍在代码中，只是不再显示，因此无需删除功能即可定制外壳。
 
 `shortcuts` 在抽屉的 **插件菜单** 下添加条目。快捷项可以打开 URL（`url`）、发送 Android Intent（`action`、`package`、`component`、`uri`、`mime`），或打开本插件代码注册的界面（`screen`）。`icon` 接受 `link`、`web`、`url`、`terminal`、`folder`，其他值会回退到扩展图标。
 

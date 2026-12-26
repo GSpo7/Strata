@@ -475,6 +475,7 @@ fun SettingsGroupScope.slider(
     icon: ImageVector? = null,
     tint: Tint = Tint.SECONDARY,
     preview: (@Composable (Float) -> Unit)? = null,
+    enabled: Boolean = true,
 ) = custom(title = title, icon = icon, tint = tint) {
     var live by remember(value) { mutableFloatStateOf(value) }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -484,6 +485,7 @@ fun SettingsGroupScope.slider(
             onValueChangeFinished = { onChange(live) },
             valueRange = range,
             steps = steps,
+            enabled = enabled,
             modifier = Modifier.weight(1f).testTag("setting-slider"),
         )
         Text(valueLabel(live), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 12.dp))

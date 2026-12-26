@@ -21,7 +21,7 @@ class PluginPackageTest {
 
     private fun writePlugin(root: File) {
         File(root, "manifest.json").writeText(
-            """{"id":"com.example.test","name":"Test plugin","version":"1.2","api":3,"preUninstall":[{"type":"delete","path":"cache/x"}]}""",
+            """{"id":"com.example.test","name":"Test plugin","version":"1.2","api":3,"minApp":20000,"preUninstall":[{"type":"delete","path":"cache/x"}]}""",
         )
         File(root, "ui.json").writeText("""{"hideDrawer":["PLUGINS"],"splash":{"title":"Hi","durationMs":1000}}""")
         File(root, "actions.json").writeText("""{"archives":[".pptx"],"open":{"pptx":{"type":"builtin","opener":"ARCHIVE_VIEWER"}}}""")
@@ -31,7 +31,7 @@ class PluginPackageTest {
     @Test
     fun `manifest and config parsing validates packages`() {
         val manifest = PluginManifest.parse(
-            """{"id":"com.example.test","name":"Test","version":"1.0","api":3,"entry":"com.example.TestPlugin","preUninstall":[{"type":"delete","path":"cache/x"}]}""",
+            """{"id":"com.example.test","name":"Test","version":"1.0","api":3,"minApp":20000,"entry":"com.example.TestPlugin","preUninstall":[{"type":"delete","path":"cache/x"}]}""",
         )
         assertEquals("com.example.test", manifest.id)
         assertEquals("com.example.TestPlugin", manifest.entry)
@@ -51,6 +51,12 @@ class PluginPackageTest {
 
         runCatching { PluginManifest.parse("""{"id":"../evil","name":"x"}""") }.onSuccess {
             fail("invalid id accepted")
+        }
+        runCatching { PluginManifest.parse("""{"id":"com.example.nomin","name":"No minApp","version":"1.0","api":3}""") }.onSuccess {
+            fail("missing minApp accepted")
+        }
+        runCatching { PluginManifest.parse("""{"id":"com.example.old","name":"Old floor","version":"1.0","api":3,"minApp":10000}""") }.onSuccess {
+            fail("minApp below 2.0.0 accepted")
         }
         runCatching { PluginJson.actions("""{"open":{"x":{"type":"intent"}}}""") }.onSuccess {
             fail("empty intent handler accepted")

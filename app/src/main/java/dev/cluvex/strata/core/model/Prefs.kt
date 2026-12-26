@@ -48,9 +48,9 @@ enum class StartFolder(@StringRes val label: Int) {
 }
 
 enum class DropAction(@StringRes val label: Int) {
-    ASK(R.string.model_conflict_ask),
-    MOVE(R.string.common_move),
-    COPY(R.string.common_copy),
+    ASK(R.string.model_drop_ask),
+    COPY(R.string.model_drop_copy),
+    MOVE(R.string.model_drop_move),
 }
 
 data class BehaviorPrefs(
@@ -66,8 +66,9 @@ data class BehaviorPrefs(
     val iconTapSelects: Boolean = true,
     val dragAndDrop: Boolean = true,
     val dragSelectedOnly: Boolean = false,
-    val dropAction: DropAction = DropAction.MOVE,
     val keepScreenOnTasks: Boolean = false,
+    val dropAction: DropAction = DropAction.MOVE,
+    val dropOpenDelayMs: Int = 950,
 )
 
 enum class ConflictChoice(@StringRes val label: Int) {

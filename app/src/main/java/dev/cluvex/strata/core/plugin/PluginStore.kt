@@ -254,7 +254,7 @@ object PluginStore {
         } catch (e: Throwable) {
             throw PluginException(PluginError.INVALID_MANIFEST, e)
         }
-        if (manifest.minApp != null && manifest.minApp > BuildConfig.VERSION_CODE) {
+        if (manifest.minApp > BuildConfig.VERSION_CODE) {
             throw PluginException(PluginError.UNSUPPORTED_API)
         }
         val signer = try {

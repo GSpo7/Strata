@@ -200,4 +200,9 @@
     <string name="model_protocol_webdavs">WebDAV over HTTPS</string>
     <string name="model_protocol_saf">ローカルストレージ</string>
     <string name="model_protocol_vault">保管庫</string>
+    <string name="model_drop_ask">毎回確認</string>
+    <string name="model_drop_copy">コピー</string>
+    <string name="model_drop_move">移動</string>
+    <string name="model_selection_base64">Base64</string>
+    <string name="model_sheet_base64">Base64</string>
 </resources>
