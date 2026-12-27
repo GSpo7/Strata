@@ -95,4 +95,5 @@
         <item quantity="many">%d папок</item>
         <item quantity="other">%d папки</item>
     </plurals>
+    <string name="share_locate_label">Найти файл</string>
 </resources>

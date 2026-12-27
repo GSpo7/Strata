@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -28,6 +29,7 @@ import dev.cluvex.strata.core.sound.UiSounds
 import dev.cluvex.strata.core.util.Formatters
 import dev.cluvex.strata.feature.pdf.ReaderSource
 import dev.cluvex.strata.ui.AppShell
+import dev.cluvex.strata.ui.IncomingMode
 import dev.cluvex.strata.ui.LocalSettings
 import dev.cluvex.strata.ui.LocalUiDensity
 import dev.cluvex.strata.ui.i18n.AndroidStrings
@@ -49,12 +51,35 @@ class MainActivity : FragmentActivity() {
         const val EXTRA_PATH_OTHER = "path2"
     }
 
-    private fun incomingPdf(intent: Intent?): ReaderSource? {
-        if (intent?.action != Intent.ACTION_VIEW) return null
-        val uri = intent.data ?: return null
+    private data class IncomingRequest(
+        val seq: Long,
+        val pdf: ReaderSource? = null,
+        val file: Uri? = null,
+        val mode: IncomingMode = IncomingMode.LOCATE,
+    )
+
+    private val incomingRequest = mutableStateOf<IncomingRequest?>(null)
+    private var incomingSeq = 0L
+
+    private fun aliasOf(intent: Intent): String =
+        intent.component?.className?.substringAfterLast('.') ?: ""
+
+    private fun modeForAlias(alias: String): IncomingMode = when (alias) {
+        "ImageViewerActivity" -> IncomingMode.IMAGE
+        "VideoPlayerActivity" -> IncomingMode.VIDEO
+        "MusicPlayerActivity" -> IncomingMode.AUDIO
+        "TextEditorActivity" -> IncomingMode.TEXT
+        "MarkdownPreviewActivity" -> IncomingMode.MARKDOWN
+        else -> IncomingMode.LOCATE
+    }
+
+    private fun isPdf(intent: Intent, uri: Uri): Boolean {
         val type = intent.type ?: runCatching { contentResolver.getType(uri) }.getOrNull()
         val named = uri.lastPathSegment?.endsWith(".pdf", ignoreCase = true) == true
-        if (type != "application/pdf" && !named) return null
+        return type == "application/pdf" || named
+    }
+
+    private fun sourceOf(uri: Uri): ReaderSource? {
         return when (uri.scheme) {
             "file" -> uri.path?.let { ReaderSource(it, null) }
             "content" -> ReaderSource(null, uri.toString())
@@ -62,9 +87,28 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun incomingFile(intent: Intent?): Uri? {
-        if (intent?.action != Intent.ACTION_VIEW) return null
-        return intent.data?.takeIf { it.scheme == "file" || it.scheme == "content" }
+    @Suppress("DEPRECATION")
+    private fun sendStream(intent: Intent): Uri? {
+        if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return null
+        val direct = runCatching { intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) }.getOrNull()
+        if (direct != null) return direct
+        return runCatching { intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.firstOrNull() }.getOrNull()
+    }
+
+    private fun resolveIncoming(intent: Intent?): IncomingRequest? {
+        if (intent == null) return null
+        val alias = aliasOf(intent)
+        val send = intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
+        val view = intent.action == Intent.ACTION_VIEW || intent.action == Intent.ACTION_EDIT
+        if (!send && !view) return null
+        val uri = if (send) sendStream(intent) else intent.data?.takeIf { it.scheme == "file" || it.scheme == "content" }
+        uri ?: return null
+        val legacyPdf = alias == "MainActivity" && view && isPdf(intent, uri)
+        if (alias == "PdfViewerActivity" || legacyPdf) {
+            val source = sourceOf(uri) ?: return null
+            return IncomingRequest(seq = ++incomingSeq, pdf = source)
+        }
+        return IncomingRequest(seq = ++incomingSeq, file = uri, mode = modeForAlias(alias))
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -107,8 +151,7 @@ class MainActivity : FragmentActivity() {
         Formatters.solarHijri = initial.list.persianCalendar
         UiSounds.enabled = initial.appearance.sounds
         UiSounds.inSilent = initial.appearance.soundsInSilent
-        val incoming = incomingPdf(intent)
-        val incomingFile = if (incoming == null && savedInstanceState == null) incomingFile(intent) else null
+        incomingRequest.value = resolveIncoming(intent)
         setContent {
             val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = initial)
             val sounds = settings.appearance.sounds
@@ -131,13 +174,16 @@ class MainActivity : FragmentActivity() {
                     CompositionLocalProvider(LocalUiDensity provides settings.uiDensity, LocalSettings provides settings) {
                         Box(Modifier.fillMaxSize()) {
                             AppLockGate(onTurnOff = { scope.launch { settingsRepo.editSecurity { it.copy(appLock = false) } } }) {
+                                val request = incomingRequest.value
                                 AppShell(
                                     settings = settings,
                                     settingsRepo = settingsRepo,
                                     startPath = startPath,
                                     startPathOther = startPath2,
-                                    incoming = incoming,
-                                    incomingFile = incomingFile,
+                                    incoming = request?.pdf,
+                                    incomingFile = request?.file,
+                                    incomingMode = request?.mode ?: IncomingMode.LOCATE,
+                                    incomingSeq = request?.seq ?: 0L,
                                     onIncomingDone = { finish() },
                                 )
                             }
@@ -147,5 +193,11 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        resolveIncoming(intent)?.let { incomingRequest.value = it }
     }
 }

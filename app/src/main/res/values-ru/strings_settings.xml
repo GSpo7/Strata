@@ -367,6 +367,11 @@
     <string name="settings_device_android">Android %1$s (API %2$d)</string>
     <string name="settings_group_components">Компоненты с открытым исходным кодом</string>
     <string name="settings_components_footer">Каждый компонент сохраняет свою лицензию.</string>
+    <string name="settings_contributors_title">Участники</string>
+    <string name="settings_contributors_hint">Нажмите на аватар, чтобы открыть профиль.</string>
+    <string name="settings_contributor_view">Открыть участника</string>
+    <string name="settings_contributor_profile">Открыть профиль</string>
+    <string name="settings_contributor_commits">Вклад: %1$d</string>
     <string name="settings_credit_compose">Jetpack Compose, AndroidX и Material 3</string>
     <string name="settings_credit_kotlin">Kotlin, kotlinx.coroutines и kotlinx.serialization</string>
     <string name="settings_credit_sora">sora-editor и language-textmate</string>

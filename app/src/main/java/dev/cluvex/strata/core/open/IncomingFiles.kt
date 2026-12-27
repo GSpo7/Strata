@@ -18,6 +18,7 @@ object IncomingFiles {
                 { documentPath(context, uri) },
                 { descriptorPath(context, uri) },
                 { dataColumn(context, uri) },
+                { pathFromUri(uri) },
             )
             else -> emptyList()
         }
@@ -56,6 +57,23 @@ object IncomingFiles {
         }
 
     private fun dataColumn(context: Context, uri: Uri): String? = column(context, uri, DATA_COLUMN)
+
+    // Some providers (for example QQ's FileProvider with a root-path of "/")
+    // expose the absolute file path directly in the URI segments without
+    // granting query or descriptor access. Recognize the usual storage roots.
+    private val ROOT_SEGMENTS = setOf("storage", "sdcard", "sdcard0", "mnt", "data", "system", "vendor", "product", "cache")
+
+    private fun pathFromUri(uri: Uri): String? {
+        val segments = uri.pathSegments ?: return null
+        for (i in segments.indices) {
+            val segment = segments[i]
+            if (segment.startsWith("/")) IncomingPaths.normalize(segment)?.let { return it }
+            if (segment in ROOT_SEGMENTS) {
+                return IncomingPaths.normalize("/" + segments.subList(i, segments.size).joinToString("/"))
+            }
+        }
+        return null
+    }
 
     private fun column(context: Context, uri: Uri, name: String): String? =
         context.contentResolver.query(uri, arrayOf(name), null, null, null)?.use { c ->

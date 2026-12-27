@@ -258,6 +258,8 @@ fun AppShell(
     startPathOther: String? = null,
     incoming: ReaderSource? = null,
     incomingFile: Uri? = null,
+    incomingMode: IncomingMode = IncomingMode.LOCATE,
+    incomingSeq: Long = 0L,
     onIncomingDone: () -> Unit = {},
 ) {
     val access = rememberStorageAccessState()
@@ -339,8 +341,11 @@ fun AppShell(
         vm.state.map { it.storages }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(emptyList())
 
-    LaunchedEffect(incoming) {
-        incoming?.let { stack.push(Route.Pdf(it.path, it.uri, external = true)) }
+    LaunchedEffect(incoming, incomingSeq) {
+        incoming?.let {
+            stack.clear()
+            stack.push(Route.Pdf(it.path, it.uri, external = true))
+        }
     }
 
     LaunchedEffect(startPath, startPathOther) {
@@ -348,8 +353,28 @@ fun AppShell(
         startPathOther?.let { vm.openPath(vm.state.value.inactive, it) }
     }
 
-    LaunchedEffect(incomingFile) {
-        incomingFile?.let { vm.locateIncoming(it) }
+    LaunchedEffect(incomingFile, incomingSeq) {
+        val uri = incomingFile ?: return@LaunchedEffect
+        if (incomingMode == IncomingMode.LOCATE) {
+            stack.clear()
+            vm.locateIncoming(uri)
+            return@LaunchedEffect
+        }
+        val item = withContext(Dispatchers.IO) { IncomingContent.viewerItem(app, uri) }
+        if (item == null) {
+            stack.clear()
+            vm.locateIncoming(uri)
+            return@LaunchedEffect
+        }
+        stack.clear()
+        when (incomingMode) {
+            IncomingMode.IMAGE -> stack.push(Route.Image(item))
+            IncomingMode.VIDEO -> stack.push(Route.Video(item))
+            IncomingMode.AUDIO -> openDialog = OpenDialog.Music(item)
+            IncomingMode.TEXT -> stack.push(Route.Editor(item.path))
+            IncomingMode.MARKDOWN -> stack.push(Route.Markdown(item.path))
+            IncomingMode.LOCATE -> vm.locateIncoming(uri)
+        }
     }
 
     LaunchedEffect(route) {

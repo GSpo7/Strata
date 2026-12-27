@@ -86,4 +86,5 @@
     <plurals name="common_folders">
         <item quantity="other">%d 個のフォルダー</item>
     </plurals>
+    <string name="share_locate_label">ファイルの場所を表示</string>
 </resources>

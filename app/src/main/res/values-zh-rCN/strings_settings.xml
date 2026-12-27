@@ -367,6 +367,11 @@
     <string name="settings_device_android">Android %1$s（API %2$d）</string>
     <string name="settings_group_components">开源组件</string>
     <string name="settings_components_footer">每个组件均保留其各自的许可证。</string>
+    <string name="settings_contributors_title">贡献者</string>
+    <string name="settings_contributors_hint">点按头像查看其主页。</string>
+    <string name="settings_contributor_view">查看贡献者</string>
+    <string name="settings_contributor_profile">查看主页</string>
+    <string name="settings_contributor_commits">%1$d 次贡献</string>
     <string name="settings_credit_compose">Jetpack Compose、AndroidX 和 Material 3</string>
     <string name="settings_credit_kotlin">Kotlin、kotlinx.coroutines 和 kotlinx.serialization</string>
     <string name="settings_credit_sora">sora-editor 和 language-textmate</string>

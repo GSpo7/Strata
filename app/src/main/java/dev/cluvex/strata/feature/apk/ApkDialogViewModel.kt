@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.cluvex.strata.R
 import dev.cluvex.strata.core.apk.ApkCloner
+import dev.cluvex.strata.core.apk.ApkIconExtractor
 import dev.cluvex.strata.core.apk.ApkManifestInfo
 import dev.cluvex.strata.core.apk.ApkManifestReader
 import dev.cluvex.strata.core.apk.ApkSignature
@@ -112,7 +113,9 @@ class ApkDialogViewModel(app: Application) : AndroidViewModel(app) {
             if (!originalFile.canRead()) {
                 withContext(Dispatchers.IO) {
                     val cacheDir = File(getApplication<Application>().cacheDir, "apk_view").apply { mkdirs() }
-                    val access = RootManager.access() ?: LocalFileAccess
+                    val access = RootManager.access()
+                        ?: (if (ShizukuManager.isReady) ShizukuManager.access() else null)
+                        ?: LocalFileAccess
                     val local = access.materialize(originalFile, cacheDir)
                     if (local.exists()) {
                         materializedFile = local
@@ -325,15 +328,18 @@ class ApkDialogViewModel(app: Application) : AndroidViewModel(app) {
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
-    private fun loadIcon(path: String): Bitmap? = runCatching {
-        @Suppress("DEPRECATION")
-        val app = pm.getPackageArchiveInfo(path, 0)?.applicationInfo ?: return null
-        app.sourceDir = path
-        app.publicSourceDir = path
-        val drawable = app.loadIcon(pm)
-        val side = ICON_PX
-        drawable.toBitmap(side, side, Bitmap.Config.ARGB_8888)
-    }.getOrNull()
+    private fun loadIcon(path: String): Bitmap? {
+        ApkIconExtractor.rawIcon(pm, path)?.let { return it }
+        return runCatching {
+            @Suppress("DEPRECATION")
+            val app = pm.getPackageArchiveInfo(path, 0)?.applicationInfo ?: return@runCatching null
+            app.sourceDir = path
+            app.publicSourceDir = path
+            val drawable = app.loadIcon(pm)
+            val side = ICON_PX
+            drawable.toBitmap(side, side, Bitmap.Config.ARGB_8888)
+        }.getOrNull()
+    }
 
     override fun onCleared() {
         materializedFile?.delete()

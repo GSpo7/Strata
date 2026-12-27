@@ -89,4 +89,5 @@
         <item quantity="one">\u200F%d پوشه</item>
         <item quantity="other">\u200F%d پوشه</item>
     </plurals>
+    <string name="share_locate_label">یافتن فایل</string>
 </resources>

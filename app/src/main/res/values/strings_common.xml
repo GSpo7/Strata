@@ -89,4 +89,5 @@
         <item quantity="one">%d folder</item>
         <item quantity="other">%d folders</item>
     </plurals>
+    <string name="share_locate_label">Locate file</string>
 </resources>

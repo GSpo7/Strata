@@ -1060,6 +1060,7 @@ fun AboutPage(onBack: () -> Unit) {
         SettingsGroup(stringResource(R.string.settings_group_components), footer = stringResource(R.string.settings_components_footer)) {
             components().forEach { (name, license) -> link(name, summary = license, chevron = false) {} }
         }
+        ContributorsSection()
     }
 }
 

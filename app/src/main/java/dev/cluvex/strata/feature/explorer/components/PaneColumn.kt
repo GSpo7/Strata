@@ -400,11 +400,6 @@ private fun FolderList(
                 onClick = { if (selecting) onToggleSelect(item) else onOpen(item) },
                 onLongClick = { onItemMenu(item) },
                 onIconClick = { onToggleSelect(item) },
-                modifier = Modifier.animateItem(
-                    fadeInSpec = motion.defaultEffectsSpec(),
-                    placementSpec = motion.defaultSpatialSpec(),
-                    fadeOutSpec = motion.fastEffectsSpec(),
-                ),
                 drop = links.look(item),
                 onDragStart = links.start(item),
             )
@@ -509,11 +504,6 @@ private fun FolderGrid(
                     onClick = { if (selecting) onToggleSelect(item) else onOpen(item) },
                     onLongClick = { onItemMenu(item) },
                     onIconClick = { onToggleSelect(item) },
-                    modifier = Modifier.animateItem(
-                        fadeInSpec = motion.defaultEffectsSpec(),
-                        placementSpec = motion.defaultSpatialSpec(),
-                        fadeOutSpec = motion.fastEffectsSpec(),
-                    ),
                     drop = links.look(item),
                     onDragStart = links.start(item),
                 )

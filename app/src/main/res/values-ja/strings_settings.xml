@@ -368,6 +368,11 @@
     <string name="settings_device_android">Android %1$s (API %2$d)</string>
     <string name="settings_group_components">オープンソースコンポーネント</string>
     <string name="settings_components_footer">各コンポーネントはそれぞれのライセンスを保持します。</string>
+    <string name="settings_contributors_title">貢献者</string>
+    <string name="settings_contributors_hint">アバターをタップしてプロフィールを表示。</string>
+    <string name="settings_contributor_view">貢献者を表示</string>
+    <string name="settings_contributor_profile">プロフィールを表示</string>
+    <string name="settings_contributor_commits">%1$d 件の貢献</string>
     <string name="settings_credit_compose">Jetpack Compose、AndroidX、Material 3</string>
     <string name="settings_credit_kotlin">Kotlin、kotlinx.coroutines、kotlinx.serialization</string>
     <string name="settings_credit_sora">sora-editor、language-textmate</string>

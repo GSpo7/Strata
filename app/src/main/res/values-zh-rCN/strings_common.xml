@@ -86,4 +86,5 @@
     <plurals name="common_folders">
         <item quantity="other">%d 个文件夹</item>
     </plurals>
+    <string name="share_locate_label">定位所在位置</string>
 </resources>

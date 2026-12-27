@@ -1,9 +1,9 @@
 package dev.cluvex.strata.core.root
 
-import android.util.Base64
 import android.util.Log
+import dev.cluvex.strata.core.fs.FileAccess
+import dev.cluvex.strata.core.fs.LocalFileAccess
 import dev.cluvex.strata.core.model.FileItem
-import java.util.Locale
 
 /**
  * Directory listing over a root shell. Used as a fallback when the libsu
@@ -14,16 +14,15 @@ object RootShell {
 
     private const val TAG = "StrataNav"
 
-    suspend fun list(path: String): List<FileItem>? {
+    suspend fun list(path: String, access: FileAccess? = null): List<FileItem>? {
         val quoted = quote(path)
         val script = buildString {
             append("cd -- ").append(quoted).append(" 2>/dev/null || exit 2\n")
-            append("for f in * .[!.]* ..?*; do\n")
-            append("  [ -e \"\$f\" ] || [ -L \"\$f\" ] || continue\n")
-            append("  n=\$(printf '%s' \"\$f\" | base64 | tr -d '\\n')\n")
-            append("  st=\$(stat -c '%F|%s|%Y' -- \"\$f\" 2>/dev/null) || continue\n")
-            append("  printf '%s\\t%s\\n' \"\$n\" \"\$st\"\n")
-            append("done\n")
+            // One stat invocation covers the whole directory. Running a shell
+            // loop with base64/stat per entry took tens of seconds on folders
+            // such as /data/data with hundreds of children.
+            append("stat -c '%n|%F|%s|%Y' -- * .[!.]* ..?* 2>/dev/null\n")
+            append("exit 0\n")
         }
         val output = runCatching {
             val result = RootManager.exec(script)
@@ -40,18 +39,22 @@ object RootShell {
             ?: return null
         val items = ArrayList<FileItem>()
         for (line in output.lineSequence()) {
-            val tab = line.indexOf('\t')
-            if (tab <= 0) continue
-            val name = runCatching {
-                String(Base64.decode(line.substring(0, tab), Base64.DEFAULT), Charsets.UTF_8)
-            }.getOrNull() ?: continue
-            val parts = line.substring(tab + 1).split('|')
-            if (parts.size < 3) continue
-            val type = parts[0]
+            if (line.isEmpty()) continue
+            // The format is name|type|size|mtime; a file name may itself contain
+            // '|', so the three trailing fields are parsed from the right.
+            val mtimeSep = line.lastIndexOf('|')
+            if (mtimeSep <= 0) continue
+            val typeSep = line.lastIndexOf('|', mtimeSep - 1)
+            if (typeSep <= 0) continue
+            val sizeSep = line.lastIndexOf('|', typeSep - 1)
+            if (sizeSep <= 0) continue
+            val name = line.substring(0, sizeSep)
+            if (name.isEmpty() || name == "." || name == "..") continue
+            val type = line.substring(sizeSep + 1, typeSep)
             val directory = type.equals("directory", ignoreCase = true)
             val symlink = type.contains("link", ignoreCase = true)
-            val size = parts[1].toLongOrNull() ?: 0L
-            val mtime = parts[2].toLongOrNull() ?: 0L
+            val size = line.substring(typeSep + 1, mtimeSep).toLongOrNull() ?: 0L
+            val mtime = line.substring(mtimeSep + 1).toLongOrNull() ?: 0L
             items += FileItem(
                 name = name,
                 path = if (path == "/") "/$name" else "${path.trimEnd('/')}/$name",
@@ -62,6 +65,7 @@ object RootShell {
                 canRead = true,
                 canWrite = true,
                 isSymlink = symlink,
+                access = access ?: LocalFileAccess,
             )
         }
         Log.i(TAG, "RootShell listed path=$path items=${items.size}")

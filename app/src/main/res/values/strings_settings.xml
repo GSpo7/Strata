@@ -368,6 +368,11 @@
     <string name="settings_device_android">Android %1$s (API %2$d)</string>
     <string name="settings_group_components">Open-source components</string>
     <string name="settings_components_footer">Each component keeps its own license.</string>
+    <string name="settings_contributors_title">Contributors</string>
+    <string name="settings_contributors_hint">Tap an avatar to see their profile.</string>
+    <string name="settings_contributor_view">View contributor</string>
+    <string name="settings_contributor_profile">View profile</string>
+    <string name="settings_contributor_commits">%1$d contributions</string>
     <string name="settings_credit_compose">Jetpack Compose, AndroidX and Material 3</string>
     <string name="settings_credit_kotlin">Kotlin, kotlinx.coroutines and kotlinx.serialization</string>
     <string name="settings_credit_sora">sora-editor and language-textmate</string>

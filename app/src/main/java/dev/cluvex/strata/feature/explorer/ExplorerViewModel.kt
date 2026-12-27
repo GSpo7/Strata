@@ -155,7 +155,8 @@ class ExplorerViewModel(
             }
         },
         root = { p ->
-            val shellList = if (rootEnabled) withContext(Dispatchers.IO) { RootShell.list(p) } else null
+            val privileged = if (rootEnabled) privilegedAccess(prompt = false) else null
+            val shellList = if (rootEnabled) withContext(Dispatchers.IO) { RootShell.list(p, privileged) } else null
             Log.i("StrataNav", "root list p=$p rootEnabled=$rootEnabled shell=${shellList?.size}")
             shellList ?: privilegedAccess()?.let { a ->
                 runCatching { withContext(Dispatchers.IO) { a.list(p) } }

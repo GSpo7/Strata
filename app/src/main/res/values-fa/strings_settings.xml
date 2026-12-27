@@ -367,6 +367,11 @@
     <string name="settings_device_android">اندروید \u2068%1$s\u2069 (API %2$d)</string>
     <string name="settings_group_components">اجزای متنباز</string>
     <string name="settings_components_footer">هر جزء مجوز خودش را حفظ میکند.</string>
+    <string name="settings_contributors_title">مشارکتکنندگان</string>
+    <string name="settings_contributors_hint">برای دیدن پروفایل روی تصویر ضربه بزنید.</string>
+    <string name="settings_contributor_view">دیدن مشارکتکننده</string>
+    <string name="settings_contributor_profile">دیدن پروفایل</string>
+    <string name="settings_contributor_commits">%1$d مشارکت</string>
     <string name="settings_credit_compose">\u200FJetpack Compose، AndroidX و Material 3</string>
     <string name="settings_credit_kotlin">\u200FKotlin، kotlinx.coroutines و kotlinx.serialization</string>
     <string name="settings_credit_sora">\u200Fsora-editor و language-textmate</string>
