@@ -74,7 +74,7 @@ native/build.sh
 
 - **界面与基础** — Jetpack Compose、AndroidX 与 Material 3；Kotlin、kotlinx.coroutines 与 kotlinx.serialization；MaterialKolor；Coil；Telephoto；Media3（ExoPlayer）。
 - **编辑器与 APK/DEX 工具** — sora-editor 与 language-textmate；Oniguruma；jadx；smali 与 baksmali；dex2jar；D8（R8 项目）及其内置的 ASM、Guava、fastutil、kotlinx-metadata；apksig；ARSCLib。
-- **归档、加密与文件格式** — Bouncy Castle；Apache Commons Compress 与 Commons Net；XZ for Java；zstd-jni；zip4j；UnRAR；dshz-archive（DSHZ 容器及其恢复支持）。
+- **归档、加密与文件格式** — Bouncy Castle；Apache Commons Compress 与 Commons Net；XZ for Java；zstd-jni；zip4j；UnRAR；dshz-archive（DSHZ 容器及其恢复支持）；[gshz-java](https://github.com/disbishxb/gshz-java) 与 [gshz-archive](https://github.com/disbishxb/gshz-archive)（GSHZ 索引归档格式及其 Java 读写库）。
 - **网络** — sshj；smbj；smbj-rpc（dcerpc）；OkHttp 与 okhttp-digest；dnsjava；Apache FtpServer 与 MINA；Ktor。
 - **Android 集成与媒体** — libsu；Shizuku；Dhizuku；Multiplatform Markdown Renderer；PDFium（pdfium-binaries 构建）；界面音效与插画（ElevenLabs）。
 

@@ -205,6 +205,7 @@ fun ExplorerScreen(
     onOpenWith: (FileItem) -> Unit,
     onCompare: (FileItem, FileItem) -> Unit,
     onOpenSearch: (String) -> Unit,
+    onOpenFfmpeg: (List<String>) -> Unit = {},
     onOpenDrawer: () -> Unit,
     onCustomize: (ToolbarTab) -> Unit = {},
     drawerOpen: Boolean = false,
@@ -213,6 +214,7 @@ fun ExplorerScreen(
     onSidePanelChange: (Boolean) -> Unit = {},
 ) {
     val ui by vm.state.collectAsStateWithLifecycle()
+    val externalTasks by dev.cluvex.strata.core.task.TaskBoard.tasks.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -236,7 +238,10 @@ fun ExplorerScreen(
         if (uri != null) vm.addFileBookmark(uri)
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) vm.refreshTaskNotifications()
+        if (granted) {
+            vm.refreshTaskNotifications()
+            dev.cluvex.strata.core.task.TaskBoard.refreshNotifications()
+        }
     }
     var copyAnchor by remember { mutableFloatStateOf(0f) }
     var moveAnchor by remember { mutableFloatStateOf(0f) }
@@ -378,6 +383,14 @@ fun ExplorerScreen(
     fun visibleOfActive() = visibleItems(ui.activePane, ui.settings, ui.query, ui.active).map { it.path }
 
     val selection = ui.activePane.items.filter { it.path in ui.activePane.selected }
+    val hasMediaSelection = selection.any {
+        if (it.isDirectory) false else {
+            val kind = dev.cluvex.strata.core.util.FileKinds.of(it)
+            kind == dev.cluvex.strata.core.util.FileKind.IMAGE ||
+                kind == dev.cluvex.strata.core.util.FileKind.VIDEO ||
+                kind == dev.cluvex.strata.core.util.FileKind.AUDIO
+        }
+    }
     val single = selection.singleOrNull()
     val smaliFolder by produceState(false, single?.path, ui.active) {
         value = single != null && single.isDirectory && vm.hasSmali(ui.active, single)
@@ -511,6 +524,7 @@ fun ExplorerScreen(
                 clipboardCount = ui.clipboard?.items?.size ?: 0,
                 clipboardIsMove = ui.clipboard?.move == true,
                 selectedFiles = selection.count { !it.isDirectory },
+                selectedMedia = hasMediaSelection,
                 remote = ui.isRemote(ui.active),
                 projectLabel = project?.kind?.label,
                 smaliFolder = smaliFolder,
@@ -594,6 +608,7 @@ fun ExplorerScreen(
                     onMoveToVault = { vm.moveSelectionToVault(ui.active) },
                     onRestore = { vm.restoreFromVault(ui.active) },
                     onBase64 = { vm.openBase64Selection(ui.active) },
+                    onFfmpeg = { onOpenFfmpeg(selectionInOrder().filterNot { it.isDirectory }.map { it.path }) },
                     onTransferAnchor = { move, centerX ->
                         if (move) moveAnchor = centerX else copyAnchor = centerX
                     },
@@ -932,6 +947,7 @@ fun ExplorerScreen(
                 onMoveToVault = { localOnly(d.item) { dialog = Dialog.None; vm.moveToVault(d.pane, listOf(d.item)) } },
                 onRestore = { dialog = Dialog.None; vm.restoreFromVault(d.pane, listOf(d.item)) },
                 onBase64 = { vm.openBase64(d.pane, d.item); dialog = Dialog.None },
+                onFfmpeg = { dialog = Dialog.None; onOpenFfmpeg(listOf(d.item.path)) },
                 onExportList = {
                     val expandable = d.item.isDirectory || ArchiveReader.supports(d.item.name)
                     if (expandable) {
@@ -1093,7 +1109,7 @@ fun ExplorerScreen(
                             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_close))
                         }
                     }
-                    val tasks = ui.tasks
+                    val tasks = ui.tasks + externalTasks
                     if (tasks.isEmpty()) {
                         Text(
                             stringResource(R.string.explorer_task_panel_empty),
@@ -1136,7 +1152,7 @@ fun ExplorerScreen(
                                         Row(Modifier.padding(top = 8.dp)) {
                                             TextButton(onClick = {
                                                 taskPanelOpen = false
-                                                vm.showTask(task.id)
+                                                if (ui.tasks.any { it.id == task.id }) vm.showTask(task.id) else dev.cluvex.strata.core.task.TaskBoard.show(task.id)
                                             }) { Text(stringResource(R.string.explorer_task_show)) }
                                         }
                                     }
@@ -1148,22 +1164,22 @@ fun ExplorerScreen(
             }
         }
     }
-    ui.tasks.lastOrNull { it.visible }?.let {
+    (ui.tasks + externalTasks).lastOrNull { it.visible }?.let {
         TaskOverlay(
             it,
-            onCancel = { vm.cancelTask(it.id) },
+            onCancel = { if (!vm.cancelTask(it.id)) dev.cluvex.strata.core.task.TaskBoard.cancel(it.id) },
             onHide = {
                 if (Build.VERSION.SDK_INT >= 33 &&
                     context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 ) {
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                vm.hideTask(it.id)
+                if (ui.tasks.any { task -> task.id == it.id }) vm.hideTask(it.id) else dev.cluvex.strata.core.task.TaskBoard.hide(it.id)
             },
         )
     }
     ui.build?.let { dev.cluvex.strata.feature.build.BuildDialog(it, onClose = vm::closeBuild) }
-    if ((ui.tasks.isNotEmpty() || ui.build?.finished == false) && ui.settings.behavior.keepScreenOnTasks) {
+    if ((ui.tasks.isNotEmpty() || externalTasks.isNotEmpty() || ui.build?.finished == false) && ui.settings.behavior.keepScreenOnTasks) {
         val view = LocalView.current
         DisposableEffect(view) {
             view.keepScreenOn = true

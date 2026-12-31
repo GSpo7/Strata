@@ -74,7 +74,7 @@ Strata is built on third-party projects and assets listed in the app under **Set
 
 - **UI and foundation** — Jetpack Compose, AndroidX and Material 3; Kotlin, kotlinx.coroutines and kotlinx.serialization; MaterialKolor; Coil; Telephoto; Media3 (ExoPlayer).
 - **Editors and APK/DEX tooling** — sora-editor and language-textmate; Oniguruma; jadx; smali and baksmali; dex2jar; D8 (R8 project) with its bundled ASM, Guava, fastutil and kotlinx-metadata; apksig; ARSCLib.
-- **Archives, crypto and file formats** — Bouncy Castle; Apache Commons Compress and Commons Net; XZ for Java; zstd-jni; zip4j; UnRAR; dshz-archive (the DSHZ container and its recovery support).
+- **Archives, crypto and file formats** — Bouncy Castle; Apache Commons Compress and Commons Net; XZ for Java; zstd-jni; zip4j; UnRAR; dshz-archive (the DSHZ container and its recovery support); [gshz-java](https://github.com/disbishxb/gshz-java) and [gshz-archive](https://github.com/disbishxb/gshz-archive) (the GSHZ indexed archive format and its Java library).
 - **Networking** — sshj; smbj; smbj-rpc (dcerpc); OkHttp and okhttp-digest; dnsjava; Apache FtpServer and MINA; Ktor.
 - **Android integration and media** — libsu; Shizuku; Dhizuku; Multiplatform Markdown Renderer; PDFium (pdfium-binaries build); interface sounds and illustrations made with ElevenLabs.
 

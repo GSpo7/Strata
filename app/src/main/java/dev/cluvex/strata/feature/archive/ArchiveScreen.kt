@@ -1,9 +1,15 @@
 package dev.cluvex.strata.feature.archive
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+
 import dev.cluvex.strata.ui.isolated
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -99,6 +106,7 @@ import dev.cluvex.strata.core.root.RootManager
 import java.io.File
 import dev.cluvex.strata.ui.expressive.Art
 import dev.cluvex.strata.ui.expressive.ExpressiveEmptyState
+import dev.cluvex.strata.ui.expressive.MorphLoadingOverlay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -140,6 +148,9 @@ fun ArchiveScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) dev.cluvex.strata.core.task.TaskBoard.refreshNotifications()
+    }
     var dialog by remember { mutableStateOf<ArchiveDialog>(ArchiveDialog.None) }
     var menu by remember { mutableStateOf(false) }
     var pendingOpen by remember { mutableStateOf<ArchiveEntry?>(null) }
@@ -290,22 +301,13 @@ fun ArchiveScreen(
                     else -> EntryList(s, onUp = { vm.up() }, onOpen = ::open, onToggle = { vm.toggle(it.path) }, scrollBarEnabled = !showLoading)
                 }
             }
+            MorphLoadingOverlay(
+                visible = showLoading,
+                modifier = Modifier.matchParentSize(),
+                scrim = MaterialTheme.colorScheme.background.copy(alpha = 0.78f),
+                loaderSize = 64.dp,
+            )
             if (showLoading) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.78f))
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    awaitPointerEvent().changes.forEach { it.consume() }
-                                }
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LoadingIndicator()
-                }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                     Column {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -316,7 +318,20 @@ fun ArchiveScreen(
         }
     }
 
-    s.task?.let { TaskOverlay(it) }
+    s.task?.let { task ->
+        TaskOverlay(
+            task,
+            onCancel = vm::cancelCurrentTask,
+            onHide = {
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                vm.hideCurrentTask()
+            },
+        )
+    }
     s.build?.let { dev.cluvex.strata.feature.build.BuildDialog(it, onClose = vm::closeBuild) }
 
     s.encodeError?.takeIf { s.build == null }?.let { err ->

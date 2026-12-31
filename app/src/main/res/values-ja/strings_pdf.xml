@@ -130,4 +130,6 @@
     <string name="media_font_damaged">フォントファイルが破損しています</string>
     <string name="media_font_ttc">TrueType コレクション</string>
     <string name="media_font_otc">OpenType コレクション (CFF)</string>
+    <string name="media_channel_name">メディア再生</string>
+    <string name="media_notification_video">動画を再生中</string>
 </resources>

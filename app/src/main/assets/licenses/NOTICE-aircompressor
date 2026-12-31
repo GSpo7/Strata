@@ -1,0 +1,5 @@
+This library includes portions of Airlift Aircompressor 0.27, Apache License 2.0.
+Source: https://repo.maven.apache.org/maven2/io/airlift/aircompressor/0.27/aircompressor-0.27-sources.jar
+Source archive SHA-256: 7f5952d138e9cff1445a961b90228680b5714145038648e02e4433490e5f078d
+The Zstandard byte-array codec was relocated into the internal package.
+GSHZ removed ByteBuffer and Unsafe access and uses a checked Java array adapter.

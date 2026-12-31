@@ -346,6 +346,7 @@
     <string name="explorer_task_cancel">Отменить задачу</string>
     <string name="explorer_task_cancel_hint">Нажмите «Назад» ещё раз, чтобы отменить задачу</string>
     <string name="explorer_task_cancelled">Задача отменена</string>
+    <string name="explorer_task_cancelling">Отмена задачи</string>
     <string name="task_channel_name">Файловые задачи</string>
     <string name="explorer_tasks">Задачи</string>
     <string name="explorer_task_hide">Скрыть в фоне</string>

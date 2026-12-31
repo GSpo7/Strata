@@ -130,4 +130,6 @@
     <string name="media_font_damaged">فایل فونت آسیب دیده است</string>
     <string name="media_font_ttc">مجموعه TrueType</string>
     <string name="media_font_otc">مجموعه OpenType (CFF)</string>
+    <string name="media_channel_name">پخش رسانه</string>
+    <string name="media_notification_video">در حال پخش ویدیو</string>
 </resources>

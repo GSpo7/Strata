@@ -134,4 +134,6 @@
     <string name="media_font_damaged">Damaged font file</string>
     <string name="media_font_ttc">TrueType collection</string>
     <string name="media_font_otc">OpenType collection (CFF)</string>
+    <string name="media_channel_name">Media playback</string>
+    <string name="media_notification_video">Playing video</string>
 </resources>

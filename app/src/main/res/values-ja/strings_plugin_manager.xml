@@ -58,4 +58,6 @@
     <string name="plugin_mgr_error_signer_changed">署名鍵がインストール済みのプラグインと異なります</string>
     <string name="plugin_mgr_error_unsupported">このプラグインにはより新しい Strata が必要です</string>
     <string name="plugin_mgr_error_not_found">プラグインがインストールされていません</string>
+    <string name="plugin_mgr_preview">プレビュー</string>
+    <string name="plugin_mgr_preview_play">再生</string>
 </resources>

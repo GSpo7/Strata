@@ -685,4 +685,7 @@
         <item quantity="one">%d app has a custom policy</item>
         <item quantity="other">%d apps have a custom policy</item>
     </plurals>
+    <string name="api_request_countdown">Remaining %1$d s · no response denies access</string>
+    <string name="api_perm_background_popup">Background pop-up</string>
+    <string name="api_perm_background_popup_note">Some Chinese ROMs need a separate permission to show the authorization dialog over other apps. This row only appears on devices that use it.</string>
 </resources>

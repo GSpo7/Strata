@@ -683,4 +683,7 @@
         <item quantity="one">یک برنامه سیاست جداگانه دارد</item>
         <item quantity="other">%d برنامه سیاست جداگانه دارند</item>
     </plurals>
+    <string name="api_request_countdown">باقی‌مانده %1$d ثانیه · بی‌پاسخ رد می‌شود</string>
+    <string name="api_perm_background_popup">پنجرهٔ بازشوی پس‌زمینه</string>
+    <string name="api_perm_background_popup_note">برخی ROM‌های چینی برای نمایش پنجرهٔ مجوز روی دیگر برنامه‌ها به اجازهٔ جداگانه نیاز دارند. این گزینه فقط روی دستگاه‌های نیازمند نمایش داده می‌شود.</string>
 </resources>

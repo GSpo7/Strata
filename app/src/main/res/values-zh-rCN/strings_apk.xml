@@ -7,6 +7,8 @@
     <string name="apk_no_launcher">此应用没有启动界面</string>
     <string name="apk_app_icon">应用图标</string>
     <string name="apk_extract_icon_png">提取图标（PNG）</string>
+    <string name="apk_extract_icon_webp">提取图标（WEBP）</string>
+    <string name="apk_extract_icon_zip">提取图标（ZIP）</string>
     <string name="apk_package_name">包名</string>
     <string name="apk_version">版本</string>
     <string name="apk_file_size">文件大小</string>

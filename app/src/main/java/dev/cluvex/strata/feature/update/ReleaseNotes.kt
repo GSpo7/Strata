@@ -33,6 +33,62 @@ private data class NotesLanguage(val label: String, val anchor: String, val body
 private val notesLink = Regex("\\[([^\\]]+)]\\(#([^)]+)\\)")
 private val notesAnchor = Regex("<a\\s+id=\"([^\"]+)\"\\s*></a>")
 
+private val updateSectionTitles = setOf(
+    "new features",
+    "features",
+    "highlights",
+    "improvements",
+    "fixes and improvements",
+    "fixes",
+    "behavior changes",
+    "breaking changes",
+    "新功能",
+    "亮点",
+    "改进",
+    "修复与改进",
+    "修复",
+    "行为变化",
+    "新機能",
+    "主な新機能",
+    "改善",
+    "修正と改善",
+    "修正",
+    "動作の変更",
+    "ویژگی‌های جدید",
+    "نکات اصلی",
+    "بهبودها",
+    "اصلاحات و بهبودها",
+    "رفع مشکل",
+    "تغییرات رفتار",
+    "новое",
+    "главное",
+    "улучшения",
+    "исправления и улучшения",
+    "исправления",
+    "изменения поведения",
+)
+
+private fun updateSectionsOnly(markdown: String): String {
+    val sections = ArrayList<Pair<String, StringBuilder>>()
+    var current: Pair<String, StringBuilder>? = null
+    for (line in markdown.lineSequence()) {
+        if (line.startsWith("## ")) {
+            val title = line.removePrefix("## ").trim().lowercase()
+            if (title in updateSectionTitles) {
+                val section = title to StringBuilder(line)
+                sections += section
+                current = section
+            } else {
+                current = null
+            }
+        } else if (current != null) {
+            current.second.append('\n').append(line)
+        }
+    }
+    if (sections.isEmpty()) return markdown
+    return sections.joinToString("\n\n") { it.second.toString().trimEnd() }.trim()
+}
+
 private fun parseLanguages(markdown: String): List<NotesLanguage> {
     val anchors = notesAnchor.findAll(markdown).toList()
     if (anchors.size < 2) return emptyList()
@@ -108,7 +164,8 @@ fun ReleaseNotes(markdown: String, modifier: Modifier = Modifier, scrollContent:
             }
             HorizontalDivider(Modifier.padding(bottom = 10.dp))
         }
-        val body = languages.firstOrNull { it.anchor == selected }?.body ?: markdown
+        val rawBody = languages.firstOrNull { it.anchor == selected }?.body ?: markdown
+        val body = remember(rawBody) { updateSectionsOnly(rawBody) }
         if (scrollContent) {
             Column(
                 Modifier

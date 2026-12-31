@@ -138,4 +138,6 @@
     <string name="media_font_damaged">Файл шрифта повреждён</string>
     <string name="media_font_ttc">Коллекция TrueType</string>
     <string name="media_font_otc">Коллекция OpenType (CFF)</string>
+    <string name="media_channel_name">Воспроизведение медиа</string>
+    <string name="media_notification_video">Воспроизведение видео</string>
 </resources>

@@ -74,7 +74,7 @@ native/build.sh
 
 - **رابط کاربری و پایه** — Jetpack Compose، AndroidX و Material 3؛ Kotlin، kotlinx.coroutines و kotlinx.serialization؛ MaterialKolor؛ Coil؛ Telephoto؛ Media3 (ExoPlayer).
 - **ویرایشگرها و ابزارهای APK/DEX** — sora-editor و language-textmate؛ Oniguruma؛ jadx؛ smali و baksmali؛ dex2jar؛ D8 (پروژه R8) با ASM، Guava، fastutil و kotlinx-metadata؛ apksig؛ ARSCLib.
-- **آرشیوها، رمزنگاری و قالب‌های فایل** — Bouncy Castle؛ Apache Commons Compress و Commons Net؛ XZ for Java؛ zstd-jni؛ zip4j؛ UnRAR؛ dshz-archive (ظرف DSHZ و پشتیبانی بازیابی آن).
+- **آرشیوها، رمزنگاری و قالب‌های فایل** — Bouncy Castle؛ Apache Commons Compress و Commons Net؛ XZ for Java؛ zstd-jni؛ zip4j؛ UnRAR؛ dshz-archive (ظرف DSHZ و پشتیبانی بازیابی آن)؛ [gshz-java](https://github.com/disbishxb/gshz-java) و [gshz-archive](https://github.com/disbishxb/gshz-archive) (قالب بایگانی نمایه‌ای GSHZ و کتابخانه جاوا آن).
 - **شبکه** — sshj؛ smbj؛ smbj-rpc (dcerpc)؛ OkHttp و okhttp-digest؛ dnsjava؛ Apache FtpServer و MINA؛ Ktor.
 - **یکپارچگی اندروید و رسانه** — libsu؛ Shizuku؛ Dhizuku؛ Multiplatform Markdown Renderer؛ PDFium (ساخت pdfium-binaries)؛ صداهای رابط و تصاویر (ElevenLabs).
 

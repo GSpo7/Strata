@@ -72,6 +72,8 @@ object ArchiveManager {
         val n = name.lowercase()
         if (DshzArchive.isDshz(n)) return true
         ArchiveVolumes.baseName(name)?.let { if (DshzArchive.isDshz(it)) return true }
+        if (GshzArchive.isGshz(n)) return true
+        if (ChmArchive.isChm(n)) return true
         return zipSuffixes.any { n.endsWith(it) } ||
             n.endsWith(".7z") ||
             RarArchive.isRar(n) ||
@@ -82,7 +84,7 @@ object ArchiveManager {
     fun extractionFolderName(archiveName: String): String {
         val n = ArchiveVolumes.baseName(archiveName) ?: archiveName
         if (RarArchive.isRar(n)) return RarArchive.baseName(n).ifEmpty { "archive" }
-        val suffix = (listOf(".tar.dshz", ".dshz") + tarballSuffixes + zipSuffixes + singleSuffixes + ".7z")
+        val suffix = (listOf(".dshz", ".gshz", ".chm") + tarballSuffixes + zipSuffixes + singleSuffixes + ".7z")
             .firstOrNull { n.lowercase().endsWith(it) }
         return if (suffix != null) n.dropLast(suffix.length).ifEmpty { "archive" } else "${n}_extracted"
     }
@@ -108,6 +110,8 @@ object ArchiveManager {
         val count = try {
             when {
                 DshzArchive.isDshz(name) || DshzArchive.isDshz(ArchiveVolumes.baseName(name) ?: "") -> extractDshz(file, from, out, pw)
+                GshzArchive.isGshz(name) -> extractGshz(file, from, out)
+                ChmArchive.isChm(name) -> extractChm(file, from, out)
                 zipSuffixes.any { name.endsWith(it) } -> extractZip(file, from, out, pw)
                 name.endsWith(".7z") -> extractSevenZ(file, from, out, pw)
                 RarArchive.isRar(name) -> extractRar(file, from, out, pw)
@@ -230,6 +234,36 @@ object ArchiveManager {
             },
             password,
         )
+
+    private suspend fun FlowCollector<OpProgress>.extractGshz(file: File, from: FileAccess, out: Output): Int {
+        val total = runCatching { from.openReadChannel(file).use { it.size() } }.getOrDefault(0L)
+        emit(OpProgress.Running(file.name, 0L, total, 0, 1))
+        val job = currentCoroutineContext()[Job]
+        return GshzArchive.extract(
+            file,
+            from,
+            object : GshzArchive.Sink {
+                override fun dir(path: String) = out.dir(path)
+                override fun open(path: String): java.io.OutputStream? = out.openEntry(path)?.stream
+            },
+            isActive = { job?.ensureActive() },
+        )
+    }
+
+    private suspend fun FlowCollector<OpProgress>.extractChm(file: File, from: FileAccess, out: Output): Int {
+        val total = runCatching { from.openReadChannel(file).use { it.size() } }.getOrDefault(0L)
+        emit(OpProgress.Running(file.name, 0L, total, 0, 1))
+        val job = currentCoroutineContext()[Job]
+        return ChmArchive.extract(
+            file,
+            from,
+            object : ChmArchive.Sink {
+                override fun dir(path: String) = out.dir(path)
+                override fun open(path: String): java.io.OutputStream? = out.openEntry(path)?.stream
+            },
+            isActive = { job?.ensureActive() },
+        )
+    }
 
     private suspend fun FlowCollector<OpProgress>.extractZip(file: File, from: FileAccess, out: Output, password: CharArray?): Int {
         val encrypted: Boolean

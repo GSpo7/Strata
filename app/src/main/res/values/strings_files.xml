@@ -150,6 +150,7 @@
     <string name="files_kind_code">Code</string>
     <string name="files_kind_font">Font</string>
     <string name="files_kind_document">Document</string>
+    <string name="files_kind_chm">CHM document</string>
     <string name="files_kind_encrypted">Encrypted file</string>
     <string name="files_kind_db" translatable="false">Database</string>
     <string name="files_kind_apk" translatable="false">APK</string>
@@ -275,4 +276,19 @@
     <string name="so_no_strings">No strings</string>
     <string name="so_filter">Filter</string>
     <string name="so_ui_note">The interface is modeled after the MT Manager SO editor; analysis here is read-only.</string>
+    <string name="chm_reader">CHM reader</string>
+    <string name="chm_toc">Contents</string>
+    <string name="chm_no_toc">No table of contents</string>
+    <string name="chm_error">Could not open CHM: %1$s</string>
+    <string name="chm_empty">This CHM has no readable pages</string>
+    <string name="so_dynamic">Dynamic linking</string>
+    <string name="so_search">Search</string>
+    <string name="so_search_hint">Search entire SO file…</string>
+    <string name="so_search_all">All</string>
+    <string name="so_search_sections">Sections</string>
+    <string name="so_search_symbols">Symbols</string>
+    <string name="so_search_strings">Strings</string>
+    <string name="so_search_dynamic">Dynamic</string>
+    <string name="so_no_dynamic">No dynamic section</string>
+    <string name="so_no_results">No results</string>
 </resources>

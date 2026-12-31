@@ -7,6 +7,8 @@
     <string name="apk_no_launcher">این برنامه صفحه‌ای برای باز شدن ندارد</string>
     <string name="apk_app_icon">نماد برنامه</string>
     <string name="apk_extract_icon_png">استخراج نماد (PNG)</string>
+    <string name="apk_extract_icon_webp">استخراج نماد (WEBP)</string>
+    <string name="apk_extract_icon_zip">استخراج نماد (ZIP)</string>
     <string name="apk_package_name">نام بسته</string>
     <string name="apk_version">نسخه</string>
     <string name="apk_file_size">اندازه فایل</string>

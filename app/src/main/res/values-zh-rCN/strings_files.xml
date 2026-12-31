@@ -149,6 +149,7 @@
     <string name="files_kind_code">代码</string>
     <string name="files_kind_font">字体</string>
     <string name="files_kind_document">文档</string>
+    <string name="files_kind_chm">CHM 文档</string>
     <string name="files_kind_encrypted">加密文件</string>
     <string name="files_kind_db" translatable="false">数据库</string>
     <string name="files_kind_apk" translatable="false">APK</string>
@@ -274,4 +275,19 @@
     <string name="so_no_strings">没有字符串</string>
     <string name="so_filter">筛选</string>
     <string name="so_ui_note">界面仿照 MT 管理器 SO 编辑器制作，当前仅为只读分析。</string>
+    <string name="chm_reader">CHM 阅读器</string>
+    <string name="chm_toc">目录</string>
+    <string name="chm_no_toc">没有目录</string>
+    <string name="chm_error">无法打开 CHM：%1$s</string>
+    <string name="chm_empty">此 CHM 没有可读取的页面</string>
+    <string name="so_dynamic">动态链接</string>
+    <string name="so_search">搜索</string>
+    <string name="so_search_hint">搜索整个 SO 文件…</string>
+    <string name="so_search_all">全部</string>
+    <string name="so_search_sections">节区</string>
+    <string name="so_search_symbols">符号</string>
+    <string name="so_search_strings">字符串</string>
+    <string name="so_search_dynamic">动态</string>
+    <string name="so_no_dynamic">没有动态段</string>
+    <string name="so_no_results">没有结果</string>
 </resources>

@@ -1,11 +1,18 @@
 package dev.cluvex.strata.ui.expressive
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
@@ -19,6 +26,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -151,5 +159,42 @@ fun MorphLoader(
         matrix.postTranslate(size.width / 2f, size.height / 2f)
         path.transform(matrix)
         drawPath(path.asComposePath(), color)
+    }
+}
+
+/**
+ * Full-size loading cover with a fading scrim and the Material 3 shape-morph
+ * loader. The scrim consumes pointer input while the cover is visible.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun MorphLoadingOverlay(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    scrim: Color = MaterialTheme.colorScheme.background.copy(alpha = 0.78f),
+    loaderSize: Dp = 72.dp,
+    loaderColor: Color = MaterialTheme.colorScheme.primary,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)),
+        exit = fadeOut(tween(180)),
+        modifier = modifier,
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(scrim)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent().changes.forEach { it.consume() }
+                        }
+                    }
+                },
+            contentAlignment = androidx.compose.ui.Alignment.Center,
+        ) {
+            MorphLoader(loaderSize = loaderSize, color = loaderColor)
+        }
     }
 }

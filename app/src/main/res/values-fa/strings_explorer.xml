@@ -320,6 +320,7 @@
     <string name="explorer_task_cancel">لغو کار</string>
     <string name="explorer_task_cancel_hint">برای لغو کار دوباره دکمهٔ بازگشت را بزنید</string>
     <string name="explorer_task_cancelled">کار لغو شد</string>
+    <string name="explorer_task_cancelling">در حال لغو کار</string>
     <string name="task_channel_name">کارهای فایل</string>
     <string name="explorer_tasks">کارها</string>
     <string name="explorer_task_hide">پنهان کردن در پس‌زمینه</string>

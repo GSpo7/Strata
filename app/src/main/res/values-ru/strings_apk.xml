@@ -7,6 +7,8 @@
     <string name="apk_no_launcher">У этого приложения нет экрана запуска</string>
     <string name="apk_app_icon">Значок приложения</string>
     <string name="apk_extract_icon_png">Извлечь значок (PNG)</string>
+    <string name="apk_extract_icon_webp">Извлечь значок (WEBP)</string>
+    <string name="apk_extract_icon_zip">Извлечь значок (ZIP)</string>
     <string name="apk_package_name">Имя пакета</string>
     <string name="apk_version">Версия</string>
     <string name="apk_file_size">Размер файла</string>

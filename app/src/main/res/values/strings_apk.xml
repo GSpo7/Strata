@@ -7,6 +7,8 @@
     <string name="apk_no_launcher">This app has no launcher screen</string>
     <string name="apk_app_icon">App icon</string>
     <string name="apk_extract_icon_png">Extract icon (PNG)</string>
+    <string name="apk_extract_icon_webp">Extract icon (WEBP)</string>
+    <string name="apk_extract_icon_zip">Extract icon (ZIP)</string>
     <string name="apk_package_name">Package name</string>
     <string name="apk_version">Version</string>
     <string name="apk_file_size">File size</string>

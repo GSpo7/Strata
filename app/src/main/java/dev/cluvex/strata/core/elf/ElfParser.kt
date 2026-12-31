@@ -62,11 +62,14 @@ data class ElfSymbol(
 
 data class ElfString(val offset: Long, val text: String)
 
+data class ElfDynamic(val tag: Long, val name: String, val value: String)
+
 data class ElfInfo(
     val header: ElfHeader,
     val sections: List<ElfSection>,
     val symbols: List<ElfSymbol>,
     val strings: List<ElfString>,
+    val dynamic: List<ElfDynamic> = emptyList(),
 )
 
 object ElfParser {
@@ -75,6 +78,7 @@ object ElfParser {
     private const val SHT_SYMTAB = 2
     private const val SHT_STRTAB = 3
     private const val SHT_DYNSYM = 11
+    private const val SHT_DYNAMIC = 6
 
     fun parse(file: File): ElfInfo = RandomAccessFile(file, "r").use { raf -> parse(raf) }
 
@@ -226,6 +230,53 @@ object ElfParser {
                 )
             }
         }
+        val dynamic = ArrayList<ElfDynamic>()
+        for (section in sections) {
+            if (section.type != SHT_DYNAMIC) continue
+            if (section.size <= 0 || section.size > 64L * 1024 * 1024) continue
+            val dynstr = sections.getOrNull(section.link)?.let { table ->
+                runCatching { read(raf, table.offset, table.size.toInt()) }.getOrNull()
+            } ?: ByteArray(0)
+            val entrySize = section.entrySize.takeIf { it > 0 }?.toInt() ?: if (bits == 64) 16 else 8
+            val count = (section.size / entrySize).toInt().coerceAtMost(20_000)
+            val raw = runCatching { read(raf, section.offset, (count.toLong() * entrySize).toInt()) }.getOrNull() ?: continue
+            val buf = ByteBuffer.wrap(raw).order(order)
+            for (i in 0 until count) {
+                buf.position(i * entrySize)
+                val tag: Long
+                val value: Long
+                if (bits == 64) {
+                    tag = buf.long
+                    value = buf.long
+                } else {
+                    tag = buf.int.toLong() and 0xffffffffL
+                    value = buf.int.toLong() and 0xffffffffL
+                }
+                if (tag == 0L) break
+                val name: String
+                val text: String
+                when (tag) {
+                    1L -> { name = "DT_NEEDED"; text = cString(dynstr, value.toInt()) }
+                    14L -> { name = "DT_SONAME"; text = cString(dynstr, value.toInt()) }
+                    15L -> { name = "DT_RPATH"; text = cString(dynstr, value.toInt()) }
+                    29L -> { name = "DT_RUNPATH"; text = cString(dynstr, value.toInt()) }
+                    30L -> {
+                        name = "DT_FLAGS"
+                        val flags = ArrayList<String>()
+                        if (value and 0x8L != 0L) flags += "BIND_NOW"
+                        if (value and 0x4L != 0L) flags += "ORIGIN"
+                        if (value and 0x1L != 0L) flags += "SYMBOLIC"
+                        if (value and 0x2L != 0L) flags += "TEXTREL"
+                        text = if (flags.isEmpty()) "0x${value.toString(16)}" else flags.joinToString("|")
+                    }
+                    else -> {
+                        name = dynamicTagName(tag)
+                        text = "0x${value.toString(16)}"
+                    }
+                }
+                dynamic += ElfDynamic(tag, name, text)
+            }
+        }
         val textStrings = ArrayList<ElfString>()
         val seen = HashSet<String>()
         for (section in sections) {
@@ -269,6 +320,7 @@ object ElfParser {
             sections = sections,
             symbols = symbols.distinctBy { Triple(it.name, it.section, it.dynamic) },
             strings = textStrings,
+            dynamic = dynamic,
         )
     }
 
@@ -285,4 +337,49 @@ object ElfParser {
         while (end < bytes.size && bytes[end].toInt() != 0) end++
         return String(bytes, offset, end - offset, Charsets.UTF_8)
     }
+}
+
+private fun dynamicTagName(tag: Long): String = when (tag) {
+    0L -> "DT_NULL"
+    2L -> "DT_PLTRELSZ"
+    3L -> "DT_PLTGOT"
+    4L -> "DT_HASH"
+    5L -> "DT_STRTAB"
+    6L -> "DT_SYMTAB"
+    7L -> "DT_RELA"
+    8L -> "DT_RELASZ"
+    9L -> "DT_RELAENT"
+    10L -> "DT_STRSZ"
+    11L -> "DT_SYMENT"
+    12L -> "DT_INIT"
+    13L -> "DT_FINI"
+    16L -> "DT_SYMBOLIC"
+    17L -> "DT_REL"
+    18L -> "DT_RELSZ"
+    19L -> "DT_RELENT"
+    20L -> "DT_PLTREL"
+    21L -> "DT_DEBUG"
+    22L -> "DT_TEXTREL"
+    23L -> "DT_JMPREL"
+    24L -> "DT_BIND_NOW"
+    25L -> "DT_INIT_ARRAY"
+    26L -> "DT_FINI_ARRAY"
+    27L -> "DT_INIT_ARRAYSZ"
+    28L -> "DT_FINI_ARRAYSZ"
+    32L -> "DT_PREINIT_ARRAY"
+    33L -> "DT_PREINIT_ARRAYSZ"
+    35L -> "DT_RELRSZ"
+    36L -> "DT_RELR"
+    37L -> "DT_RELRENT"
+    0x6ffffff0L -> "DT_VERSYM"
+    0x6ffffff9L -> "DT_RELACOUNT"
+    0x6ffffffaL -> "DT_RELCOUNT"
+    0x6ffffffbL -> "DT_FLAGS_1"
+    0x6ffffef5L -> "DT_GNU_HASH"
+    0x6ffffdf5L -> "DT_GNU_PRELINKED"
+    0x6ffffe00L -> "DT_ANDROID_REL"
+    0x6ffffe01L -> "DT_ANDROID_RELSZ"
+    0x6ffffe02L -> "DT_ANDROID_RELA"
+    0x6ffffe03L -> "DT_ANDROID_RELASZ"
+    else -> "DT_0x${tag.toString(16)}"
 }

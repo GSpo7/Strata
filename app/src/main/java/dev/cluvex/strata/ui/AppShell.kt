@@ -173,6 +173,8 @@ import androidx.core.content.FileProvider
 import android.os.Bundle
 import dev.cluvex.strata.feature.termux.LanguagesScreen
 import dev.cluvex.strata.feature.so.SoEditorScreen
+import dev.cluvex.strata.feature.chm.ChmReaderScreen
+import dev.cluvex.strata.feature.ffmpeg.FfmpegScreen
 import dev.cluvex.strata.feature.termux.TermuxViewModel
 import dev.cluvex.strata.feature.trash.RecycleBinScreen
 import dev.cluvex.strata.ui.expressive.ExpressiveDialog
@@ -221,6 +223,8 @@ sealed interface Route {
     data class Arsc(val path: String, val entry: String?) : Route
     data class Db(val path: String, val originalPath: String? = null) : Route
     data class SoEditor(val path: String) : Route
+    data class Chm(val path: String) : Route
+    data class Ffmpeg(val paths: List<String>) : Route
     data class PluginScreen(val pluginId: String, val screenId: String, val title: String, val args: Bundle? = null) : Route
 }
 
@@ -475,6 +479,7 @@ fun AppShell(
             Opener.ARSC_EDITOR -> stack.push(Route.Arsc(item.path, null))
             Opener.DB_EDITOR -> stack.push(Route.Db(item.path))
             Opener.SO_EDITOR -> stack.push(Route.SoEditor(item.path))
+            Opener.CHM_READER -> stack.push(Route.Chm(item.path))
         }
     }
 
@@ -708,6 +713,7 @@ fun AppShell(
                     onOpenWith = { openDialog = OpenDialog.OpenWith(it) },
                     onCompare = { a, b -> stack.push(Route.Compare(a.path, b.path)) },
                     onOpenSearch = { stack.push(Route.Search(it)) },
+                    onOpenFfmpeg = { paths -> if (paths.isNotEmpty()) stack.push(Route.Ffmpeg(paths)) },
                     onOpenDrawer = { scope.launch { drawerState.open() } },
                     onCustomize = { tab -> stack.push(Route.Customize(tab)) },
                     drawerOpen = drawerState.isOpen || route != Route.Files,
@@ -1081,10 +1087,11 @@ private fun Screen(
         is Route.Archive -> ArchiveScreen(
             path = r.path,
             originalPath = r.originalPath,
-            otherPaneDirs = if (r.middlePane) {
-                listOf(vm.state.value.left.path, vm.state.value.right.path)
-            } else {
-                listOf(vm.state.value.let { it.pane(it.inactive).path })
+            otherPaneDirs = when {
+                vm.state.value.mode != dev.cluvex.strata.core.model.PaneMode.TRIPLE ->
+                    listOf(vm.state.value.pane(vm.state.value.inactive).path)
+                r.middlePane -> listOf(vm.state.value.left.path, vm.state.value.right.path)
+                else -> listOf(vm.state.value.middle.path)
             },
             conflictChoice = settings.operations.conflict,
             actions = ArchiveActions(
@@ -1119,6 +1126,15 @@ private fun Screen(
         is Route.Db -> DbEditorScreen(
             path = r.path,
             rootEnabled = settings.rootAccess,
+            onBack = actions.pop,
+        )
+        is Route.Chm -> ChmReaderScreen(
+            path = r.path,
+            rootEnabled = settings.rootAccess,
+            onBack = actions.pop,
+        )
+        is Route.Ffmpeg -> FfmpegScreen(
+            paths = r.paths,
             onBack = actions.pop,
         )
         is Route.SoEditor -> SoEditorScreen(

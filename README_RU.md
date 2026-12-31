@@ -74,7 +74,7 @@ native/build.sh
 
 - **Интерфейс и основа** — Jetpack Compose, AndroidX и Material 3; Kotlin, kotlinx.coroutines и kotlinx.serialization; MaterialKolor; Coil; Telephoto; Media3 (ExoPlayer).
 - **Редакторы и инструменты APK/DEX** — sora-editor и language-textmate; Oniguruma; jadx; smali и baksmali; dex2jar; D8 (проект R8) с входящими ASM, Guava, fastutil и kotlinx-metadata; apksig; ARSCLib.
-- **Архивы, шифрование и форматы файлов** — Bouncy Castle; Apache Commons Compress и Commons Net; XZ for Java; zstd-jni; zip4j; UnRAR; dshz-archive (контейнер DSHZ и его восстановление).
+- **Архивы, шифрование и форматы файлов** — Bouncy Castle; Apache Commons Compress и Commons Net; XZ for Java; zstd-jni; zip4j; UnRAR; dshz-archive (контейнер DSHZ и его восстановление); [gshz-java](https://github.com/disbishxb/gshz-java) и [gshz-archive](https://github.com/disbishxb/gshz-archive) (индексированный формат GSHZ и его библиотека Java).
 - **Сеть** — sshj; smbj; smbj-rpc (dcerpc); OkHttp и okhttp-digest; dnsjava; Apache FtpServer и MINA; Ktor.
 - **Интеграция с Android и медиа** — libsu; Shizuku; Dhizuku; Multiplatform Markdown Renderer; PDFium (сборка pdfium-binaries); звуки интерфейса и иллюстрации (ElevenLabs).
 

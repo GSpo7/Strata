@@ -15,6 +15,9 @@ data class PluginManifest(
     val minApp: Int,
     val entry: String? = null,
     val preUninstall: List<PluginOperation> = emptyList(),
+    val icon: String? = null,
+    val previewImages: List<String> = emptyList(),
+    val previewVideos: List<String> = emptyList(),
 ) {
     companion object {
         const val API = 3
@@ -22,6 +25,12 @@ data class PluginManifest(
 
         private val ID = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
         private val ENTRY = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+")
+
+        private fun validateAssetPath(path: String, label: String) {
+            require(path.isNotBlank() && path.length <= 200) { "invalid $label path" }
+            require(!path.startsWith("/") && '\\' !in path) { "invalid $label path" }
+            require(path.split('/').none { it.isEmpty() || it == "." || it == ".." }) { "invalid $label path" }
+        }
 
         fun parse(text: String): PluginManifest {
             val manifest = PluginJson.json.decodeFromString<PluginManifest>(text)
@@ -34,6 +43,11 @@ data class PluginManifest(
             manifest.entry?.let { require(it.matches(ENTRY)) { "invalid plugin entry" } }
             require(manifest.minApp >= MIN_APP_FLOOR) { "minApp must be at least 2.0.0" }
             manifest.preUninstall.forEach { it.validate() }
+            manifest.icon?.let { validateAssetPath(it, "icon") }
+            require(manifest.previewImages.size <= 20) { "too many preview images" }
+            require(manifest.previewVideos.size <= 5) { "too many preview videos" }
+            manifest.previewImages.forEach { validateAssetPath(it, "preview image") }
+            manifest.previewVideos.forEach { validateAssetPath(it, "preview video") }
             return manifest
         }
     }

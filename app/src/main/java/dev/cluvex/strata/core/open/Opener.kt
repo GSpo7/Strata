@@ -26,6 +26,7 @@ enum class Opener(@StringRes val label: Int) {
     ARSC_EDITOR(R.string.model_opener_arsc),
     DB_EDITOR(R.string.db_title),
     SO_EDITOR(R.string.so_title),
+    CHM_READER(R.string.chm_reader),
 }
 
 sealed interface OpenTarget {
@@ -54,7 +55,7 @@ sealed interface OpenTarget {
 object OpenResolver {
     val splitBundles = setOf("apks", "xapk", "apkm")
 
-    internal val browsable = setOf("zip", "mtz", "jar", "7z", "rar", "tar", "gz", "tgz", "tbz2", "bz2", "txz", "xz", "zst", "zstd", "tzst", "lz4", "tlz4", "war", "aar", "dshz", "strp")
+    internal val browsable = setOf("zip", "mtz", "jar", "7z", "rar", "tar", "gz", "tgz", "tbz2", "bz2", "txz", "xz", "zst", "zstd", "tzst", "lz4", "tlz4", "war", "aar", "dshz", "gshz", "strp")
 
     val markdown = setOf("md", "markdown", "mdown", "mkd", "mkdn")
 
@@ -76,6 +77,7 @@ object OpenResolver {
             ext == "dex" || ext == "odex" -> Opener.DEX_EDITOR
             ext == "arsc" -> Opener.ARSC_EDITOR
             ext == "so" -> Opener.SO_EDITOR
+            ext == "chm" -> Opener.CHM_READER
             ext in databases -> Opener.DB_EDITOR
             ext in browsable || dev.cluvex.strata.core.plugin.PluginRuntime.isArchive(item.name) -> Opener.ARCHIVE_VIEWER
             ext in fonts -> Opener.FONT_VIEWER
@@ -104,7 +106,7 @@ object OpenResolver {
         Opener.TEXT_EDITOR, Opener.MARKDOWN_VIEWER, Opener.HTML_VIEWER, Opener.PDF_READER, Opener.HEX_EDITOR, Opener.ARCHIVE_VIEWER, Opener.IMAGE_VIEWER, Opener.NINE_PATCH_EDITOR,
         Opener.MUSIC_PLAYER, Opener.VIDEO_PLAYER, Opener.FONT_VIEWER, Opener.APK_VIEWER,
         Opener.SPLIT_APK_INSTALLER, Opener.DEX_EDITOR, Opener.ARSC_EDITOR, Opener.DB_EDITOR, Opener.SIGNING_KEY,
-        Opener.SO_EDITOR,
+        Opener.SO_EDITOR, Opener.CHM_READER,
     )
 
     fun candidates(item: FileItem): List<Opener> = (listOfNotNull(builtIn(item)) + anyFile).distinct()

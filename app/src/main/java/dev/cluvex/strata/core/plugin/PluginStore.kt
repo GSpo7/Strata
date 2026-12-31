@@ -72,6 +72,9 @@ sealed interface PluginPreview {
         val actions: PluginActions,
         val signerChanged: Boolean,
         val hasCode: Boolean,
+        val icon: File? = null,
+        val previewImages: List<File> = emptyList(),
+        val previewVideos: List<File> = emptyList(),
     ) : PluginPreview
 }
 
@@ -113,6 +116,7 @@ object PluginStore {
             val parsed = readPackage(root)
             val installed = File(pluginsDir(context), parsed.manifest.id).takeIf { it.isDirectory }?.let { readInstalled(it) }
             val changed = installed != null && !sameSigner(installed.signer, parsed.signer)
+            val media = stagePreviewMedia(context, root, parsed.manifest)
             PluginPreview.Ready(
                 manifest = parsed.manifest,
                 signer = parsed.signer,
@@ -122,6 +126,9 @@ object PluginStore {
                 actions = parsed.actions,
                 signerChanged = changed,
                 hasCode = File(root, RAW_CODE).isFile || File(root, CODE_JAR).isFile,
+                icon = media.first,
+                previewImages = media.second,
+                previewVideos = media.third,
             )
         } catch (e: PluginException) {
             PluginPreview.Invalid(e.error)
@@ -131,6 +138,59 @@ object PluginStore {
         } finally {
             staging.deleteRecursively()
         }
+    }
+
+    private val imageExtensions = setOf("png", "jpg", "jpeg", "webp", "gif", "bmp")
+    private val videoExtensions = setOf("mp4", "webm", "mkv", "mov", "m4v", "3gp")
+
+    private fun resolveAsset(root: File, path: String): File? {
+        val file = File(root, path)
+        val rootPath = root.canonicalPath
+        val pathCanonical = file.canonicalPath
+        if (pathCanonical != rootPath && !pathCanonical.startsWith(rootPath + File.separator)) return null
+        return file.takeIf { it.isFile }
+    }
+
+    private fun bundledIcon(root: File, manifest: PluginManifest): File? {
+        manifest.icon?.let { path -> resolveAsset(root, path)?.let { return it } }
+        return root.listFiles()?.filter { it.isFile && it.nameWithoutExtension.equals("icon", ignoreCase = true) && it.extension.lowercase() in imageExtensions }
+            ?.sortedBy { it.name.length }
+            ?.firstOrNull()
+    }
+
+    private fun previewCandidates(root: File): Pair<List<File>, List<File>> {
+        val images = ArrayList<File>()
+        val videos = ArrayList<File>()
+        root.walkTopDown().filter { it.isFile }.forEach { file ->
+            val relative = file.relativeTo(root).invariantSeparatorsPath
+            val name = file.name.lowercase()
+            val isPreview = relative.startsWith("preview/") || name.startsWith("preview")
+            if (!isPreview) return@forEach
+            when (file.extension.lowercase()) {
+                in imageExtensions -> images += file
+                in videoExtensions -> videos += file
+            }
+        }
+        return images.sortedBy { it.name.lowercase() } to videos.sortedBy { it.name.lowercase() }
+    }
+
+    private fun stagePreviewMedia(context: Context, root: File, manifest: PluginManifest): Triple<File?, List<File>, List<File>> {
+        val cacheRoot = File(context.cacheDir, "plugin-preview")
+        cacheRoot.listFiles()?.forEach { runCatching { it.deleteRecursively() } }
+        val target = File(cacheRoot, UUID.randomUUID().toString()).apply { mkdirs() }
+        fun copy(file: File, name: String): File? = runCatching {
+            val out = File(target, name)
+            out.parentFile?.mkdirs()
+            file.inputStream().use { input -> out.outputStream().use { input.copyTo(it, 256 * 1024) } }
+            out
+        }.getOrNull()
+        val icon = bundledIcon(root, manifest)?.let { copy(it, "icon." + it.extension.lowercase()) }
+        val defaults = previewCandidates(root)
+        val images = (manifest.previewImages.mapNotNull { resolveAsset(root, it) }.ifEmpty { defaults.first })
+        val videos = (manifest.previewVideos.mapNotNull { resolveAsset(root, it) }.ifEmpty { defaults.second })
+        val stagedImages = images.mapIndexedNotNull { index, file -> copy(file, "image-$index." + file.extension.lowercase()) }
+        val stagedVideos = videos.mapIndexedNotNull { index, file -> copy(file, "video-$index." + file.extension.lowercase()) }
+        return Triple(icon, stagedImages, stagedVideos)
     }
 
     fun install(context: Context, source: File, replace: Boolean): InstalledPlugin {

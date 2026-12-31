@@ -320,6 +320,7 @@
     <string name="explorer_task_cancel">Cancel task</string>
     <string name="explorer_task_cancel_hint">Press back again to cancel the task</string>
     <string name="explorer_task_cancelled">Task cancelled</string>
+    <string name="explorer_task_cancelling">Cancelling task</string>
     <string name="task_channel_name">File tasks</string>
     <string name="explorer_tasks">Tasks</string>
     <string name="explorer_task_hide">Hide to background</string>

@@ -58,4 +58,6 @@
     <string name="plugin_mgr_error_signer_changed">کلید امضا با افزونهٔ نصب‌شده متفاوت است</string>
     <string name="plugin_mgr_error_unsupported">این افزونه به نسخهٔ تازه‌تری از Strata نیاز دارد</string>
     <string name="plugin_mgr_error_not_found">افزونه نصب نشده است</string>
+    <string name="plugin_mgr_preview">پیش‌نمایش</string>
+    <string name="plugin_mgr_preview_play">پخش</string>
 </resources>

@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -37,8 +38,10 @@ import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -47,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -103,8 +107,11 @@ fun ApiPage(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit) 
     var showApps by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
+    val popupRom = remember { vendorPopupRom() }
+    var popupGranted by remember { mutableStateOf(popupRom?.let { vendorPopupGranted(context, it) } ?: true) }
     LifecycleResumeEffect(Unit) {
         state = readPermissionState(context)
+        popupGranted = popupRom?.let { vendorPopupGranted(context, it) } ?: true
         onPauseOrDispose { }
     }
     val authority = "${context.packageName}.api"
@@ -172,6 +179,14 @@ fun ApiPage(settings: StrataSettings, act: SettingsActions, onBack: () -> Unit) 
                 onRequest = { appListPermission.launch(MIUI_APP_LIST_PERMISSION) },
                 footer = tr(R.string.api_perm_applist_note),
             )
+            if (popupRom != null) {
+                PermissionRow(
+                    title = tr(R.string.api_perm_background_popup),
+                    granted = popupGranted,
+                    onOpen = { openVendorPopupSettings(context, popupRom) },
+                    footer = tr(R.string.api_perm_background_popup_note),
+                )
+            }
         }
         SettingsGroup(stringResource(R.string.api_group_usage), footer = tr(R.string.api_usage_footer)) {
             custom(title = tr(R.string.api_usage_provider), icon = Icons.Rounded.Info) {
@@ -289,6 +304,7 @@ private fun ApiAppPoliciesPage(settings: StrataSettings, act: SettingsActions, o
     val context = LocalContext.current
     val permissionState = remember { readPermissionState(context) }
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
+    var query by remember { mutableStateOf("") }
     val iconCache = remember { mutableStateMapOf<String, ImageBitmap>() }
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
@@ -339,7 +355,28 @@ private fun ApiAppPoliciesPage(settings: StrataSettings, act: SettingsActions, o
                     )
                 }
             }
+            item(key = "search") {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.apps_search_hint)) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.apps_close_search))
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                )
+            }
             val list = apps
+            val shown = list?.filter {
+                val q = query.trim()
+                q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true)
+            }
             if (list == null) {
                 item(key = "loading") {
                     Row(
@@ -355,8 +392,17 @@ private fun ApiAppPoliciesPage(settings: StrataSettings, act: SettingsActions, o
                         )
                     }
                 }
+            } else if (shown.isNullOrEmpty()) {
+                item(key = "nomatch") {
+                    Text(
+                        stringResource(R.string.search_nothing_found),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                }
             } else {
-                items(list, key = { it.packageName }) { app ->
+                items(shown, key = { it.packageName }) { app ->
                     val policy = settings.apiPolicies[app.packageName]
                     AppPolicyRow(
                         app = app,
@@ -585,6 +631,59 @@ private fun openIntent(context: Context, primary: Intent, fallback: Intent? = nu
     if (!started && fallback != null) {
         runCatching { context.startActivity(fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
+}
+
+private enum class VendorPopupRom { XIAOMI, OPPO, VIVO, HUAWEI }
+
+private fun vendorPopupRom(): VendorPopupRom? {
+    val id = (Build.MANUFACTURER + " " + Build.BRAND).lowercase()
+    return when {
+        id.contains("xiaomi") || id.contains("redmi") || id.contains("poco") -> VendorPopupRom.XIAOMI
+        id.contains("oppo") || id.contains("realme") || id.contains("oneplus") -> VendorPopupRom.OPPO
+        id.contains("vivo") || id.contains("iqoo") -> VendorPopupRom.VIVO
+        id.contains("huawei") || id.contains("honor") -> VendorPopupRom.HUAWEI
+        else -> null
+    }
+}
+
+private fun vendorPopupGranted(context: Context, rom: VendorPopupRom): Boolean {
+    val allowed = runCatching {
+        val ops = context.getSystemService(AppOpsManager::class.java) ?: return@runCatching null
+        val method = AppOpsManager::class.java.getMethod("checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
+        val result = method.invoke(ops, 10021, Process.myUid(), context.packageName) as? Int
+        if (result == null) null else result == AppOpsManager.MODE_ALLOWED
+    }.getOrNull()
+    return allowed ?: Settings.canDrawOverlays(context)
+}
+
+private fun openVendorPopupSettings(context: Context, rom: VendorPopupRom) {
+    val pkg = context.packageName
+    val candidates = when (rom) {
+        VendorPopupRom.XIAOMI -> listOf(
+            Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+                putExtra("extra_pkgname", pkg)
+                putExtra("extra_package_name", pkg)
+                putExtra("extra_package_label", appLabel(context, pkg))
+            },
+        )
+        VendorPopupRom.OPPO -> listOf(
+            Intent().setComponent(ComponentName("com.oppo.safe", "com.oppo.safe.permission.PermissionAppListActivity")),
+            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
+        )
+        VendorPopupRom.VIVO -> listOf(
+            Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
+            Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
+        )
+        VendorPopupRom.HUAWEI -> listOf(
+            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity")),
+        )
+    }
+    for (intent in candidates) {
+        val started = runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        if (started) return
+    }
+    openIntent(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")))
 }
 
 private fun openAppListSettings(context: Context) {

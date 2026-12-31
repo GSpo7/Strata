@@ -206,4 +206,6 @@
     <string name="model_drop_move">Move</string>
     <string name="model_selection_base64">Base64</string>
     <string name="model_sheet_base64">Base64</string>
+    <string name="model_selection_ffmpeg" translatable="false">FFmpeg</string>
+    <string name="model_sheet_ffmpeg" translatable="false">FFmpeg</string>
 </resources>

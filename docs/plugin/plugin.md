@@ -71,6 +71,14 @@ Use [tools/sign_plugin.py](../../tools/sign_plugin.py) to create `signature.json
 
 The official public key embedded in this build is `eygZaY04A7CXUW8O7acfyBoD+Isf6WT7SstUJyWYsy8=` (SHA-256 fingerprint `1ad24dab67c06d0d4c9860604523815e3f592701541c9c14a59c41ede2bd6322`). Its private key is kept outside the repository.
 
+### Icons and previews
+
+A plugin package may bundle an icon and preview media. The package preview sheet shows them before installation, and `.strp` files in the file list/grid use the bundled icon (falling back to the default plugin icon when absent).
+
+- Optional `manifest.json` fields: `icon` (package-relative image path; PNG/WebP/JPG/GIF), `previewImages` (up to 20 package-relative image paths), `previewVideos` (up to 5 package-relative video paths). Paths must be relative and must not contain `..`.
+- When omitted they are detected automatically: a root `icon.png`/`icon.webp`/`icon.jpg`/`icon.jpeg` (or `icon.gif`/`icon.bmp`); images and videos under `preview/` or files whose names start with `preview` (images: png/jpg/jpeg/webp/gif/bmp; videos: mp4/webm/mkv/mov/m4v/3gp).
+- Preview media is copied to the app cache for playback in the package preview; a manifest `icon` takes precedence over auto-detection.
+
 ### strings.json
 
 ```json

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ffmpeg_title">FFmpeg</string>
+    <string name="ffmpeg_format">Формат вывода</string>
+    <string name="ffmpeg_keep_format">Оставить исходный</string>
+    <string name="ffmpeg_stream_copy">Копирование потоков (без перекодирования)</string>
+    <string name="ffmpeg_resolution">Разрешение</string>
+    <string name="ffmpeg_keep_resolution">Исходное</string>
+    <string name="ffmpeg_quality">Качество</string>
+    <string name="ffmpeg_quality_high">Высокое</string>
+    <string name="ffmpeg_quality_medium">Среднее</string>
+    <string name="ffmpeg_quality_low">Низкое</string>
+    <string name="ffmpeg_speed">Скорость</string>
+    <string name="ffmpeg_rotate">Поворот</string>
+    <string name="ffmpeg_hflip">Отразить по горизонтали</string>
+    <string name="ffmpeg_mute">Убрать звук</string>
+    <string name="ffmpeg_audio_bitrate">Битрейт звука</string>
+    <string name="ffmpeg_volume">Громкость (1.0 = исходная)</string>
+    <string name="ffmpeg_trim">Обрезать</string>
+    <string name="ffmpeg_start">Время начала (чч:мм:сс)</string>
+    <string name="ffmpeg_end">Время окончания</string>
+    <string name="ffmpeg_duration">Длительность</string>
+    <string name="ffmpeg_gif_fps">GIF кадров в секунду</string>
+    <string name="ffmpeg_gif_width">Ширина GIF</string>
+    <string name="ffmpeg_frame_time">Метка времени кадра</string>
+    <string name="ffmpeg_frame_fps">Кадров в секунду</string>
+    <string name="ffmpeg_merge">Склеить выбранные файлы</string>
+    <string name="ffmpeg_merge_hint">Файлы склеиваются копированием потоков; остальные параметры игнорируются.</string>
+    <string name="ffmpeg_output_name">Имя выхода (необязательно)</string>
+    <string name="ffmpeg_custom">Пользовательские аргументы ({input}, {output})</string>
+    <string name="ffmpeg_run">Запустить</string>
+    <string name="ffmpeg_running">Обработка…</string>
+    <string name="ffmpeg_probe">Информация о медиа</string>
+    <string name="ffmpeg_no_input">Нет читаемого медиафайла</string>
+    <string name="ffmpeg_unsupported">FFmpeg недоступен для этой архитектуры CPU</string>
+    <string name="ffmpeg_cancelled">Отменено</string>
+    <string name="ffmpeg_success">Сохранено: %1$s</string>
+    <string name="ffmpeg_failed">FFmpeg завершился с ошибкой: %1$s</string>
+    <string name="ffmpeg_failed_unknown">неизвестная ошибка</string>
+    <string name="ffmpeg_output">Результат: %1$s</string>
+    <string name="ffmpeg_info_title">Информация о медиа</string>
+    <string name="ffmpeg_probe_failed">Не удалось прочитать информацию о медиа</string>
+    <string name="ffmpeg_crop">Обрезка (ш:в:x:y)</string>
+    <string name="ffmpeg_fps">Частота кадров (fps)</string>
+    <string name="ffmpeg_vflip">Отразить по вертикали</string>
+    <string name="ffmpeg_audio_channels">Аудиоканалы</string>
+    <string name="ffmpeg_channels_keep">Оставить как есть</string>
+    <string name="ffmpeg_channels_mono">Моно</string>
+    <string name="ffmpeg_channels_stereo">Стерео</string>
+</resources>

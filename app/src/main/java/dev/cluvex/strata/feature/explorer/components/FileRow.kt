@@ -72,6 +72,7 @@ import dev.cluvex.strata.core.model.ListPrefs
 import dev.cluvex.strata.core.model.NameMode
 import dev.cluvex.strata.core.root.RootManager
 import dev.cluvex.strata.core.util.AppIconLoader
+import dev.cluvex.strata.core.plugin.PluginIconLoader
 import dev.cluvex.strata.core.media.BundleIconLoader
 import dev.cluvex.strata.core.media.AudioArt
 import dev.cluvex.strata.core.media.MediaFiles
@@ -262,6 +263,7 @@ fun FileTile(
             val apk = showThumbnail && list.apkIcons &&
     (kind == FileKind.APK || item.name.endsWith(".apk", ignoreCase = true) || item.name.endsWith(".apk.1", ignoreCase = true))
             val bundle = showThumbnail && list.apkIcons && item.extension in setOf("apks", "xapk", "apkm")
+            val plugin = kind == FileKind.PLUGIN
 
             if (list.apkIcons && item.isDirectory) {
                 AppIconWithFolder(item, 56.dp, shape)
@@ -281,6 +283,7 @@ fun FileTile(
                     apk -> if (hasApkInDir) ApkIconOrKind(item, 56.dp, shape) else KindIcon(item, 56.dp, shape)
                     cover -> AudioThumbnail(item, 56.dp, Modifier.fillMaxSize())
                     bundle -> BundleIconWithFolder(item, 56.dp, shape)
+                    plugin -> PluginIconOrKind(item, 56.dp, shape)
                     else -> KindIcon(item, 56.dp, shape)
                 }
             }
@@ -545,6 +548,7 @@ private fun Leading(item: FileItem, selected: Boolean, showThumbnail: Boolean, h
                 isApk && hasApkInDir -> ApkIconOrKind(item, iconSize, shape)
                 isApk -> KindIcon(item, iconSize, shape)
                 isBundle && settings.list.apkIcons -> BundleIconWithFolder(item, iconSize, shape)
+                kind == FileKind.PLUGIN -> PluginIconOrKind(item, iconSize, shape)
                 showThumbnail && settings.list.thumbnails && (kind == FileKind.IMAGE || kind == FileKind.VIDEO) -> Box(
                     Modifier.size(iconSize),
                     contentAlignment = Alignment.Center,
@@ -592,6 +596,34 @@ private fun ApkIconOrKind(item: FileItem, size: Dp, shape: Shape) {
         } else {
             KindIcon(item, size, shape)
         }
+    }
+}
+
+@Composable
+private fun PluginIconOrKind(item: FileItem, size: Dp, shape: Shape) {
+    val context = LocalContext.current
+    var bitmap by remember(item.path, item.lastModified) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+
+    LaunchedEffect(item.path, item.lastModified) {
+        withContext(Dispatchers.IO) {
+            val local = runCatching {
+                MediaFiles.readable(File(item.path), item.access, File(context.cacheDir, "plugin_icons"))
+            }.getOrNull() ?: return@withContext
+            val bmp = PluginIconLoader.load(local, item.lastModified)
+            if (bmp != null) bitmap = bmp.asImageBitmap()
+        }
+    }
+
+    val icon = bitmap
+    if (icon != null) {
+        Image(
+            bitmap = icon,
+            contentDescription = item.name,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(size).clip(shape),
+        )
+    } else {
+        KindIcon(item, size, shape)
     }
 }
 

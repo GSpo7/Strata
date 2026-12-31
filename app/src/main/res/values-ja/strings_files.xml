@@ -149,6 +149,7 @@
     <string name="files_kind_code">コード</string>
     <string name="files_kind_font">フォント</string>
     <string name="files_kind_document">ドキュメント</string>
+    <string name="files_kind_chm">CHM ドキュメント</string>
     <string name="files_kind_encrypted">暗号化ファイル</string>
     <string name="files_kind_db" translatable="false">データベース</string>
     <string name="files_kind_apk" translatable="false">APK</string>
@@ -274,4 +275,19 @@
     <string name="so_no_strings">文字列がありません</string>
     <string name="so_filter">絞り込み</string>
     <string name="so_ui_note">インターフェースは MT Manager の SO エディタを模倣したもので、解析は読み取り専用です。</string>
+    <string name="chm_reader">CHM リーダー</string>
+    <string name="chm_toc">目次</string>
+    <string name="chm_no_toc">目次がありません</string>
+    <string name="chm_error">CHM を開けませんでした: %1$s</string>
+    <string name="chm_empty">この CHM には読めるページがありません</string>
+    <string name="so_dynamic">動的リンク</string>
+    <string name="so_search">検索</string>
+    <string name="so_search_hint">SO ファイル全体を検索…</string>
+    <string name="so_search_all">すべて</string>
+    <string name="so_search_sections">セクション</string>
+    <string name="so_search_symbols">シンボル</string>
+    <string name="so_search_strings">文字列</string>
+    <string name="so_search_dynamic">動的</string>
+    <string name="so_no_dynamic">動的セクションがありません</string>
+    <string name="so_no_results">結果がありません</string>
 </resources>

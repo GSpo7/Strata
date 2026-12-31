@@ -150,6 +150,7 @@
     <string name="files_kind_code">کد</string>
     <string name="files_kind_font">فونت</string>
     <string name="files_kind_document">سند</string>
+    <string name="files_kind_chm">سند CHM</string>
     <string name="files_kind_encrypted">فایل رمزگذاری‌شده</string>
     <string name="files_kind_db" translatable="false">پایگاه داده</string>
     <string name="files_kind_apk" translatable="false">APK</string>
@@ -275,4 +276,19 @@
     <string name="so_no_strings">رشته‌ای وجود ندارد</string>
     <string name="so_filter">پالایش</string>
     <string name="so_ui_note">رابط کاربری به تقلید از ویرایشگر SO در MT Manager ساخته شده و تحلیل آن فقط خواندنی است.</string>
+    <string name="chm_reader">خواننده CHM</string>
+    <string name="chm_toc">فهرست</string>
+    <string name="chm_no_toc">فهرستی وجود ندارد</string>
+    <string name="chm_error">باز کردن CHM ناموفق بود: %1$s</string>
+    <string name="chm_empty">این CHM صفحه قابل خواندنی ندارد</string>
+    <string name="so_dynamic">پیوند پویا</string>
+    <string name="so_search">جستجو</string>
+    <string name="so_search_hint">جستجو در کل پروندهٔ SO…</string>
+    <string name="so_search_all">همه</string>
+    <string name="so_search_sections">بخش‌ها</string>
+    <string name="so_search_symbols">نمادها</string>
+    <string name="so_search_strings">رشته‌ها</string>
+    <string name="so_search_dynamic">پویا</string>
+    <string name="so_no_dynamic">بخش پویا وجود ندارد</string>
+    <string name="so_no_results">نتیجه‌ای نیست</string>
 </resources>

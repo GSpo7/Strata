@@ -3,7 +3,12 @@ package dev.cluvex.strata.feature.media
 import android.app.Activity
 import android.app.Application
 import android.net.Uri
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -44,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -92,15 +99,31 @@ class VideoPlayerViewModel(app: Application) : AndroidViewModel(app) {
                 list.files.map { mediaItem(it, MediaFiles.readable(it, access, cacheDir)) }
             }
             val p = ExoPlayer.Builder(getApplication()).build()
+            val playingText = getApplication<Application>().getString(R.string.media_notification_video)
+            fun updateNotification() {
+                val name = title.ifBlank { list.current.name }
+                if (p.playWhenReady) MediaNotification.show(getApplication(), name, playingText)
+            }
             p.addListener(object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     title = mediaItem?.mediaMetadata?.displayTitle?.toString().orEmpty()
+                    updateNotification()
+                }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) updateNotification()
+                    else if (!p.playWhenReady) MediaNotification.clear(getApplication())
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_ENDED) MediaNotification.clear(getApplication())
                 }
             })
             p.setMediaItems(items, list.start, 0L)
             p.prepare()
             p.playWhenReady = true
             title = list.current.name
+            updateNotification()
             player = p
         }
     }
@@ -108,6 +131,7 @@ class VideoPlayerViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         player?.release()
         player = null
+        MediaNotification.clear(getApplication())
     }
 
     companion object {
@@ -123,6 +147,15 @@ class VideoPlayerViewModel(app: Application) : AndroidViewModel(app) {
 @Composable
 fun VideoPlayerScreen(item: FileItem, showHidden: Boolean, onBack: () -> Unit, vm: VideoPlayerViewModel = viewModel()) {
     LaunchedEffect(item.path) { vm.open(item, showHidden) }
+    val context = LocalContext.current
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.player?.pause() }
     var controls by remember { mutableStateOf(true) }
     var fill by remember { mutableStateOf(false) }

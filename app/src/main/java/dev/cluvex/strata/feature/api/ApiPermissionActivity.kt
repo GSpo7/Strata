@@ -1,10 +1,8 @@
 package dev.cluvex.strata.feature.api
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
-import dev.cluvex.strata.R
 import dev.cluvex.strata.core.api.ApiPermissionBroker
 import dev.cluvex.strata.ui.i18n.AppLocales
 
@@ -19,6 +17,7 @@ class ApiPermissionActivity : Activity() {
 
     private var requestId: String? = null
     private var resolved = false
+    private var card: PermissionCard? = null
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocales.wrap(newBase))
@@ -30,16 +29,11 @@ class ApiPermissionActivity : Activity() {
         val packageName = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
         val label = intent.getStringExtra(EXTRA_LABEL).orEmpty().ifBlank { packageName }
         val operation = intent.getStringExtra(EXTRA_OPERATION).orEmpty()
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(getString(R.string.api_request_title))
-            .setMessage(getString(R.string.api_request_message, label, packageName, operation))
-            .setPositiveButton(R.string.api_request_allow_once) { _, _ -> finishWith(true, false) }
-            .setNeutralButton(R.string.api_request_allow_always) { _, _ -> finishWith(true, true) }
-            .setNegativeButton(R.string.api_request_deny) { _, _ -> finishWith(false, false) }
-            .setOnCancelListener { finishWith(false, false) }
-            .create()
-        dialog.setOnDismissListener { if (!resolved) finishWith(false, false) }
-        dialog.show()
+        val host = buildPermissionCard(this, label, packageName, operation, 90) { allow, remember ->
+            finishWith(allow, remember)
+        }
+        card = host
+        setContentView(host.view)
     }
 
     private fun finishWith(allow: Boolean, remember: Boolean) {
@@ -50,6 +44,7 @@ class ApiPermissionActivity : Activity() {
     }
 
     override fun onDestroy() {
+        card?.cleanup()
         super.onDestroy()
         if (!resolved) requestId?.let { ApiPermissionBroker.cancel(it) }
     }

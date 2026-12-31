@@ -26,6 +26,7 @@ object KindPalette {
         FileKind.PDF -> 12.0
         FileKind.FONT -> 300.0
         FileKind.DOCUMENT -> 240.0
+        FileKind.CHM -> 185.0
         FileKind.ENCRYPTED -> 320.0
         FileKind.PLUGIN -> 285.0
     }
