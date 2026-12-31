@@ -137,8 +137,12 @@
     <string name="explorer_folders_first">フォルダーを先に</string>
     <string name="explorer_only_this_folder">このフォルダーのみ</string>
     <string name="explorer_only_this_folder_named">このフォルダーのみ (%1$s)</string>
-    <string name="explorer_sort_own_on">このフォルダーは独自の順序を保持し、他のフォルダーは既定を使います。</string>
-    <string name="explorer_sort_own_off">変更はすべてのフォルダーに適用されます。このフォルダーに独自の順序を与えるにはオンにしてください。</string>
+    <string name="explorer_sort_apply_to">並べ替えの適用先</string>
+    <string name="explorer_sort_scope_all">すべてのフォルダー</string>
+    <string name="explorer_sort_scope_all_summary">すべてのペインでこの順序を共有します</string>
+    <string name="explorer_sort_scope_pane">このペイン</string>
+    <string name="explorer_sort_scope_pane_summary">このペインで開くすべてのフォルダー</string>
+    <string name="explorer_sort_scope_folder_summary">ここだけ。ペインと共有の順序より優先されます</string>
     <string name="explorer_hide_password">パスワードを隠す</string>
     <string name="explorer_show_password">パスワードを表示</string>
     <string name="explorer_create_archive">アーカイブを作成</string>

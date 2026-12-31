@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 enum class SortBy { NAME, SIZE, DATE, TYPE }
+enum class SortScope { ALL, PANE, FOLDER }
 
 data class SortOrder(
     val by: SortBy = SortBy.NAME,

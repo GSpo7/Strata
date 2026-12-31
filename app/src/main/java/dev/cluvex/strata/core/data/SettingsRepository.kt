@@ -41,6 +41,7 @@ import dev.cluvex.strata.core.model.ReaderTheme
 import dev.cluvex.strata.core.model.SecurityPrefs
 import dev.cluvex.strata.core.model.SizeUnits
 import dev.cluvex.strata.core.model.SortBy
+import dev.cluvex.strata.core.model.Pane
 import dev.cluvex.strata.core.model.PaneMode
 import dev.cluvex.strata.core.model.SortOrder
 import dev.cluvex.strata.core.model.StartFolder
@@ -90,6 +91,7 @@ data class EditorPrefs(
 data class StrataSettings(
     val sortOrder: SortOrder = SortOrder(),
     val folderSorts: Map<String, SortOrder> = emptyMap(),
+    val paneSorts: Map<String, SortOrder> = emptyMap(),
     val showHidden: Boolean = true,
     val appearance: AppearancePrefs = AppearancePrefs(),
     val list: ListPrefs = ListPrefs(),
@@ -134,7 +136,8 @@ data class StrataSettings(
     val apiDefaultPolicy: String = "ASK",
 )
 
-fun StrataSettings.sortFor(path: String): SortOrder = FolderSorts.effective(path, sortOrder, folderSorts)
+fun StrataSettings.sortFor(path: String, pane: Pane? = null): SortOrder =
+    FolderSorts.effective(path, pane?.let { paneSorts[it.name] } ?: sortOrder, folderSorts)
 
 data class LastFolders(val left: String?, val right: String?, val middle: String? = null)
 
@@ -145,6 +148,7 @@ class SettingsRepository(private val context: Context) {
         val SORT_DESC = booleanPreferencesKey("sort_desc")
         val DIRS_FIRST = booleanPreferencesKey("dirs_first")
         val FOLDER_SORTS = stringPreferencesKey("folder_sorts")
+        val PANE_SORTS = stringPreferencesKey("pane_sorts")
         val SHOW_HIDDEN = booleanPreferencesKey("show_hidden")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC = booleanPreferencesKey("dynamic_color")
@@ -273,7 +277,7 @@ class SettingsRepository(private val context: Context) {
         val INTS = listOf(SEED, TRASH_CLEAN_DAYS, EDITOR_TAB_WIDTH, DROP_OPEN_DELAY)
         val FLOATS = listOf(TEXT_SCALE, EDITOR_TEXT_SIZE)
         val STRINGS = listOf(
-            SORT_BY, FOLDER_SORTS, THEME_MODE, THEME_STYLE, CONTRAST, CORNERS, ICON_SHAPE, MOTION, VIEW_MODE, DATE_STYLE, SIZE_UNITS,
+            SORT_BY, FOLDER_SORTS, PANE_SORTS, THEME_MODE, THEME_STYLE, CONTRAST, CORNERS, ICON_SHAPE, MOTION, VIEW_MODE, DATE_STYLE, SIZE_UNITS,
             START_FOLDER, START_PATH, LEFT_START, LEFT_PATH, RIGHT_START, RIGHT_PATH, MIDDLE_START, MIDDLE_PATH, CONFLICT, UI_DENSITY, OPEN_DEFAULTS, EDITOR_THEME, APK_EXTRACT_DIR, APK_NAME_PATTERN,
             RENAME_HISTORY, RECENT_COLORS, PLUGIN_PINS, LAST_LEFT, LAST_RIGHT, LAST_MIDDLE, PANE_MODE, RUN_COMMANDS, READER_THEME, READER_SPOTS, READER_MARKS,
             ACTION_LAYOUT, LOCK_DELAY, VAULT_LOCK_DELAY, CONTROL_BACKEND, CONTROL_BACKENDS, INSTALL_PRIORITY, DRAWER_BOX, THIRD_PARTY_INSTALLER_PACKAGE,
@@ -331,6 +335,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setFolderSort(path: String, order: SortOrder?) = context.dataStore.edit {
         it[Keys.FOLDER_SORTS] = FolderSorts.encode(FolderSorts.with(FolderSorts.decode(it[Keys.FOLDER_SORTS]), path, order))
+    }
+
+    suspend fun setPaneSort(pane: Pane, order: SortOrder?) = context.dataStore.edit {
+        it[Keys.PANE_SORTS] = FolderSorts.encode(FolderSorts.with(FolderSorts.decode(it[Keys.PANE_SORTS]), pane.name, order))
     }
 
     suspend fun setSortOrder(order: SortOrder) = context.dataStore.edit {
@@ -553,6 +561,7 @@ class SettingsRepository(private val context: Context) {
                 dirsFirst = p[Keys.DIRS_FIRST] ?: true,
             ),
             folderSorts = FolderSorts.decode(p[Keys.FOLDER_SORTS]),
+            paneSorts = FolderSorts.decode(p[Keys.PANE_SORTS]),
             showHidden = p[Keys.SHOW_HIDDEN] ?: true,
             appearance = readAppearance(p),
             list = readList(p),

@@ -158,8 +158,12 @@
     <string name="explorer_folders_first">Сначала папки</string>
     <string name="explorer_only_this_folder">Только эта папка</string>
     <string name="explorer_only_this_folder_named">Только эта папка (%1$s)</string>
-    <string name="explorer_sort_own_on">Эта папка сохраняет свой порядок, остальные используют порядок по умолчанию.</string>
-    <string name="explorer_sort_own_off">Изменения применяются ко всем папкам. Включите, чтобы задать этой папке собственный порядок.</string>
+    <string name="explorer_sort_apply_to">Применить сортировку к</string>
+    <string name="explorer_sort_scope_all">Все папки</string>
+    <string name="explorer_sort_scope_all_summary">Все панели используют этот порядок</string>
+    <string name="explorer_sort_scope_pane">Эта панель</string>
+    <string name="explorer_sort_scope_pane_summary">Все папки, открытые в этой панели</string>
+    <string name="explorer_sort_scope_folder_summary">Только здесь; важнее порядка панели и общего порядка</string>
     <string name="explorer_hide_password">Скрыть пароль</string>
     <string name="explorer_show_password">Показать пароль</string>
     <string name="explorer_create_archive">Создать архив</string>

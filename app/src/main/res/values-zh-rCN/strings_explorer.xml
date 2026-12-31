@@ -137,8 +137,12 @@
     <string name="explorer_folders_first">文件夹优先</string>
     <string name="explorer_only_this_folder">仅此文件夹</string>
     <string name="explorer_only_this_folder_named">仅此文件夹（%1$s）</string>
-    <string name="explorer_sort_own_on">此文件夹保留自己的排序，其他文件夹使用默认排序。</string>
-    <string name="explorer_sort_own_off">更改将应用于所有文件夹。开启此项可为此文件夹单独设置排序。</string>
+    <string name="explorer_sort_apply_to">排序应用于</string>
+    <string name="explorer_sort_scope_all">所有文件夹</string>
+    <string name="explorer_sort_scope_all_summary">所有窗格共用此排序</string>
+    <string name="explorer_sort_scope_pane">此窗格</string>
+    <string name="explorer_sort_scope_pane_summary">在此窗格中打开的所有文件夹</string>
+    <string name="explorer_sort_scope_folder_summary">仅此处；优先于窗格排序和共用排序</string>
     <string name="explorer_hide_password">隐藏密码</string>
     <string name="explorer_show_password">显示密码</string>
     <string name="explorer_create_archive">创建压缩包</string>

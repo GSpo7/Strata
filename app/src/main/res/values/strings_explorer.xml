@@ -144,8 +144,12 @@
     <string name="explorer_folders_first">Folders first</string>
     <string name="explorer_only_this_folder">Only this folder</string>
     <string name="explorer_only_this_folder_named">Only this folder (%1$s)</string>
-    <string name="explorer_sort_own_on">This folder keeps its own order; other folders use the default.</string>
-    <string name="explorer_sort_own_off">Changes apply to every folder. Turn this on to give this folder its own order.</string>
+    <string name="explorer_sort_apply_to">Apply sort to</string>
+    <string name="explorer_sort_scope_all">All folders</string>
+    <string name="explorer_sort_scope_all_summary">Every pane shares this order</string>
+    <string name="explorer_sort_scope_pane">This pane</string>
+    <string name="explorer_sort_scope_pane_summary">Every folder you open in this pane</string>
+    <string name="explorer_sort_scope_folder_summary">Only here; overrides the pane and shared order</string>
     <string name="explorer_hide_password">Hide password</string>
     <string name="explorer_show_password">Show password</string>
     <string name="explorer_create_archive">Create archive</string>

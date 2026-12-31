@@ -71,6 +71,7 @@ import dev.cluvex.strata.R
 import dev.cluvex.strata.core.data.sortFor
 import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.model.FolderSorts
+import dev.cluvex.strata.core.model.SortScope
 import dev.cluvex.strata.core.remote.RemoteUri
 import dev.cluvex.strata.core.util.Formatters
 import dev.cluvex.strata.core.util.HomeDir
@@ -329,9 +330,9 @@ fun PickerScreen(
             onChange = { next -> if (own) vm.setFolderSort(folder, next) else vm.setSort(next) },
             onToggleHidden = vm::setShowHidden,
             onDismiss = { sortOpen = false },
-            thisFolderOnly = own,
+            scope = if (own) SortScope.FOLDER else SortScope.ALL,
             folderName = ui.displayPath(folder).substringAfterLast('/').ifBlank { ui.displayPath(folder) },
-            onThisFolderOnly = { on -> vm.setFolderSort(folder, if (on) order else null) },
+            onScope = { s -> vm.setFolderSort(folder, if (s == SortScope.FOLDER) order else null) },
         )
     }
 
