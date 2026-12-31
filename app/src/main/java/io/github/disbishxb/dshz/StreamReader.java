@@ -10,22 +10,18 @@ import java.util.List;
 final class Vol implements Closeable {
     final File path;
     final RandomAccessFile raf;
-    final long payloadOff;   // 64 normally, 0 for raw stream files
     final long payloadLen;
     final byte[] uuid = new byte[16];
-    final boolean hashChecked;
-    final long hashPayload;  // expected xxh3 of the payload (0 = no self-check)
+    final long hashPayload;  // expected xxh3 of the payload
     int volIndex;
     long streamOff;
 
-    Vol(File path, RandomAccessFile raf, long payloadOff, long payloadLen,
-        byte[] uuid, boolean hashChecked, long hashPayload, int volIndex) {
+    Vol(File path, RandomAccessFile raf, long payloadLen,
+        byte[] uuid, long hashPayload, int volIndex) {
         this.path = path;
         this.raf = raf;
-        this.payloadOff = payloadOff;
         this.payloadLen = payloadLen;
         System.arraycopy(uuid, 0, this.uuid, 0, 16);
-        this.hashChecked = hashChecked;
         this.hashPayload = hashPayload;
         this.volIndex = volIndex;
     }
@@ -61,7 +57,7 @@ final class StreamReader {
             c++;
         }
         Vol v = vols.get(c);
-        v.raf.seek(v.payloadOff + (off - v.streamOff));
+        v.raf.seek(Fmt.VOLUME_HEADER_SIZE + (off - v.streamOff));
         cur = c;
         pos = off;
     }
@@ -79,7 +75,7 @@ final class StreamReader {
                     throw DshzException.corrupt("unexpected end of stream");
                 }
                 cur++;
-                vols.get(cur).raf.seek(vols.get(cur).payloadOff);
+                vols.get(cur).raf.seek(Fmt.VOLUME_HEADER_SIZE);
                 continue;
             }
             int avail = (int) Math.min(volEnd - pos, len - filled);

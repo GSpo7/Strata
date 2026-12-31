@@ -47,6 +47,7 @@ class StrataApp : Application(), SingletonImageLoader.Factory {
         dev.cluvex.strata.core.text.StgxRegistry.reload(this)
         dev.cluvex.strata.core.text.mtsx.MtsxCatalog.init(this)
         dev.cluvex.strata.core.archive.DshzArchive.stagingRoot = cacheDir
+        dev.cluvex.strata.core.archive.GshzArchive.stagingRoot = cacheDir
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
             dev.cluvex.strata.core.text.mtsx.MtsxCatalog.warm()
         }
@@ -58,6 +59,7 @@ class StrataApp : Application(), SingletonImageLoader.Factory {
         dev.cluvex.strata.core.data.PasswordStore.init(filesDir)
         AppLock.track(this)
         RootManager.init(this)
+        dev.cluvex.strata.core.task.TaskBoard.init(this)
         SafFileSystem.appContext = this
         runCatching { ShizukuManager.init(this) }
         runCatching { DhizukuBridge.init(this) }

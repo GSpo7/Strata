@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import dev.cluvex.strata.core.res.ArscDocument
 import java.io.File
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 /**
  * Extracts the launcher icon exactly as packaged in the APK. Adaptive icons are
@@ -29,16 +30,7 @@ object ApkIconExtractor {
     fun rawIcon(pm: PackageManager, apkPath: String): Bitmap? {
         val apk = File(apkPath)
         if (!apk.isFile || !apk.canRead()) return null
-        val info = pm.getPackageArchiveInfo(apkPath, 0) ?: return null
-        val resourceId = info.applicationInfo?.icon ?: return null
-        if (resourceId == 0) return null
-        val document = runCatching { ArscDocument.readFromZip(apk) }.getOrNull() ?: return null
-        val resource = document.resource(resourceId) ?: return null
-        val paths = resource.values
-            .map { it.text }
-            .filter { text -> IMAGE_EXTENSIONS.any { text.endsWith(it, ignoreCase = true) } }
-            .distinct()
-            .sortedByDescending(::densityOf)
+        val paths = rawIconPaths(pm, apkPath)
         if (paths.isEmpty()) return null
         return runCatching {
             ZipFile(apk).use { zip ->
@@ -51,6 +43,43 @@ object ApkIconExtractor {
                 null
             }
         }.getOrNull()
+    }
+
+    /** Original icon image entries referenced by the APK manifest, best density first. */
+    fun rawIconPaths(pm: PackageManager, apkPath: String): List<String> {
+        val apk = File(apkPath)
+        if (!apk.isFile || !apk.canRead()) return emptyList()
+        val info = pm.getPackageArchiveInfo(apkPath, 0) ?: return emptyList()
+        val resourceId = info.applicationInfo?.icon ?: return emptyList()
+        if (resourceId == 0) return emptyList()
+        val document = runCatching { ArscDocument.readFromZip(apk) }.getOrNull() ?: return emptyList()
+        val resource = document.resource(resourceId) ?: return emptyList()
+        return resource.values
+            .map { it.text }
+            .filter { text -> IMAGE_EXTENSIONS.any { text.endsWith(it, ignoreCase = true) } }
+            .distinct()
+            .sortedByDescending(::densityOf)
+    }
+
+    /** Packs every original icon image from the APK into a ZIP archive. */
+    fun writeIconZip(pm: PackageManager, apkPath: String, dest: File): Int {
+        val apk = File(apkPath)
+        val paths = rawIconPaths(pm, apkPath)
+        if (paths.isEmpty()) return 0
+        var count = 0
+        ZipFile(apk).use { zip ->
+            ZipOutputStream(dest.outputStream()).use { out ->
+                for (path in paths) {
+                    val entry = zip.getEntry(path) ?: continue
+                    out.putNextEntry(java.util.zip.ZipEntry(path))
+                    zip.getInputStream(entry).use { it.copyTo(out, 64 * 1024) }
+                    out.closeEntry()
+                    count++
+                }
+            }
+        }
+        if (count == 0) dest.delete()
+        return count
     }
 
     private fun densityOf(path: String): Int {

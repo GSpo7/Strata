@@ -25,7 +25,7 @@ import dev.cluvex.strata.core.export.FileListFormat
 import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.util.IntentUtils
-import dev.cluvex.strata.feature.explorer.TaskState
+import dev.cluvex.strata.core.task.TaskState
 import dev.cluvex.strata.feature.picker.rememberStrataPicker
 import java.io.File
 import java.io.OutputStreamWriter

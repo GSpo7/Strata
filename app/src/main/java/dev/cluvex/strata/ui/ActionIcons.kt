@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.VideoSettings
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -101,6 +102,7 @@ val SelectionAction.icon: ImageVector
         SelectionAction.INVERT -> Icons.Rounded.Flip
         SelectionAction.EXPORT -> Icons.Rounded.Description
         SelectionAction.BASE64 -> Icons.Rounded.DataObject
+        SelectionAction.FFMPEG -> Icons.Rounded.VideoSettings
     }
 
 val SheetAction.icon: ImageVector
@@ -129,4 +131,5 @@ val SheetAction.icon: ImageVector
         SheetAction.EXPORT -> Icons.Rounded.Description
         SheetAction.PROPERTIES -> Icons.Rounded.Info
         SheetAction.BASE64 -> Icons.Rounded.DataObject
+        SheetAction.FFMPEG -> Icons.Rounded.VideoSettings
     }

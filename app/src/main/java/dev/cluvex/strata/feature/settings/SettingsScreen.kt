@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -118,7 +119,7 @@ enum class SettingsPage(@StringRes val title: Int, val icon: ImageVector, val ti
     SECURITY(R.string.security_title, Icons.Rounded.Security, Tint.TERTIARY),
     BACKUP(R.string.settings_page_backup, Icons.Rounded.Restore, Tint.PRIMARY),
     UPDATE(R.string.settings_page_update, Icons.Rounded.SystemUpdate, Tint.PRIMARY),
-    UPDATE_HISTORY(R.string.settings_page_update_history, Icons.Rounded.History, Tint.SECONDARY),
+    UPDATE_HISTORY(R.string.settings_page_update_history, Icons.AutoMirrored.Rounded.Article, Tint.SECONDARY),
     FEEDBACK(R.string.settings_feedback_title, Icons.Rounded.Feedback, Tint.TERTIARY),
     ABOUT(R.string.settings_page_about, Icons.Rounded.Info, Tint.NEUTRAL),
     SUPPORT(R.string.settings_support_title, Icons.Rounded.VolunteerActivism, Tint.TERTIARY),

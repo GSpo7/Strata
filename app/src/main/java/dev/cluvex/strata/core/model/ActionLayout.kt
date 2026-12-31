@@ -47,6 +47,7 @@ enum class SelectionAction(@StringRes val label: Int, val asks: Boolean = false)
     INVERT(R.string.model_selection_invert),
     EXPORT(R.string.export_list_menu),
     BASE64(R.string.model_selection_base64),
+    FFMPEG(R.string.model_selection_ffmpeg),
 }
 
 enum class SheetGroup(@StringRes val title: Int) {
@@ -80,6 +81,7 @@ enum class SheetAction(@StringRes val label: Int, val group: SheetGroup) {
     EXPORT(R.string.export_list_menu, SheetGroup.TOOLS),
     PROPERTIES(R.string.model_selection_properties, SheetGroup.ORGANIZE),
     BASE64(R.string.model_sheet_base64, SheetGroup.TOOLS),
+    FFMPEG(R.string.model_sheet_ffmpeg, SheetGroup.TOOLS),
 }
 
 data class BrowseContext(val clipboard: Boolean, val termux: Boolean, val project: Boolean)
@@ -92,6 +94,7 @@ data class SelectionContext(
     val smaliFolder: Boolean,
     val jarFile: Boolean,
     val vault: Boolean = false,
+    val media: Boolean = false,
 )
 
 data class SheetContext(
@@ -105,6 +108,7 @@ data class SheetContext(
     val smaliFolder: Boolean,
     val symlink: Boolean,
     val vault: Boolean = false,
+    val media: Boolean = false,
 )
 
 @get:StringRes
@@ -125,6 +129,7 @@ val SelectionAction.hint: Int?
         SelectionAction.COMPARE -> R.string.model_hint_exactly_two
         SelectionAction.SMALI_TO_DEX -> R.string.model_hint_smali_folder
         SelectionAction.JAR_TO_DEX -> R.string.model_hint_jar_file
+        SelectionAction.FFMPEG -> R.string.model_hint_local_items
         SelectionAction.BATCH_RENAME, SelectionAction.COMPRESS, SelectionAction.LINKS, SelectionAction.SHARE,
         SelectionAction.PROPERTIES, SelectionAction.VAULT -> R.string.model_hint_local_folders
         SelectionAction.RESTORE -> R.string.model_hint_in_vault
@@ -147,6 +152,7 @@ val SheetAction.hint: Int?
         SheetAction.SPLIT, SheetAction.CIPHER -> R.string.model_hint_local_files
         SheetAction.VAULT -> R.string.model_hint_local_not_links
         SheetAction.RESTORE -> R.string.model_hint_in_vault
+        SheetAction.FFMPEG -> R.string.model_hint_local_files
         else -> null
     }
 
@@ -175,6 +181,7 @@ fun SelectionAction.available(c: SelectionContext): Boolean = when (this) {
     SelectionAction.VAULT -> !c.remote
     SelectionAction.RESTORE -> c.vault
     SelectionAction.BASE64 -> !c.remote && c.files >= 1
+    SelectionAction.FFMPEG -> !c.remote && c.media
 }
 
 fun SheetAction.available(c: SheetContext): Boolean = when (this) {
@@ -193,6 +200,7 @@ fun SheetAction.available(c: SheetContext): Boolean = when (this) {
     SheetAction.VAULT -> c.local && !c.symlink
     SheetAction.RESTORE -> c.vault
     SheetAction.BASE64 -> c.file
+    SheetAction.FFMPEG -> c.local && c.media
 }
 
 sealed interface ZoneSlot<out T> {
@@ -306,7 +314,7 @@ data class ActionLayout(
                     SelectionAction.JAR_TO_DEX, SelectionAction.BOOKMARK, SelectionAction.LINKS, SelectionAction.VAULT, SelectionAction.SHARE,
                     SelectionAction.PROPERTIES, SelectionAction.SELECT_ALL, SelectionAction.INVERT, SelectionAction.EXPORT,
                 ),
-                listOf(SelectionAction.BASE64),
+                listOf(SelectionAction.BASE64, SelectionAction.FFMPEG),
             ),
         )
 
@@ -318,6 +326,7 @@ data class ActionLayout(
                     SheetAction.COMPRESS, SheetAction.SIGN_APK, SheetAction.SMALI_TO_DEX, SheetAction.JAR_TO_DEX, SheetAction.CHECKSUM,
                     SheetAction.SPLIT, SheetAction.CIPHER, SheetAction.SELECT, SheetAction.BOOKMARK,
                     SheetAction.LINK, SheetAction.VAULT, SheetAction.EXPORT, SheetAction.PROPERTIES,
+                    SheetAction.FFMPEG,
                 ),
                 emptyList(),
             ),

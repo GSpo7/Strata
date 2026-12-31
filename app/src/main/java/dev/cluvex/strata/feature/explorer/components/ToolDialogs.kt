@@ -176,7 +176,7 @@ fun CreateArchiveDialog(
     var splitCountText by remember { mutableStateOf("3") }
     var recoveryPct by remember { mutableStateOf(0) }
     var recoveryVolsText by remember { mutableStateOf("0") }
-    val isDshz = format == ArchiveFormat.DSHZ || format == ArchiveFormat.TAR_DSHZ
+    val isDshz = format == ArchiveFormat.DSHZ
     val each = independent || (format.singleStream && items.size > 1)
     val singleStreamFolder = format.singleStream && items.any { it.isDirectory }
     val fileName = format.fileName(name)
@@ -206,7 +206,6 @@ fun CreateArchiveDialog(
                                 selected = format == f,
                                 onClick = {
                                     format = f
-                                    if (!f.supportsSplit) splitMode = "none"
                                 },
                                 label = { Text(f.label.lowercase()) },
                             )
@@ -230,7 +229,7 @@ fun CreateArchiveDialog(
                                 onClick = { level = l },
                                 label = {
                                     val bare = stringResource(l.label)
-                                    Text(if (format == ArchiveFormat.DSHZ || format == ArchiveFormat.TAR_DSHZ) "$bare (${l.strength})" else bare)
+                                    Text(if (format == ArchiveFormat.DSHZ) "$bare (${l.strength})" else bare)
                                 },
                                 enabled = format.supportsLevel,
                             )
@@ -259,12 +258,15 @@ fun CreateArchiveDialog(
                     color = if (format.supportsSplit) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = splitMode == "none", onClick = { splitMode = "none" }, label = { Text(stringResource(R.string.archive_split_none)) }, enabled = format.supportsSplit)
+                    FilterChip(selected = splitMode == "none", onClick = { splitMode = "none" }, label = { Text(stringResource(R.string.archive_split_none)) })
                     FilterChip(selected = splitMode == "size", onClick = { splitMode = "size" }, label = { Text(stringResource(R.string.archive_split_by_size)) }, enabled = format.supportsSplit)
                     FilterChip(selected = splitMode == "count", onClick = { splitMode = "count" }, label = { Text(stringResource(R.string.archive_split_by_count)) }, enabled = format.supportsSplit)
                 }
                 if (!format.supportsSplit) {
-                    Hint(stringResource(R.string.explorer_archive_no_split, format.label))
+                    Hint(
+                        stringResource(R.string.explorer_archive_no_split, format.label),
+                        error = splitMode != "none",
+                    )
                 }
 
                 if (splitMode == "size") {
@@ -368,7 +370,9 @@ fun CreateArchiveDialog(
                     )
                     onConfirm(name.trim(), options, each)
                 },
-                enabled = !singleStreamFolder && (each || (name.isNotBlank() && nameError == null)),
+                enabled = !singleStreamFolder &&
+                    (format.supportsSplit || splitMode == "none") &&
+                    (each || (name.isNotBlank() && nameError == null)),
             ) { Text(stringResource(R.string.explorer_compress)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ffmpeg_title">FFmpeg</string>
+    <string name="ffmpeg_format">قالب خروجی</string>
+    <string name="ffmpeg_keep_format">حفظ قالب اصلی</string>
+    <string name="ffmpeg_stream_copy">کپی جریان (بدون رمزگذاری مجدد)</string>
+    <string name="ffmpeg_resolution">رزولوشن</string>
+    <string name="ffmpeg_keep_resolution">اصلی</string>
+    <string name="ffmpeg_quality">کیفیت</string>
+    <string name="ffmpeg_quality_high">بالا</string>
+    <string name="ffmpeg_quality_medium">متوسط</string>
+    <string name="ffmpeg_quality_low">پایین</string>
+    <string name="ffmpeg_speed">سرعت</string>
+    <string name="ffmpeg_rotate">چرخش</string>
+    <string name="ffmpeg_hflip">قرینهٔ افقی</string>
+    <string name="ffmpeg_mute">حذف صدا</string>
+    <string name="ffmpeg_audio_bitrate">نرخ بیت صدا</string>
+    <string name="ffmpeg_volume">صدا (1.0 = اصلی)</string>
+    <string name="ffmpeg_trim">برش</string>
+    <string name="ffmpeg_start">زمان شروع (ساعت:دقیقه:ثانیه)</string>
+    <string name="ffmpeg_end">زمان پایان</string>
+    <string name="ffmpeg_duration">مدت</string>
+    <string name="ffmpeg_gif_fps">نرخ فریم GIF</string>
+    <string name="ffmpeg_gif_width">عرض GIF</string>
+    <string name="ffmpeg_frame_time">زمان فریم</string>
+    <string name="ffmpeg_frame_fps">فریم در ثانیه</string>
+    <string name="ffmpeg_merge">ادغام فایل‌های انتخاب‌شده</string>
+    <string name="ffmpeg_merge_hint">فایل‌ها با کپی جریان ادغام می‌شوند؛ گزینه‌های دیگر نادیده گرفته می‌شوند.</string>
+    <string name="ffmpeg_output_name">نام خروجی (اختیاری)</string>
+    <string name="ffmpeg_custom">پارامترهای سفارشی ({input}, {output})</string>
+    <string name="ffmpeg_run">اجرا</string>
+    <string name="ffmpeg_running">در حال پردازش…</string>
+    <string name="ffmpeg_probe">اطلاعات رسانه</string>
+    <string name="ffmpeg_no_input">فایل رسانهٔ خوانا وجود ندارد</string>
+    <string name="ffmpeg_unsupported">FFmpeg برای این معماری CPU در دسترس نیست</string>
+    <string name="ffmpeg_cancelled">لغو شد</string>
+    <string name="ffmpeg_success">ذخیره شد: %1$s</string>
+    <string name="ffmpeg_failed">FFmpeg ناموفق بود: %1$s</string>
+    <string name="ffmpeg_failed_unknown">خطای ناشناخته</string>
+    <string name="ffmpeg_output">خروجی: %1$s</string>
+    <string name="ffmpeg_info_title">اطلاعات رسانه</string>
+    <string name="ffmpeg_probe_failed">خواندن اطلاعات رسانه ناموفق بود</string>
+    <string name="ffmpeg_crop">برش (ع:ب:x:y)</string>
+    <string name="ffmpeg_fps">نرخ فریم (fps)</string>
+    <string name="ffmpeg_vflip">قرینهٔ عمودی</string>
+    <string name="ffmpeg_audio_channels">کانال‌های صدا</string>
+    <string name="ffmpeg_channels_keep">بدون تغییر</string>
+    <string name="ffmpeg_channels_mono">مونو</string>
+    <string name="ffmpeg_channels_stereo">استریو</string>
+</resources>

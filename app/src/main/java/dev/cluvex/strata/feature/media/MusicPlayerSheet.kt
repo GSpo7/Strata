@@ -1,7 +1,12 @@
 package dev.cluvex.strata.feature.media
 
 import dev.cluvex.strata.core.i18n.separator
+import android.Manifest
 import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -92,9 +97,17 @@ fun rememberMediaController(): MediaController? {
 fun MusicPlayerSheet(item: FileItem, showHidden: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val controller = rememberMediaController()
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var metadata by remember { mutableStateOf(MediaMetadata.EMPTY) }
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
 
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     LaunchedEffect(controller, item.path) {
         val c = controller ?: return@LaunchedEffect
         if (c.currentMediaItem?.mediaId == item.path) return@LaunchedEffect

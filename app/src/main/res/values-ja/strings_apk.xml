@@ -7,6 +7,8 @@
     <string name="apk_no_launcher">このアプリにはランチャー画面がありません</string>
     <string name="apk_app_icon">アプリアイコン</string>
     <string name="apk_extract_icon_png">アイコンを抽出 (PNG)</string>
+    <string name="apk_extract_icon_webp">アイコンを抽出 (WEBP)</string>
+    <string name="apk_extract_icon_zip">アイコンを抽出 (ZIP)</string>
     <string name="apk_package_name">パッケージ名</string>
     <string name="apk_version">バージョン</string>
     <string name="apk_file_size">ファイルサイズ</string>

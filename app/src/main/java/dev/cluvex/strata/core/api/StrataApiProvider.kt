@@ -11,6 +11,7 @@ import android.os.Bundle
 import dev.cluvex.strata.BuildConfig
 import dev.cluvex.strata.core.data.SettingsRepository
 import dev.cluvex.strata.feature.api.ApiPermissionActivity
+import dev.cluvex.strata.feature.api.ApiPermissionOverlay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.util.UUID
@@ -66,10 +67,20 @@ class StrataApiProvider : ContentProvider() {
             .putExtra(ApiPermissionActivity.EXTRA_PACKAGE, packageName)
             .putExtra(ApiPermissionActivity.EXTRA_LABEL, label)
             .putExtra(ApiPermissionActivity.EXTRA_OPERATION, listOfNotNull(method, arg).joinToString(" "))
-        val started = runCatching { context.startActivity(intent) }.isSuccess
-        if (!started) {
-            ApiPermissionBroker.cancel(id)
-            return false
+        val overlay = ApiPermissionOverlay.show(
+            context,
+            id,
+            label,
+            packageName,
+            listOfNotNull(method, arg).joinToString(" "),
+            timeoutSeconds = 90,
+        ) { allow, remember -> ApiPermissionBroker.resolve(id, allow, remember) }
+        if (!overlay) {
+            val started = runCatching { context.startActivity(intent) }.isSuccess
+            if (!started) {
+                ApiPermissionBroker.cancel(id)
+                return false
+            }
         }
         val (allow, remember) = ApiPermissionBroker.await(id, pending, 90)
         if (allow && remember) {

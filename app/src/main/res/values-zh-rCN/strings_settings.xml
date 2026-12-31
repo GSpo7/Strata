@@ -674,4 +674,7 @@
         <item quantity="one">%d 个应用已自定义策略</item>
         <item quantity="other">%d 个应用已自定义策略</item>
     </plurals>
+    <string name="api_request_countdown">剩余 %1$d 秒 · 未回应不会授权</string>
+    <string name="api_perm_background_popup">后台弹出界面</string>
+    <string name="api_perm_background_popup_note">部分国产 ROM 需要单独授权后才能在其它应用上方显示授权弹窗，此选项仅在需要的机型上显示。</string>
 </resources>

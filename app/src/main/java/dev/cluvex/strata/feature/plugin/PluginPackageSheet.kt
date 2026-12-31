@@ -4,8 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -26,17 +29,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImage
 import dev.cluvex.strata.R
+import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.plugin.PluginError
 import dev.cluvex.strata.core.plugin.PluginException
 import dev.cluvex.strata.core.plugin.PluginPreview
 import dev.cluvex.strata.core.plugin.PluginSignerKind
 import dev.cluvex.strata.core.plugin.PluginStore
+import dev.cluvex.strata.feature.media.VideoPlayerScreen
 import dev.cluvex.strata.ui.rememberSheetState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,6 +67,7 @@ fun PluginPackageSheet(
     var preview by remember(path) { mutableStateOf<PluginPreview?>(null) }
     var busy by remember(path) { mutableStateOf(false) }
     var error by remember(path) { mutableStateOf<PluginError?>(null) }
+    var playing by remember(path) { mutableStateOf<File?>(null) }
     val sheetState = rememberSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(path) {
@@ -96,6 +107,14 @@ fun PluginPackageSheet(
                 }
                 is PluginPreview.Ready -> {
                     val manifest = current.manifest
+                    current.icon?.let { icon ->
+                        AsyncImage(
+                            model = icon,
+                            contentDescription = manifest.name,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(72.dp),
+                        )
+                    }
                     Text(manifest.name, style = MaterialTheme.typography.titleLarge)
                     Text(
                         stringResource(R.string.plugin_mgr_version_author, manifest.version, manifest.author ?: manifest.id),
@@ -128,6 +147,36 @@ fun PluginPackageSheet(
                         if (current.actions.open.isNotEmpty() || current.actions.archives.isNotEmpty()) CapabilityChip(R.string.plugin_mgr_cap_open)
                         if (current.hasCode) CapabilityChip(R.string.plugin_mgr_cap_code)
                         if (manifest.preUninstall.isNotEmpty()) CapabilityChip(R.string.plugin_mgr_cap_uninstall)
+                    }
+                    if (current.previewImages.isNotEmpty() || current.previewVideos.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.plugin_mgr_preview),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            current.previewImages.forEach { image ->
+                                AsyncImage(
+                                    model = image,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(132.dp).padding(1.dp),
+                                )
+                            }
+                            current.previewVideos.forEach { video ->
+                                Box(Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+                                    AsyncImage(
+                                        model = video,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.matchParentSize(),
+                                    )
+                                    TextButton(onClick = { playing = video }) {
+                                        Text(stringResource(R.string.plugin_mgr_preview_play))
+                                    }
+                                }
+                            }
+                        }
                     }
                     if (current.hasCode) {
                         Text(
@@ -192,6 +241,18 @@ fun PluginPackageSheet(
                     }
                 }
             }
+        }
+    }
+    playing?.let { file ->
+        Dialog(
+            onDismissRequest = { playing = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            VideoPlayerScreen(
+                item = FileItem.of(file),
+                showHidden = true,
+                onBack = { playing = null },
+            )
         }
     }
 }

@@ -202,7 +202,7 @@ fun ApkDialog(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Header(s: ApkDialogState, onExtractIcon: () -> Unit) {
+private fun Header(s: ApkDialogState, onExtractIcon: (IconExtractFormat) -> Unit) {
     var iconMenu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
@@ -220,7 +220,18 @@ private fun Header(s: ApkDialogState, onExtractIcon: () -> Unit) {
                 Icon(Icons.Rounded.Android, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
             }
             DropdownMenu(expanded = iconMenu, onDismissRequest = { iconMenu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.apk_extract_icon_png)) }, onClick = { iconMenu = false; onExtractIcon() })
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.apk_extract_icon_png)) },
+                    onClick = { iconMenu = false; onExtractIcon(IconExtractFormat.PNG) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.apk_extract_icon_webp)) },
+                    onClick = { iconMenu = false; onExtractIcon(IconExtractFormat.WEBP) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.apk_extract_icon_zip)) },
+                    onClick = { iconMenu = false; onExtractIcon(IconExtractFormat.ZIP) },
+                )
             }
         }
         Column(Modifier.padding(start = 16.dp)) {

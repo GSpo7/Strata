@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ffmpeg_title">FFmpeg</string>
+    <string name="ffmpeg_format">Output format</string>
+    <string name="ffmpeg_keep_format">Keep original</string>
+    <string name="ffmpeg_stream_copy">Stream copy (no re-encode)</string>
+    <string name="ffmpeg_resolution">Resolution</string>
+    <string name="ffmpeg_keep_resolution">Original</string>
+    <string name="ffmpeg_quality">Quality</string>
+    <string name="ffmpeg_quality_high">High</string>
+    <string name="ffmpeg_quality_medium">Medium</string>
+    <string name="ffmpeg_quality_low">Low</string>
+    <string name="ffmpeg_speed">Speed</string>
+    <string name="ffmpeg_rotate">Rotate</string>
+    <string name="ffmpeg_hflip">Flip horizontally</string>
+    <string name="ffmpeg_mute">Remove audio</string>
+    <string name="ffmpeg_audio_bitrate">Audio bitrate</string>
+    <string name="ffmpeg_volume">Volume (1.0 = original)</string>
+    <string name="ffmpeg_trim">Trim</string>
+    <string name="ffmpeg_start">Start time (hh:mm:ss)</string>
+    <string name="ffmpeg_end">End time</string>
+    <string name="ffmpeg_duration">Duration</string>
+    <string name="ffmpeg_gif_fps">GIF frames per second</string>
+    <string name="ffmpeg_gif_width">GIF width</string>
+    <string name="ffmpeg_frame_time">Frame timestamp</string>
+    <string name="ffmpeg_frame_fps">Frames per second</string>
+    <string name="ffmpeg_merge">Concatenate selected files</string>
+    <string name="ffmpeg_merge_hint">Merges the selected files with stream copy; other options are ignored.</string>
+    <string name="ffmpeg_output_name">Output name (optional)</string>
+    <string name="ffmpeg_custom">Custom arguments ({input}, {output})</string>
+    <string name="ffmpeg_run">Run</string>
+    <string name="ffmpeg_running">Processing…</string>
+    <string name="ffmpeg_probe">Media information</string>
+    <string name="ffmpeg_no_input">No readable media input</string>
+    <string name="ffmpeg_unsupported">FFmpeg is not available for this CPU architecture</string>
+    <string name="ffmpeg_cancelled">Cancelled</string>
+    <string name="ffmpeg_success">Saved: %1$s</string>
+    <string name="ffmpeg_failed">FFmpeg failed: %1$s</string>
+    <string name="ffmpeg_failed_unknown">unknown error</string>
+    <string name="ffmpeg_output">Output: %1$s</string>
+    <string name="ffmpeg_info_title">Media information</string>
+    <string name="ffmpeg_probe_failed">Could not read media information</string>
+    <string name="ffmpeg_crop">Crop (w:h:x:y)</string>
+    <string name="ffmpeg_fps">Frame rate (fps)</string>
+    <string name="ffmpeg_vflip">Flip vertically</string>
+    <string name="ffmpeg_audio_channels">Audio channels</string>
+    <string name="ffmpeg_channels_keep">Keep original</string>
+    <string name="ffmpeg_channels_mono">Mono</string>
+    <string name="ffmpeg_channels_stereo">Stereo</string>
+</resources>

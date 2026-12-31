@@ -222,6 +222,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.ui.compose.material3)
+    implementation(libs.ffmpeg.kit.full)
 
     implementation(libs.jadx.core)
     implementation(libs.jadx.dex.input)

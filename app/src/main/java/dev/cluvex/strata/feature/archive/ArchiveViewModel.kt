@@ -32,10 +32,12 @@ import dev.cluvex.strata.core.fs.FileAccess
 import dev.cluvex.strata.core.root.RootManager
 import dev.cluvex.strata.core.sound.UiSound
 import dev.cluvex.strata.core.sound.UiSounds
-import dev.cluvex.strata.feature.explorer.TaskState
-import dev.cluvex.strata.feature.explorer.taskState
+import dev.cluvex.strata.core.task.TaskBoard
+import dev.cluvex.strata.core.task.TaskState
+import dev.cluvex.strata.core.task.taskState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -351,14 +353,20 @@ class ArchiveViewModel(app: Application) : AndroidViewModel(app) {
     fun checkConflictsAndExtract(paths: Set<String>, destDir: String, passwordOverride: CharArray? = null, onDone: (String) -> Unit = {}) {
         val s = _state.value
         val pw = passwordOverride?.takeIf { it.isNotEmpty() } ?: password
-        viewModelScope.launch {
-            _state.update { it.copy(task = TaskState(tr(R.string.archive_extracting), indeterminate = true)) }
-            val filesToExtract = if (paths.isEmpty()) tree.files(s.dir) else tree.files(s.dir).filter { e -> 
-                paths.any { p -> e.path == p || e.path.startsWith("$p/") } 
+        startTask(tr(R.string.archive_extracting), onError = { e ->
+            _state.update { it.copy(message = tr(R.string.archive_extract_failed, e.message ?: e.javaClass.simpleName)) }
+        }) { id ->
+            val filesToExtract = withContext(Dispatchers.IO) {
+                if (paths.isEmpty()) tree.files(s.dir) else tree.files(s.dir).filter { e ->
+                    paths.any { p -> e.path == p || e.path.startsWith("$p/") }
+                }
             }
             val dest = File(destDir)
-            val conflicts = filesToExtract.map { it.path }.filter { File(dest, it).exists() }
-            _state.update { it.copy(task = null) }
+            val conflicts = withContext(Dispatchers.IO) {
+                filesToExtract.map { it.path }.filter { File(dest, it).exists() }
+            }
+            _state.update { if (it.task?.id == id) it.copy(task = null) else it }
+            TaskBoard.finish(id, getApplication())
             if (conflicts.isNotEmpty()) {
                 _state.update { it.copy(extractConflictPrompt = ExtractConflictPrompt(paths, destDir, pw, conflicts)) }
             } else {
@@ -374,6 +382,59 @@ class ArchiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissExtractConflict() = _state.update { it.copy(extractConflictPrompt = null) }
+
+    fun cancelCurrentTask() {
+        val task = _state.value.task ?: return
+        if (task.id > 0) TaskBoard.cancel(task.id)
+    }
+
+    fun hideCurrentTask() {
+        val task = _state.value.task ?: return
+        if (task.id <= 0) return
+        TaskBoard.hide(task.id)
+        _state.update { if (it.task?.id == task.id) it.copy(task = null) else it }
+    }
+
+    private fun markTaskCancelling() {
+        _state.update { state ->
+            state.copy(
+                task = state.task?.copy(
+                    title = tr(R.string.explorer_task_cancelling),
+                    detail = "",
+                    indeterminate = true,
+                    cancellable = false,
+                    cancelling = true,
+                ),
+            )
+        }
+    }
+
+    private fun startTask(
+        title: String,
+        cancellable: Boolean = true,
+        onError: (Exception) -> Unit = {},
+        body: suspend (Long) -> Unit,
+    ) {
+        var job: Job? = null
+        val id = TaskBoard.register(getApplication(), title, cancellable) {
+            job?.cancel()
+            markTaskCancelling()
+        }
+        job = viewModelScope.launch {
+            _state.update { it.copy(task = TaskState(title, indeterminate = true, id = id, cancellable = cancellable)) }
+            try {
+                body(id)
+            } catch (e: CancellationException) {
+                _state.update { if (it.task?.id == id) it.copy(task = null, message = tr(R.string.explorer_task_cancelled)) else it }
+                throw e
+            } catch (e: Exception) {
+                onError(e)
+            } finally {
+                _state.update { if (it.task?.id == id) it.copy(task = null) else it }
+                TaskBoard.finish(id, getApplication())
+            }
+        }
+    }
 
     /**
      * Picks the access that can create the destination: a folder that does not
@@ -403,23 +464,21 @@ class ArchiveViewModel(app: Application) : AndroidViewModel(app) {
         val selection = if (paths.isEmpty()) null else ArchiveSelection(paths, base = s.dir)
         val pw = passwordOverride?.takeIf { it.isNotEmpty() } ?: password
         val file = File(s.path)
+        val title = tr(R.string.archive_extracting)
 
-        viewModelScope.launch {
+        startTask(title, onError = { e ->
+            _state.update { it.copy(message = tr(R.string.archive_extract_failed, e.message ?: e.javaClass.simpleName)) }
+        }) { id ->
             val access = if (file.canRead()) LocalFileAccess else (RootManager.access() ?: LocalFileAccess)
             val writeAccess = writeAccessFor(destDir)
-            val title = tr(R.string.archive_extracting)
-            _state.update { it.copy(task = TaskState(title, indeterminate = true)) }
-            try {
-                ArchiveManager.extract(s.path, destDir, from = access, to = writeAccess, password = pw, selection = selection, conflict = conflict, context = getApplication()).collect { p ->
-                    if (p is OpProgress.Running) _state.update { it.copy(task = taskState(title, p)) }
+            ArchiveManager.extract(s.path, destDir, from = access, to = writeAccess, password = pw, selection = selection, conflict = conflict, context = getApplication()).collect { p ->
+                if (p is OpProgress.Running) {
+                    TaskBoard.progress(id, p)
+                    _state.update { it.copy(task = taskState(title, p, id)) }
                 }
-                _state.update { it.copy(task = null, selected = emptySet(), message = tr(R.string.archive_extracted_to, destDir)) }
-                onDone(destDir)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(task = null, message = tr(R.string.archive_extract_failed, e.message ?: e.javaClass.simpleName)) }
             }
+            _state.update { it.copy(selected = emptySet(), message = tr(R.string.archive_extracted_to, destDir)) }
+            onDone(destDir)
         }
     }
 
@@ -464,18 +523,13 @@ class ArchiveViewModel(app: Application) : AndroidViewModel(app) {
     fun acknowledgeApkChange() = _state.update { it.copy(apkChanged = false) }
 
     private fun runTask(@StringRes title: Int, @StringRes failed: Int, soundKey: String, onSuccess: () -> Unit, work: () -> Unit) {
-        viewModelScope.launch {
-            _state.update { it.copy(task = TaskState(tr(title), indeterminate = true)) }
-            val result = runCatching { withContext(Dispatchers.IO) { work() } }
-            _state.update { it.copy(task = null) }
-            result.onSuccess {
-                UiSounds.forTask(soundKey, failed = false, okCount = 1)
-                onSuccess()
-            }.onFailure { e ->
-                if (e is CancellationException) throw e
-                UiSounds.play(UiSound.ERROR)
-                _state.update { it.copy(message = tr(failed, e.message ?: e.javaClass.simpleName)) }
-            }
+        startTask(tr(title), onError = { e ->
+            UiSounds.play(UiSound.ERROR)
+            _state.update { it.copy(message = tr(failed, e.message ?: e.javaClass.simpleName)) }
+        }) {
+            withContext(Dispatchers.IO) { work() }
+            UiSounds.forTask(soundKey, failed = false, okCount = 1)
+            onSuccess()
         }
     }
 

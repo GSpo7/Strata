@@ -296,6 +296,7 @@
     <string name="explorer_task_cancel">タスクをキャンセル</string>
     <string name="explorer_task_cancel_hint">もう一度戻るを押すとタスクをキャンセルします</string>
     <string name="explorer_task_cancelled">タスクをキャンセルしました</string>
+    <string name="explorer_task_cancelling">タスクをキャンセル中</string>
     <string name="task_channel_name">ファイルタスク</string>
     <string name="explorer_tasks">タスク</string>
     <string name="explorer_task_hide">バックグラウンドに隠す</string>

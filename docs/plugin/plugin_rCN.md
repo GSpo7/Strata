@@ -71,6 +71,14 @@ openssl pkey -in plugin-key.pem -pubout -out plugin-key.pub
 
 当前构建内置的官方公钥为 `eygZaY04A7CXUW8O7acfyBoD+Isf6WT7SstUJyWYsy8=`（SHA-256 指纹 `1ad24dab67c06d0d4c9860604523815e3f592701541c9c14a59c41ede2bd6322`）。对应私钥保存在仓库之外。
 
+### 图标与预览
+
+插件包可以内置图标与预览媒体，安装前在包预览弹层中展示，`.strp` 文件在文件列表/网格中显示内置图标（缺失时回退默认插件图标）。
+
+- `manifest.json` 可选字段：`icon`（包内图片相对路径，PNG/WebP/JPG/GIF）、`previewImages`（最多 20 项的图片相对路径数组）、`previewVideos`（最多 5 项的视频相对路径数组）。路径不能是绝对路径或包含 `..`。
+- 未写这些字段时自动识别：根目录的 `icon.png`/`icon.webp`/`icon.jpg`/`icon.jpeg`（或同名的 `icon.gif`/`icon.bmp`）；`preview/` 目录或文件名以 `preview` 开头的图片（png/jpg/jpeg/webp/gif/bmp）与视频（mp4/webm/mkv/mov/m4v/3gp）。
+- 预览文件会复制到应用缓存以在包预览中播放；图标没有大小写限制，优先使用清单里的 `icon`。
+
 ### strings.json
 
 ```json

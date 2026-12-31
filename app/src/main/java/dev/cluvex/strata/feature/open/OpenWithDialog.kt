@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Storage
@@ -112,6 +113,7 @@ val Opener.icon: ImageVector
         Opener.DEX_EDITOR -> Icons.Rounded.Code
         Opener.ARSC_EDITOR -> Icons.Rounded.DataObject
         Opener.SO_EDITOR -> Icons.Rounded.DataObject
+        Opener.CHM_READER -> Icons.AutoMirrored.Rounded.MenuBook
     }
 
 private data class AppChoice(val target: OpenTarget.App, val label: String, val icon: ImageBitmap?)

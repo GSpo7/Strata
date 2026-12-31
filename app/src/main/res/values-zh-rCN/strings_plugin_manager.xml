@@ -58,4 +58,6 @@
     <string name="plugin_mgr_error_signer_changed">签名公钥与已安装插件不同</string>
     <string name="plugin_mgr_error_unsupported">此插件需要更新版本的 Strata</string>
     <string name="plugin_mgr_error_not_found">插件未安装</string>
+    <string name="plugin_mgr_preview">预览</string>
+    <string name="plugin_mgr_preview_play">播放</string>
 </resources>

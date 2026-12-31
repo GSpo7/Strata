@@ -7,10 +7,10 @@ import dev.cluvex.strata.core.bookmarks.Bookmark
 import dev.cluvex.strata.core.data.StrataSettings
 import dev.cluvex.strata.core.fs.MountEntry
 import dev.cluvex.strata.core.data.sortFor
-import dev.cluvex.strata.core.fs.OpProgress
 import dev.cluvex.strata.core.model.FileItem
 import dev.cluvex.strata.core.model.Pane
 import dev.cluvex.strata.core.model.PaneMode
+import dev.cluvex.strata.core.task.TaskState
 import dev.cluvex.strata.core.remote.RemoteConnection
 import dev.cluvex.strata.core.remote.RemoteUri
 import dev.cluvex.strata.core.rename.RenameRule
@@ -104,38 +104,6 @@ data class MoveUndo(val message: String, val moved: List<String>, val backTo: St
 data class IncomingCopy(val uri: String, val name: String, val seq: Int)
 
 data class TreeProviderPrompt(val label: String, val packageName: String, val launchable: Boolean)
-
-data class TaskState(
-    val title: String,
-    val detail: String = "",
-    val fraction: Float = 0f,
-    val indeterminate: Boolean = false,
-    val id: Long = 0L,
-    val cancellable: Boolean = true,
-    val visible: Boolean = true,
-    val notified: Boolean = false,
-)
-
-fun taskState(
-    title: String,
-    p: OpProgress.Running,
-    id: Long = 0L,
-    cancellable: Boolean = true,
-): TaskState {
-    val fraction = when {
-        p.totalBytes > 0 -> (p.doneBytes.toDouble() / p.totalBytes).toFloat()
-        p.totalFiles > 0 -> p.doneFiles.toFloat() / p.totalFiles
-        else -> 0f
-    }
-    return TaskState(
-        title = title,
-        detail = p.currentName,
-        fraction = fraction.coerceIn(0f, 1f),
-        indeterminate = p.totalBytes <= 0 && p.totalFiles <= 0,
-        id = id,
-        cancellable = cancellable,
-    )
-}
 
 data class ExplorerUiState(
     val left: PaneState,

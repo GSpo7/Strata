@@ -29,7 +29,6 @@ final class Fmt {
 
     static final int FLAG_NAMES_ENCRYPTED = 0b0001;
     static final int FLAG_HAS_ECC = 0b0010;
-    static final int FLAG_STREAM_MODE = 0b0100;
 
     static final int ENTRY_DIR = 0b0001;
     static final int ENTRY_SYMLINK = 0b0010;
@@ -158,10 +157,6 @@ final class Fmt {
 
         boolean hasEcc() {
             return (flags & FLAG_HAS_ECC) != 0;
-        }
-
-        boolean streamMode() {
-            return (flags & FLAG_STREAM_MODE) != 0;
         }
 
         static StreamHeader parse(byte[] b, int off) throws DshzException {

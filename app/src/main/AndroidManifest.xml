@@ -213,6 +213,7 @@
             android:name=".feature.api.ApiPermissionActivity"
             android:exported="false"
             android:excludeFromRecents="true"
+            android:taskAffinity=""
             android:theme="@style/Theme.Strata" />
 
         <activity

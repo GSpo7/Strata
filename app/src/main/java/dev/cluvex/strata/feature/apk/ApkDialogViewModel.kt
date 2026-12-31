@@ -1,6 +1,7 @@
 package dev.cluvex.strata.feature.apk
 
 import android.app.Application
+import android.os.Build
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Environment
@@ -305,7 +306,7 @@ class ApkDialogViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetInstall() = _state.update { it.copy(install = InstallPhase.Idle) }
 
-    fun extractIcon() {
+    fun extractIcon(format: IconExtractFormat = IconExtractFormat.PNG) {
         val s = _state.value
         val icon = s.icon ?: return
         viewModelScope.launch {
@@ -315,8 +316,20 @@ class ApkDialogViewModel(app: Application) : AndroidViewModel(app) {
                         .replace(Regex("[\\\\/:*?\"<>|]"), "_")
                     val dir = File(s.path).parentFile?.takeIf { it.canWrite() }
                         ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                    val target = FsUtil.uniqueSibling(File(dir, "${base}_icon.png"), isDirectory = false)
-                    target.outputStream().use { icon.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    val target = FsUtil.uniqueSibling(File(dir, "${base}_icon.${format.extension}"), isDirectory = false)
+                    if (format == IconExtractFormat.ZIP) {
+                        val count = ApkIconExtractor.writeIconZip(pm, s.actualPath.ifBlank { s.path }, target)
+                        if (count == 0) {
+                            target.delete()
+                            target.outputStream().use { icon.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        }
+                    } else {
+                        val bitmapFormat = when (format) {
+                            IconExtractFormat.WEBP -> if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSLESS else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
+                            else -> Bitmap.CompressFormat.PNG
+                        }
+                        target.outputStream().use { icon.compress(bitmapFormat, 100, it) }
+                    }
                     target.absolutePath
                 }
             }
@@ -349,4 +362,10 @@ class ApkDialogViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val ICON_PX = 432
     }
+}
+
+enum class IconExtractFormat(val extension: String) {
+    PNG("png"),
+    WEBP("webp"),
+    ZIP("zip"),
 }

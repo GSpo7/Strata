@@ -58,4 +58,6 @@
     <string name="plugin_mgr_error_signer_changed">ключ подписи отличается от установленного плагина</string>
     <string name="plugin_mgr_error_unsupported">этому плагину нужна более новая версия Strata</string>
     <string name="plugin_mgr_error_not_found">плагин не установлен</string>
+    <string name="plugin_mgr_preview">Предпросмотр</string>
+    <string name="plugin_mgr_preview_play">Воспроизвести</string>
 </resources>

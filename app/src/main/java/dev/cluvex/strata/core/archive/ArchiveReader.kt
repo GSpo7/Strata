@@ -94,6 +94,7 @@ object ArchiveReader {
         val n = name.lowercase()
         if (DshzArchive.isDshz(n)) return true
         ArchiveVolumes.baseName(name)?.let { if (DshzArchive.isDshz(it)) return true }
+        if (GshzArchive.isGshz(n)) return true
         if (isZip(n) || n.endsWith(".7z") || RarArchive.isRar(n) || tarballSuffixes.any { n.endsWith(it) } || singleSuffixes.any { n.endsWith(it) }) return true
         return false
     }
@@ -105,6 +106,9 @@ object ArchiveReader {
 
         if (DshzArchive.isDshz(name) || DshzArchive.isDshz(ArchiveVolumes.baseName(file.name) ?: "")) {
             return DshzArchive.list(file, password)
+        }
+        if (GshzArchive.isGshz(name)) {
+            return GshzArchive.list(file, access)
         }
 
         if (ArchiveVolumes.isVolume(file.name)) {

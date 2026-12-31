@@ -152,6 +152,7 @@
     <string name="files_kind_code">Код</string>
     <string name="files_kind_font">Шрифт</string>
     <string name="files_kind_document">Документ</string>
+    <string name="files_kind_chm">Документ CHM</string>
     <string name="files_kind_encrypted">Зашифрованный файл</string>
     <string name="files_kind_db" translatable="false">База данных</string>
     <string name="files_kind_apk" translatable="false">APK</string>
@@ -277,4 +278,19 @@
     <string name="so_no_strings">Нет строк</string>
     <string name="so_filter">Фильтр</string>
     <string name="so_ui_note">Интерфейс выполнен по образцу SO-редактора MT Manager; здесь доступен только просмотр.</string>
+    <string name="chm_reader">Читалка CHM</string>
+    <string name="chm_toc">Содержание</string>
+    <string name="chm_no_toc">Нет оглавления</string>
+    <string name="chm_error">Не удалось открыть CHM: %1$s</string>
+    <string name="chm_empty">В этом CHM нет доступных страниц</string>
+    <string name="so_dynamic">Динамическая компоновка</string>
+    <string name="so_search">Поиск</string>
+    <string name="so_search_hint">Поиск по всему SO-файлу…</string>
+    <string name="so_search_all">Все</string>
+    <string name="so_search_sections">Разделы</string>
+    <string name="so_search_symbols">Символы</string>
+    <string name="so_search_strings">Строки</string>
+    <string name="so_search_dynamic">Динамика</string>
+    <string name="so_no_dynamic">Нет динамического раздела</string>
+    <string name="so_no_results">Нет результатов</string>
 </resources>

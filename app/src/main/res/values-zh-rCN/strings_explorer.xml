@@ -296,6 +296,7 @@
     <string name="explorer_task_cancel">取消任务</string>
     <string name="explorer_task_cancel_hint">再按一次返回键取消任务</string>
     <string name="explorer_task_cancelled">任务已取消</string>
+    <string name="explorer_task_cancelling">正在取消任务</string>
     <string name="task_channel_name">文件任务</string>
     <string name="explorer_tasks">任务</string>
     <string name="explorer_task_hide">隐藏到后台</string>

@@ -112,6 +112,7 @@ import dev.cluvex.strata.ui.expressive.Art
 import dev.cluvex.strata.ui.expressive.ArtTone
 import dev.cluvex.strata.ui.expressive.ExpressiveEmptyState
 import dev.cluvex.strata.ui.expressive.HeroShapes
+import dev.cluvex.strata.ui.expressive.MorphLoadingOverlay
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -237,23 +238,14 @@ fun PaneColumn(
             }
         }
     }
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    MorphLoadingOverlay(
+        visible = state.blocking,
+        modifier = Modifier.matchParentSize(),
+        scrim = if (dark) Color.White.copy(alpha = 0.45f) else Color.Gray.copy(alpha = 0.45f),
+        loaderSize = 72.dp,
+    )
     if (state.blocking) {
-        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(if (dark) Color.White.copy(alpha = 0.45f) else Color.Gray.copy(alpha = 0.45f))
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent().changes.forEach { it.consume() }
-                        }
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            LoadingIndicator(Modifier.size(72.dp))
-        }
         Box(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
             PathHeader(
                 path = state.path,

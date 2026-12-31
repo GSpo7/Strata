@@ -126,4 +126,6 @@
     <string name="media_font_damaged">字体文件已损坏</string>
     <string name="media_font_ttc">TrueType 字体集</string>
     <string name="media_font_otc">OpenType 字体集（CFF）</string>
+    <string name="media_channel_name">媒体播放</string>
+    <string name="media_notification_video">正在播放视频</string>
 </resources>

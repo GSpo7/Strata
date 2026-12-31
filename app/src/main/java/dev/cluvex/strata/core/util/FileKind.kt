@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Storage
@@ -28,7 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import dev.cluvex.strata.core.model.FileItem
 
 enum class FileKind {
-    FOLDER, IMAGE, VIDEO, AUDIO, ARCHIVE, APK, DB, CODE, SHELL, PYTHON, TEXT, JSON, PDF, FONT, DOCUMENT, ENCRYPTED, BINARY, PLUGIN, SIGNING_KEY;
+    FOLDER, IMAGE, VIDEO, AUDIO, ARCHIVE, APK, DB, CODE, SHELL, PYTHON, TEXT, JSON, PDF, FONT, DOCUMENT, CHM, ENCRYPTED, BINARY, PLUGIN, SIGNING_KEY;
 
     val icon: ImageVector
 
@@ -48,6 +49,7 @@ enum class FileKind {
             PDF -> Icons.Rounded.PictureAsPdf
             FONT -> Icons.Rounded.FontDownload
             DOCUMENT -> Icons.Rounded.Description
+            CHM -> Icons.AutoMirrored.Rounded.MenuBook
             ENCRYPTED -> Icons.Rounded.Lock
             BINARY -> Icons.AutoMirrored.Rounded.InsertDriveFile
             PLUGIN -> Icons.Rounded.Extension
@@ -72,6 +74,7 @@ enum class FileKind {
             PDF -> R.string.files_kind_pdf
             FONT -> R.string.files_kind_font
             DOCUMENT -> R.string.files_kind_document
+            CHM -> R.string.files_kind_chm
             ENCRYPTED -> R.string.files_kind_encrypted
             BINARY -> R.string.common_file
             PLUGIN -> R.string.plugin_plugin
@@ -90,7 +93,7 @@ object FileKinds {
     private val audio = setOf("mp3", "flac", "wav", "ogg", "m4a", "aac", "opus", "mid", "amr")
     private val archive = setOf(
         "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst", "zstd", "lz4",
-        "jar", "apks", "xapk", "apkm", "war", "mtz", "dshz",
+        "jar", "apks", "xapk", "apkm", "war", "mtz", "dshz", "gshz",
     )
     private val code = setOf(
         "kt", "kts", "java", "c", "cc", "cpp", "h", "hpp", "hxx", "cxx", "cs", "go", "rs", "swift",
@@ -146,6 +149,7 @@ object FileKinds {
             ext in code -> FileKind.CODE
             ext in text -> FileKind.TEXT
             ext in font -> FileKind.FONT
+            ext == "chm" -> FileKind.CHM
             ext in document -> FileKind.DOCUMENT
             else -> FileKind.BINARY
         }

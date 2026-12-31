@@ -57,14 +57,14 @@ enum class ArchiveFormat(val label: String, val extension: String, val supportsP
     LZ4("LZ4", ".lz4", supportsPassword = false, supportsLevel = false),
     ZSTD("ZSTD", ".zst", supportsPassword = false, supportsLevel = true),
     DSHZ("DSHZ", ".dshz", supportsPassword = true, supportsLevel = true),
-    TAR_DSHZ("TAR.DSHZ", ".tar.dshz", supportsPassword = true, supportsLevel = true),
+    GSHZ("GSHZ", ".gshz", supportsPassword = false, supportsLevel = false),
     ;
 
     val singleStream: Boolean
         get() = this == GZIP || this == BZIP2 || this == XZ || this == LZ4 || this == ZSTD
 
     val supportsSplit: Boolean
-        get() = !singleStream
+        get() = !singleStream && this != GSHZ
 
     fun defaultName(item: FileItem): String {
         val dot = item.name.lastIndexOf('.')
@@ -160,18 +160,50 @@ object ArchiveCreator {
                 ArchiveFormat.TAR, ArchiveFormat.TAR_GZ, ArchiveFormat.TAR_BZ2,
                 ArchiveFormat.TAR_XZ, ArchiveFormat.TAR_ZST, ArchiveFormat.TAR_LZ4 -> tar(work, dest, options, from, to)
                 ArchiveFormat.GZIP, ArchiveFormat.BZIP2, ArchiveFormat.XZ, ArchiveFormat.LZ4, ArchiveFormat.ZSTD -> singleStream(work, dest, options, from, to)
-                ArchiveFormat.DSHZ, ArchiveFormat.TAR_DSHZ -> dshz(work, dest, options, from, to)
+                ArchiveFormat.DSHZ -> dshz(work, dest, options, from, to)
+                ArchiveFormat.GSHZ -> gshz(work, dest, from, to)
             }
         } catch (e: Throwable) {
             runCatching { FsUtil.deleteRecursively(dest, to) }
             throw e
         }
 
-        val selfSplit = options.format == ArchiveFormat.DSHZ || options.format == ArchiveFormat.TAR_DSHZ
+        val selfSplit = options.format == ArchiveFormat.DSHZ
         if (options.splitSize > 0 && options.format.supportsSplit && !selfSplit && dest.exists() && !dest.isDirectory) {
             splitFile(dest, options.splitSize, to)
         }
         return work.size
+    }
+
+    private suspend fun FlowCollector<OpProgress>.gshz(work: List<Work>, dest: File, from: FileAccess, to: FileAccess) {
+        val ordered = LinkedHashMap<String, Work?>()
+        for (w in work) {
+            val name = w.entryName.trimEnd('/')
+            if (name.isEmpty()) continue
+            val parts = name.split('/')
+            var parent = ""
+            for (i in 0 until parts.size - 1) {
+                parent = if (parent.isEmpty()) parts[i] else "$parent/${parts[i]}"
+                ordered.putIfAbsent(parent, null)
+            }
+            ordered[name] = w
+        }
+        val raw = to.openOutput(dest).buffered(BUFFER)
+        raw.use { stream ->
+            io.github.disbishxb.gshz.GshzArchive.Writer(stream, false).use { writer ->
+                var index = 0
+                for ((name, w) in ordered) {
+                    progress(index++, ordered.size, w ?: Work(null, "$name/", isDir = true))
+                    if (w == null || w.isDir) {
+                        writer.directory(name)
+                    } else {
+                        val file = w.file ?: continue
+                        val size = from.openReadChannel(file).use { it.size() }
+                        from.openInput(file).use { input -> writer.file(name, size, input) }
+                    }
+                }
+            }
+        }
     }
 
     private fun FlowCollector<OpProgress>.dshz(work: List<Work>, dest: File, o: ArchiveOptions, from: FileAccess, to: FileAccess) {

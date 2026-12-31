@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.cluvex.strata.R
+import dev.cluvex.strata.core.elf.ElfDynamic
 import dev.cluvex.strata.core.elf.ElfInfo
 import dev.cluvex.strata.core.elf.ElfSection
 import dev.cluvex.strata.core.elf.ElfSymbol
@@ -59,6 +60,8 @@ private enum class SoTab(val label: Int) {
     IMPORTS(R.string.so_imports),
     EXPORTS(R.string.so_exports),
     STRINGS(R.string.so_strings),
+    DYNAMIC(R.string.so_dynamic),
+    SEARCH(R.string.so_search),
 }
 
 @Composable
@@ -127,6 +130,8 @@ fun SoEditorScreen(
                             SoTab.IMPORTS -> SymbolsTab(info.symbols.filter { it.imported })
                             SoTab.EXPORTS -> SymbolsTab(info.symbols.filter { !it.imported && it.bind != 0 })
                             SoTab.STRINGS -> StringsTab(info)
+                            SoTab.DYNAMIC -> DynamicTab(info.dynamic)
+                            SoTab.SEARCH -> SearchTab(info)
                         }
                     }
                 }
@@ -250,6 +255,125 @@ private fun StringsTab(info: ElfInfo) {
                     ListItem(
                         content = { Text(item.text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) },
                         supportingContent = { Text("0x${item.offset.toString(16)}", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DynamicTab(entries: List<ElfDynamic>) {
+    if (entries.isEmpty()) {
+        EmptyNote(R.string.so_no_dynamic)
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(entries, key = { "${it.tag}:${it.value}:${it.name}" }) { entry ->
+            ListItem(
+                content = { Text(entry.name, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                supportingContent = {
+                    Text(
+                        entry.value,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+            )
+        }
+    }
+}
+
+private enum class SearchScope { ALL, SECTIONS, SYMBOLS, STRINGS, DYNAMIC }
+
+private data class SearchHit(val kind: String, val title: String, val detail: String)
+
+@Composable
+private fun SearchTab(info: ElfInfo) {
+    var query by remember { mutableStateOf("") }
+    var scope by remember { mutableStateOf(SearchScope.ALL) }
+    val hits = remember(info, query, scope) {
+        val q = query.trim()
+        if (q.isEmpty()) return@remember emptyList()
+        fun match(text: String) = text.contains(q, ignoreCase = true)
+        buildList {
+            if (scope == SearchScope.ALL || scope == SearchScope.SECTIONS) {
+                info.sections.filter { match(it.name) || match(it.type.toString()) }.take(300).forEach {
+                    add(SearchHit(tr(R.string.so_search_sections), it.name.ifBlank { "[${it.index}]" }, "type=${it.type} flags=0x${it.flags.toString(16)} size=0x${it.size.toString(16)}"))
+                }
+            }
+            if (scope == SearchScope.ALL || scope == SearchScope.SYMBOLS) {
+                info.symbols.filter { match(it.name) }.take(500).forEach {
+                    add(SearchHit(tr(R.string.so_search_symbols), it.name, "${it.bindName} ${it.typeName} value=0x${it.value.toString(16)} size=${it.size}${if (it.dynamic) " dyn" else ""}"))
+                }
+            }
+            if (scope == SearchScope.ALL || scope == SearchScope.STRINGS) {
+                info.strings.filter { match(it.text) }.take(500).forEach {
+                    add(SearchHit(tr(R.string.so_search_strings), it.text, "0x${it.offset.toString(16)}"))
+                }
+            }
+            if (scope == SearchScope.ALL || scope == SearchScope.DYNAMIC) {
+                info.dynamic.filter { match(it.name) || match(it.value) }.take(300).forEach {
+                    add(SearchHit(tr(R.string.so_search_dynamic), it.name, it.value))
+                }
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text(stringResource(R.string.so_search_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SearchScope.entries.forEach { item ->
+                FilterChip(
+                    selected = scope == item,
+                    onClick = { scope = item },
+                    label = {
+                        Text(
+                            when (item) {
+                                SearchScope.ALL -> stringResource(R.string.so_search_all)
+                                SearchScope.SECTIONS -> stringResource(R.string.so_search_sections)
+                                SearchScope.SYMBOLS -> stringResource(R.string.so_search_symbols)
+                                SearchScope.STRINGS -> stringResource(R.string.so_search_strings)
+                                SearchScope.DYNAMIC -> stringResource(R.string.so_search_dynamic)
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        if (query.isBlank()) {
+            Text(
+                stringResource(R.string.so_search_hint),
+                modifier = Modifier.padding(24.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (hits.isEmpty()) {
+            EmptyNote(R.string.so_no_results)
+        } else {
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(hits, key = { "${it.kind}:${it.title}:${it.detail}" }) { hit ->
+                    ListItem(
+                        overlineContent = { Text(hit.kind, style = MaterialTheme.typography.labelSmall) },
+                        content = { Text(hit.title, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = {
+                            Text(
+                                hit.detail,
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                     )
                 }
             }

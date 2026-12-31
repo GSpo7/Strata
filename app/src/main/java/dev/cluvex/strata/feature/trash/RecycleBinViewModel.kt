@@ -12,7 +12,7 @@ import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.sound.UiSounds
 import dev.cluvex.strata.core.trash.RecycleBin
 import dev.cluvex.strata.core.trash.TrashEntry
-import dev.cluvex.strata.feature.explorer.TaskState
+import dev.cluvex.strata.core.task.TaskState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

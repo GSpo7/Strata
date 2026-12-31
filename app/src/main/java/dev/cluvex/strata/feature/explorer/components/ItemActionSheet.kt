@@ -108,6 +108,7 @@ class ItemActions(
     val onRestore: () -> Unit = {},
     val onExportList: () -> Unit = {},
     val onBase64: () -> Unit = {},
+    val onFfmpeg: () -> Unit = {},
 )
 
 private class SheetEntry(val icon: ImageVector, @StringRes val label: Int, val onClick: () -> Unit)
@@ -136,6 +137,7 @@ fun ItemActionSheet(
         smaliFolder = smaliFolder,
         symlink = item.isSymlink,
         vault = Vault.isVault(item.path),
+        media = !item.isDirectory && local && (kind == FileKind.IMAGE || kind == FileKind.VIDEO || kind == FileKind.AUDIO),
     )
     val encrypted = item.name.endsWith(FileCipher.EXTENSION, ignoreCase = true)
     fun entry(a: SheetAction): SheetEntry = when (a) {
@@ -163,6 +165,7 @@ fun ItemActionSheet(
         SheetAction.PROPERTIES -> SheetEntry(a.icon, a.label, actions.onProperties)
         SheetAction.EXPORT -> SheetEntry(Icons.Rounded.Description, a.label, actions.onExportList)
         SheetAction.BASE64 -> SheetEntry(a.icon, a.label, actions.onBase64)
+        SheetAction.FFMPEG -> SheetEntry(a.icon, a.label, actions.onFfmpeg)
     }
 
     val primary = layout.zones[0].filter { it.available(context) }.map(::entry)

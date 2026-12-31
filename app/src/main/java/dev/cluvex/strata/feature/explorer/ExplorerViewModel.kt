@@ -39,7 +39,10 @@ import dev.cluvex.strata.core.bookmarks.Bookmark
 import dev.cluvex.strata.core.bookmarks.BookmarkRepository
 import dev.cluvex.strata.core.bookmarks.BookmarkTrees
 import dev.cluvex.strata.core.text.Base64Tool
+import dev.cluvex.strata.core.task.TaskBoard
 import dev.cluvex.strata.core.task.TaskNotifier
+import dev.cluvex.strata.core.task.TaskState
+import dev.cluvex.strata.core.task.taskState
 import dev.cluvex.strata.core.bookmarks.Bookmarks
 import dev.cluvex.strata.core.crypto.FileCipher
 import dev.cluvex.strata.core.crypto.IncorrectPasswordException
@@ -221,7 +224,7 @@ class ExplorerViewModel(
     private val renameInfo = AndroidRenameInfo(app)
 
     init {
-        TaskNotifier.cancelHandler = { id -> cancelTask(id) }
+        TaskNotifier.cancelHandler = { id -> if (!cancelTask(id)) TaskBoard.cancel(id) }
         viewModelScope.launch {
             var previousRoot: Boolean? = null
             settingsRepo.settings.collect { s ->
@@ -941,7 +944,7 @@ class ExplorerViewModel(
         if (RemoteUri.isRemote(sourceDir) || RemoteUri.isRemote(destination)) {
             runTask(title, {
                 RemoteTransfers.transfer(items, Place.of(destination), move, conflict, sessions, transferTemp())
-            }, sound = UiSound.LAND, cancellable = !move) { done ->
+            }, sound = UiSound.LAND) { done ->
                 clearSelection(fromPane)
                 refreshAllRevealing(destination, done.created)
             }
@@ -955,7 +958,7 @@ class ExplorerViewModel(
             } else {
                 FileOperations.copy(items, destination, conflict, from, to, keepTime)
             }
-        }, sound = UiSound.LAND, cancellable = !move) { done ->
+        }, sound = UiSound.LAND) { done ->
             clearSelection(fromPane)
             refreshAllRevealing(destination, done.created)
             if (move && done.created.isNotEmpty()) {
@@ -980,7 +983,7 @@ class ExplorerViewModel(
             val to = access(undo.backTo, write = true, viaRoot = viaRoot)
             val items = undo.moved.map { FileOperations.itemOf(from.file(it), from) }
             FileOperations.move(items, undo.backTo, Conflict.KEEP_BOTH, from, to)
-        }, sound = UiSound.LAND, cancellable = false) { done -> refreshAllRevealing(undo.backTo, done.created) }
+        }, sound = UiSound.LAND, cancellable = true) { done -> refreshAllRevealing(undo.backTo, done.created) }
     }
 
     fun consumeUndo(seq: Int) = _state.update { if (it.undo?.seq == seq) it.copy(undo = null) else it }
@@ -998,7 +1001,7 @@ class ExplorerViewModel(
         if (RemoteUri.isRemote(src.path) || RemoteUri.isRemote(dst.path)) {
             runTask(title, {
                 RemoteTransfers.transfer(items, Place.of(dst.path), move, conflict, sessions, transferTemp())
-            }, sound = UiSound.LAND, cancellable = !move) { done ->
+            }, sound = UiSound.LAND) { done ->
                 clearSelection(fromPane)
                 refreshAllRevealing(dst.path, done.created)
             }
@@ -1012,7 +1015,7 @@ class ExplorerViewModel(
             } else {
                 FileOperations.copy(items, dst.path, conflict, from, to, keepTime)
             }
-        }, sound = UiSound.LAND, cancellable = !move) { done ->
+        }, sound = UiSound.LAND) { done ->
             clearSelection(fromPane)
             refreshAllRevealing(dst.path, done.created)
         }
@@ -1655,6 +1658,7 @@ class ExplorerViewModel(
                     when (p) {
                         is OpProgress.Running -> {
                             val current = _state.value.tasks.firstOrNull { it.id == id } ?: return@collect
+                            if (current.cancelling) return@collect
                             val next = taskState(title, p, id, cancellable).copy(visible = current.visible, notified = current.notified)
                             updateTask(id) { next }
                             if (next.notified) showNotificationFor(next)
@@ -1687,9 +1691,11 @@ class ExplorerViewModel(
                 }
                 refreshAll()
             } finally {
+                val finishedTask = _state.value.tasks.firstOrNull { it.id == id }
                 removeTask(id)
                 TaskNotifier.clear(getApplication(), id)
                 taskJobs.remove(id)
+                if (finishedTask?.cancelling == true) postMessage(tr(R.string.explorer_task_cancelled))
                 onFinally()
             }
         }
@@ -1722,14 +1728,22 @@ class ExplorerViewModel(
         _state.value.tasks.filter { it.notified }.forEach { showNotificationFor(it) }
     }
 
-    fun cancelTask(id: Long) {
-        val task = _state.value.tasks.firstOrNull { it.id == id } ?: return
-        if (!task.cancellable) return
+    fun cancelTask(id: Long): Boolean {
+        val task = _state.value.tasks.firstOrNull { it.id == id } ?: return false
+        if (!task.cancellable || task.cancelling) return false
+        updateTask(id) {
+            it.copy(
+                title = tr(R.string.explorer_task_cancelling),
+                detail = "",
+                indeterminate = true,
+                cancellable = false,
+                cancelling = true,
+            )
+        }
+        val updated = _state.value.tasks.firstOrNull { it.id == id }
+        if (updated?.notified == true) showNotificationFor(updated)
         taskJobs[id]?.cancel()
-        taskJobs.remove(id)
-        removeTask(id)
-        TaskNotifier.clear(getApplication(), id)
-        postMessage(tr(R.string.explorer_task_cancelled))
+        return true
     }
 
     private suspend fun listRemote(uri: String): List<FileItem> = withContext(Dispatchers.IO) {

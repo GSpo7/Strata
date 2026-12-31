@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
@@ -74,7 +73,6 @@ public final class Dshz {
         public char[] password;     // may be null
         public boolean encryptNames = true;
         public long volumeSize;     // 0 = single volume
-        public boolean stream;      // stream-mode flag (no recovery possible)
         public int recoveryPct;     // recovery record percentage, 0 = none
         public int recoveryVols;    // recovery volume count, 0 = none
 
@@ -83,12 +81,6 @@ public final class Dshz {
 
     public static void create(File archive, Collection<File> inputs,
                               CreateOptions opts, ProgressListener listener) throws IOException {
-        if (opts.stream && opts.volumeSize > 0) {
-            throw new DshzException("stream mode does not support volumes");
-        }
-        if (opts.stream && opts.recoveryPct > 0) {
-            throw new DshzException("stream mode does not support recovery records");
-        }
         byte[] uuid = Crypto.random(16);
         VolWriter w = VolWriter.file(archive, opts.volumeSize, uuid);
         List<Path> vols;
@@ -101,32 +93,6 @@ public final class Dshz {
         if (opts.recoveryVols > 0 && !vols.isEmpty()) {
             Recovery.buildVolumes(vols, opts.recoveryVols, Ecc.DEFAULT_SYMBOL, uuid, listener);
         }
-    }
-
-    /** Stream-mode creation on a non-seekable output (pipe). */
-    public static void create(OutputStream out, Collection<File> inputs,
-                              CreateOptions opts, ProgressListener listener) throws IOException {
-        if (opts.volumeSize > 0) {
-            throw new DshzException("stream mode does not support volumes");
-        }
-        byte[] uuid = Crypto.random(16);
-        VolWriter w = VolWriter.stream(out, uuid);
-        CreateOptions copy = optsCopy(opts);
-        copy.stream = true;
-        writeCore(w, inputs, copy, listener);
-        w.close();
-    }
-
-    private static CreateOptions optsCopy(CreateOptions o) {
-        CreateOptions c = new CreateOptions();
-        c.method = o.method;
-        c.level = o.level;
-        c.blockExp = o.blockExp;
-        c.password = o.password;
-        c.encryptNames = o.encryptNames;
-        c.volumeSize = o.volumeSize;
-        c.stream = o.stream;
-        return c;
     }
 
     private static final class Rec {
@@ -158,9 +124,6 @@ public final class Dshz {
         int flags = 0;
         if (namesEnc) {
             flags |= Fmt.FLAG_NAMES_ENCRYPTED;
-        }
-        if (opts.stream) {
-            flags |= Fmt.FLAG_STREAM_MODE;
         }
         if (opts.recoveryPct > 0) {
             flags |= Fmt.FLAG_HAS_ECC;

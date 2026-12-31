@@ -21,7 +21,7 @@ import dev.cluvex.strata.core.apk.InstalledSigners
 import dev.cluvex.strata.core.dhizuku.DhizukuBridge
 import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.i18n.trPlural
-import dev.cluvex.strata.feature.explorer.TaskState
+import dev.cluvex.strata.core.task.TaskState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow

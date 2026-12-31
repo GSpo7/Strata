@@ -164,29 +164,15 @@ public final class Archive implements Closeable {
     private static Vol openVol(File f, Integer expectIndex) throws IOException {
         RandomAccessFile raf = new RandomAccessFile(f, "r");
         byte[] hb = new byte[Fmt.VOLUME_HEADER_SIZE];
-        try {
-            raf.readFully(hb);
-            Fmt.VolumeHeader h = Fmt.VolumeHeader.parse(hb, 0);
-            if (expectIndex != null && h.volIndex != expectIndex) {
-                throw DshzException.corrupt("volume index mismatch");
-            }
-            if (raf.length() < 64 + h.payloadLen) {
-                throw DshzException.corrupt("volume truncated");
-            }
-            return new Vol(f, raf, 64, h.payloadLen, h.uuid, true, h.payloadXxh3, h.volIndex);
-        } catch (DshzException e) {
-            // raw stream fallback (stream-mode output without volume header)
-            if (expectIndex == null && raf.length() >= Fmt.STREAM_HEADER_SIZE) {
-                raf.seek(0);
-                byte[] shb = new byte[Fmt.STREAM_HEADER_SIZE];
-                raf.readFully(shb);
-                if (Fmt.matches(shb, 0, Fmt.MAGIC_STREAM)) {
-                    byte[] uuid = Fmt.sub(shb, 24, 16);
-                    return new Vol(f, raf, 0, raf.length(), uuid, false, 0, 0);
-                }
-            }
-            throw e;
+        raf.readFully(hb);
+        Fmt.VolumeHeader h = Fmt.VolumeHeader.parse(hb, 0);
+        if (expectIndex != null && h.volIndex != expectIndex) {
+            throw DshzException.corrupt("volume index mismatch");
         }
+        if (raf.length() < Fmt.VOLUME_HEADER_SIZE + h.payloadLen) {
+            throw DshzException.corrupt("volume truncated");
+        }
+        return new Vol(f, raf, h.payloadLen, h.uuid, h.payloadXxh3, h.volIndex);
     }
 
     private static Fmt.Footer locateFooter(StreamReader r) throws IOException {
@@ -245,10 +231,6 @@ public final class Archive implements Closeable {
 
     public long blockSize() {
         return Fmt.blockSize(streamHeader.blockExp);
-    }
-
-    public boolean streamMode() {
-        return streamHeader.streamMode();
     }
 
     public int volumeCount() {
@@ -440,9 +422,6 @@ public final class Archive implements Closeable {
     public TestResult test(ProgressListener listener) throws IOException {
         TestResult res = new TestResult();
         for (Vol v : vols) {
-            if (!v.hashChecked) {
-                continue;
-            }
             long h = hashPayload(v);
             if (h != v.hashPayload) {
                 res.badVolumes.add(v.volIndex);
@@ -482,7 +461,7 @@ public final class Archive implements Closeable {
     }
 
     private static long hashPayload(Vol v) throws IOException {
-        v.raf.seek(v.payloadOff);
+        v.raf.seek(Fmt.VOLUME_HEADER_SIZE);
         byte[] buf = new byte[1 << 20];
         Xxh3State h = new Xxh3State();
         long left = v.payloadLen;

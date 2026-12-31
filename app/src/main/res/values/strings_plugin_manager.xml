@@ -58,4 +58,6 @@
     <string name="plugin_mgr_error_signer_changed">the signing key differs from the installed plugin</string>
     <string name="plugin_mgr_error_unsupported">this plugin needs a newer version of Strata</string>
     <string name="plugin_mgr_error_not_found">the plugin is not installed</string>
+    <string name="plugin_mgr_preview">Preview</string>
+    <string name="plugin_mgr_preview_play">Play</string>
 </resources>
