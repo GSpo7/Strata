@@ -4,6 +4,7 @@ package dev.cluvex.strata.feature.explorer
 
 import dev.cluvex.strata.core.model.Pane
 import dev.cluvex.strata.core.fs.RESTRICTED_ANDROID_DIR
+import dev.cluvex.strata.core.fs.isInRestrictedAndroidDir
 import dev.cluvex.strata.core.fs.isRestrictedAndroidDir
 import dev.cluvex.strata.core.i18n.separator
 import dev.cluvex.strata.R
@@ -115,6 +116,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class ExplorerViewModel(
     app: Application,
@@ -1487,16 +1489,37 @@ class ExplorerViewModel(
     fun locateIncoming(uri: Uri) = viewModelScope.launch {
         val app = getApplication<Application>()
         val pane = _state.value.active
-        val path = withContext(Dispatchers.IO) { IncomingFiles.locate(app, uri) }
+        if (shizukuEnabled && !ShizukuManager.isReady) {
+            withTimeoutOrNull(2_000) { ShizukuManager.state.first { it != ShizukuManager.Status.NOT_RUNNING } }
+        }
+        val privileged = if (rootEnabled || shizukuEnabled) privilegedAccess() else null
+        val path = withContext(Dispatchers.IO) {
+            IncomingFiles.locate(app, uri) { File(it).exists() || privileged?.file(it)?.exists() == true }
+        }
         val kind = if (path == null) PathKind.MISSING else kindOf(path)
         when {
             path != null && kind == PathKind.FILE -> showInFolder(pane, File(path).parent ?: "/", path)
             path != null && kind == PathKind.FOLDER -> showInFolder(pane, path)
             else -> {
                 val name = withContext(Dispatchers.IO) { IncomingPaths.safeName(IncomingFiles.displayName(app, uri)) }
-                _state.update { it.copy(incoming = IncomingCopy(uri.toString(), name, (it.incoming?.seq ?: 0) + 1)) }
+                val issue = when {
+                    path == null -> IncomingIssue.HIDDEN
+                    isInRestrictedAndroidDir(path) -> if (privileged != null) IncomingIssue.UNREACHABLE else IncomingIssue.PROTECTED
+                    rootEnabled && RootManager.access() != null -> IncomingIssue.UNREACHABLE
+                    else -> IncomingIssue.PRIVATE
+                }
+                _state.update { it.copy(incoming = IncomingCopy(uri.toString(), name, (it.incoming?.seq ?: 0) + 1, path, issue)) }
             }
         }
+    }
+
+    fun grantIncomingAccess(copy: IncomingCopy, shizuku: Boolean) = viewModelScope.launch {
+        consumeIncoming(copy.seq)
+        val granted = if (shizuku) ShizukuManager.ensurePermission() else RootManager.request()
+        if (!granted) return@launch postMessage(tr(R.string.explorer_incoming_denied))
+        if (shizuku) settingsRepo.setShizukuAccess(true) else settingsRepo.setRootAccess(true)
+        withTimeoutOrNull(2_000) { _state.first { if (shizuku) it.settings.shizukuAccess else it.settings.rootAccess } }
+        locateIncoming(Uri.parse(copy.uri))
     }
 
     fun consumeIncoming(seq: Int) = _state.update { if (it.incoming?.seq == seq) it.copy(incoming = null) else it }

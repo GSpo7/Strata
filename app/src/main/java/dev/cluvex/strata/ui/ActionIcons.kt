@@ -7,6 +7,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.CallMerge
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Outbox
@@ -75,6 +76,7 @@ val BrowseAction.icon: ImageVector
         BrowseAction.SORT -> Icons.Rounded.SortByAlpha
         BrowseAction.JUMP -> Icons.Rounded.Explore
         BrowseAction.HIDDEN_FILES -> Icons.Rounded.Visibility
+        BrowseAction.EXIT -> Icons.AutoMirrored.Rounded.ExitToApp
     }
 
 val SelectionAction.icon: ImageVector

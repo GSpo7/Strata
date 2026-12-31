@@ -268,9 +268,16 @@
     <string name="explorer_drop_on_folder">Drop on a folder</string>
     <string name="explorer_up_one_folder">Up one folder</string>
     <string name="explorer_drop_into">Into %1$s</string>
-    <string name="explorer_incoming_hidden">Strata can\'t see where %1$s is stored</string>
+    <string name="explorer_incoming_hidden">Strata doesn\'t have access to where %1$s is stored</string>
     <string name="explorer_incoming_save">Save to Download</string>
     <string name="explorer_incoming_unreadable">The other app didn\'t let Strata read this file</string>
+    <string name="explorer_incoming_issue_hidden">The app that shared this file didn\'t reveal where it\'s stored. You can still save a copy.</string>
+    <string name="explorer_incoming_issue_protected">This file is in a folder Android protects. Strata needs root or Shizuku to open it.</string>
+    <string name="explorer_incoming_issue_private">This file is in another app\'s private storage. Only root can open it.</string>
+    <string name="explorer_incoming_issue_unreachable">Strata has root or Shizuku access but still couldn\'t find this file. It may have been moved or deleted.</string>
+    <string name="explorer_incoming_grant_root">Grant root</string>
+    <string name="explorer_incoming_use_shizuku">Use Shizuku</string>
+    <string name="explorer_incoming_denied">Access wasn\'t granted. Make sure root or Shizuku is available.</string>
     <string name="explorer_merge_split_failed">Merging split parts failed: %1$s</string>
     <string name="explorer_regex_suffix">(regex)</string>
     <string name="explorer_restricted_dir_title">No permission</string>

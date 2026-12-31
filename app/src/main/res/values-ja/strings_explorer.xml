@@ -255,9 +255,16 @@
     <string name="explorer_drop_on_folder">フォルダーにドロップ</string>
     <string name="explorer_up_one_folder">1 つ上のフォルダーへ</string>
     <string name="explorer_drop_into">%1$s の中へ</string>
-    <string name="explorer_incoming_hidden">Strata は %1$s の保存場所を確認できません</string>
+    <string name="explorer_incoming_hidden">Strata は %1$s の保存場所にアクセスできません</string>
     <string name="explorer_incoming_save">ダウンロードに保存</string>
     <string name="explorer_incoming_unreadable">他のアプリが Strata にこのファイルの読み取りを許可しませんでした</string>
+    <string name="explorer_incoming_issue_hidden">このファイルを共有したアプリが保存場所を公開していません。コピーを保存することはできます。</string>
+    <string name="explorer_incoming_issue_protected">このファイルは Android が保護しているフォルダーにあります。開くには root または Shizuku が必要です。</string>
+    <string name="explorer_incoming_issue_private">このファイルは別のアプリの非公開ストレージにあります。開けるのは root のみです。</string>
+    <string name="explorer_incoming_issue_unreachable">Strata には root または Shizuku のアクセス権がありますが、このファイルが見つかりません。移動または削除された可能性があります。</string>
+    <string name="explorer_incoming_grant_root">root を許可</string>
+    <string name="explorer_incoming_use_shizuku">Shizuku を使用</string>
+    <string name="explorer_incoming_denied">アクセスが許可されませんでした。root または Shizuku が使えるか確認してください。</string>
     <string name="explorer_merge_split_failed">分割パーツの結合に失敗しました: %1$s</string>
     <string name="explorer_regex_suffix">(正規表現)</string>
     <string name="explorer_restricted_dir_title">権限がありません</string>

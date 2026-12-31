@@ -101,7 +101,15 @@ enum class RenameConflict { SWAP, DELETE, BACKUP }
 
 data class MoveUndo(val message: String, val moved: List<String>, val backTo: String, val seq: Int)
 
-data class IncomingCopy(val uri: String, val name: String, val seq: Int)
+enum class IncomingIssue { HIDDEN, PROTECTED, PRIVATE, UNREACHABLE }
+
+data class IncomingCopy(
+    val uri: String,
+    val name: String,
+    val seq: Int,
+    val path: String? = null,
+    val issue: IncomingIssue = IncomingIssue.HIDDEN,
+)
 
 data class TreeProviderPrompt(val label: String, val packageName: String, val launchable: Boolean)
 

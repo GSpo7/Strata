@@ -11,7 +11,7 @@ import java.io.File
 object IncomingFiles {
     private const val DATA_COLUMN = "_data"
 
-    fun locate(context: Context, uri: Uri): String? {
+    fun locate(context: Context, uri: Uri, exists: (String) -> Boolean = { File(it).exists() }): String? {
         val sources: List<() -> String?> = when (uri.scheme) {
             "file" -> listOf { uri.path }
             "content" -> listOf(
@@ -25,8 +25,7 @@ object IncomingFiles {
         var hidden: String? = null
         for (source in sources) {
             val path = runCatching(source).getOrNull()?.let(IncomingPaths::normalize) ?: continue
-            val file = File(path)
-            if (file.exists()) return canonical(file)
+            if (exists(path)) return canonical(File(path))
             if (hidden == null) hidden = path
         }
         return hidden
@@ -68,6 +67,10 @@ object IncomingFiles {
         for (i in segments.indices) {
             val segment = segments[i]
             if (segment.startsWith("/")) IncomingPaths.normalize(segment)?.let { return it }
+            if (segment == "Android") {
+                val primary = Environment.getExternalStorageDirectory().absolutePath
+                return IncomingPaths.normalize(primary + "/" + segments.subList(i, segments.size).joinToString("/"))
+            }
             if (segment in ROOT_SEGMENTS) {
                 return IncomingPaths.normalize("/" + segments.subList(i, segments.size).joinToString("/"))
             }

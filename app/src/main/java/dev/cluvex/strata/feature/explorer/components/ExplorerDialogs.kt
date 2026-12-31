@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -54,6 +55,8 @@ import dev.cluvex.strata.R
 import dev.cluvex.strata.core.model.SortBy
 import dev.cluvex.strata.core.model.SortOrder
 import dev.cluvex.strata.core.model.SortScope
+import dev.cluvex.strata.feature.explorer.IncomingCopy
+import dev.cluvex.strata.feature.explorer.IncomingIssue
 import dev.cluvex.strata.ui.expressive.Art
 import dev.cluvex.strata.ui.expressive.ArtTone
 import dev.cluvex.strata.ui.expressive.ExpressiveDialog
@@ -205,6 +208,56 @@ fun DeleteDialog(
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
+    )
+}
+
+@Composable
+fun IncomingAccessDialog(
+    copy: IncomingCopy,
+    onGrantRoot: () -> Unit,
+    onUseShizuku: () -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.explorer_incoming_hidden, copy.name)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(
+                        when (copy.issue) {
+                            IncomingIssue.HIDDEN -> R.string.explorer_incoming_issue_hidden
+                            IncomingIssue.PROTECTED -> R.string.explorer_incoming_issue_protected
+                            IncomingIssue.PRIVATE -> R.string.explorer_incoming_issue_private
+                            IncomingIssue.UNREACHABLE -> R.string.explorer_incoming_issue_unreachable
+                        },
+                    ),
+                )
+                SelectionContainer {
+                    Text(
+                        copy.path ?: copy.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 12.dp).testTag("incoming-path"),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Row {
+                when (copy.issue) {
+                    IncomingIssue.HIDDEN -> TextButton(onClick = onSave) { Text(stringResource(R.string.explorer_incoming_save)) }
+                    IncomingIssue.PROTECTED -> {
+                        TextButton(onClick = onUseShizuku) { Text(stringResource(R.string.explorer_incoming_use_shizuku)) }
+                        TextButton(onClick = onGrantRoot) { Text(stringResource(R.string.explorer_incoming_grant_root)) }
+                    }
+                    IncomingIssue.PRIVATE -> TextButton(onClick = onGrantRoot) { Text(stringResource(R.string.explorer_incoming_grant_root)) }
+                    IncomingIssue.UNREACHABLE -> Unit
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) } },
     )
 }
 
