@@ -1,6 +1,5 @@
 package org.jchmlib;
 
-import java.io.UnsupportedEncodingException;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 
@@ -119,14 +118,7 @@ class TagReader {
 
         skipWhitespace();
 
-        String tag;
-        try {
-            tag = new String(buf, 0, pos, encoding);
-        } catch (UnsupportedEncodingException e) {
-            // System.err.println("Encoding " + encoding + " unsupported");
-            tag = new String(buf, 0, pos);
-        }
-        return tag;
+        return ByteBufferHelper.bytesToString(buf, 0, pos, encoding);
     }
 
     private int peek() {

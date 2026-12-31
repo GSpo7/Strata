@@ -95,6 +95,7 @@ object ArchiveReader {
         if (DshzArchive.isDshz(n)) return true
         ArchiveVolumes.baseName(name)?.let { if (DshzArchive.isDshz(it)) return true }
         if (GshzArchive.isGshz(n)) return true
+        if (ChmArchive.isChm(n)) return true
         if (isZip(n) || n.endsWith(".7z") || RarArchive.isRar(n) || tarballSuffixes.any { n.endsWith(it) } || singleSuffixes.any { n.endsWith(it) }) return true
         return false
     }
@@ -109,6 +110,9 @@ object ArchiveReader {
         }
         if (GshzArchive.isGshz(name)) {
             return GshzArchive.list(file, access)
+        }
+        if (ChmArchive.isChm(name)) {
+            return ChmArchive.list(file, access)
         }
 
         if (ArchiveVolumes.isVolume(file.name)) {

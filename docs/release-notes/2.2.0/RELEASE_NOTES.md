@@ -11,7 +11,7 @@ Strata is a free, open-source Android file manager for power users: multi-pane b
 ## New features
 
 - FFmpeg tools for media long-press menus and the selection toolbar: conversion, compression, trimming, audio extraction, mute, GIF, frame extraction, speed, rotate/flip, volume, concatenation, media info and custom arguments; hidden by default and configurable from the toolbar settings.
-- CHM reader with a table of contents and a dedicated CHM icon.
+- CHM reader with a table of contents, a dedicated CHM icon, and page/title encoding detection (UTF-8, GBK and other charsets); CHM files also appear in the long-press "View content"/"Extract" actions and can be browsed in the archive viewer.
 - Plugin packages can bundle an icon, preview images and preview videos; `.strp` files show the bundled icon in file lists.
 - File API authorization appears as an overlay card above other apps and returns to the calling app; API app permissions gain a name/package search box, plus a vendor-only "background pop-up" permission entry on ROMs that need it.
 - GSHZ (`.gshz`) compression, browsing and extraction; synced DSHZ library updates and removed the retired `.tar.dshz` support.
@@ -49,7 +49,7 @@ Strata 是一款免费、开源的 Android 文件管理器，面向高级用户�
 ## 新功能
 
 - 媒体文件长按菜单与选择工具栏新增 FFmpeg 工具：格式转换、压缩、裁剪、提取音频、静音、GIF、抽帧、变速、旋转/翻转、音量、拼接、媒体信息与自定义命令；默认收纳在隐藏区，可在工具栏设置中移出。
-- CHM 电子书阅读器：解析目录，在应用内阅读 CHM 页面，并为 CHM 文件提供独立图标。
+- CHM 阅读器：支持目录和专用图标，并按页面/标题内容识别编码（UTF-8、GBK 等）；CHM 文件也可从长按菜单的“查看内容”“解压”以及压缩预览器中浏览和解压。
 - 插件包支持内置图标以及预览图、预览视频；文件列表会显示插件内置图标。
 - 文件 API 授权可在其它应用上方弹出确认卡片，回答后自动回到调用应用；API 应用权限页支持按应用名或包名搜索，并只在需要的国产 ROM 上显示“后台弹出界面”权限入口。
 - 新增 GSHZ（.gshz）压缩与浏览/解压支持；同步 DSHZ 库更新并移除已取消的 .tar.dshz 支持。
@@ -87,7 +87,7 @@ Strata — бесплатный файловый менеджер с откры�
 ## Новое
 
 - Инструменты FFmpeg в меню длительного нажатия для медиафайлов и панели выбора: конвертация, сжатие, обрезка, извлечение звука, отключение звука, GIF, кадры, скорость, поворот/отражение, громкость, склейка, сведения о медиа и свои аргументы; по умолчанию скрыты в настройках панели.
-- Читалка CHM с оглавлением и отдельной иконкой CHM.
+- Читалка CHM с оглавлением, отдельной иконкой и определением кодировки страниц/заголовков (UTF-8, GBK и другие); файлы CHM также доступны в действиях долгого нажатия «Просмотр содержимого»/«Извлечь» и в просмотрщике архивов.
 - Плагины могут содержать значок, превью-изображения и видео; в списке файлов показывается значок `.strp`.
 - Окно авторизации API показывается поверх других приложений и возвращает в вызывающее приложение; поиск приложений по имени и пакету и пункт «фоновое всплывающее окно» только на нужных прошивках.
 - Поддержка GSHZ (`.gshz`): сжатие, просмотр и распаковка; синхронизирована библиотека DSHZ, удалена устаревшая поддержка `.tar.dshz`.
@@ -125,7 +125,7 @@ Strata یک مدیر فایل رایگان و متن‌باز برای اندر�
 ## ویژگی‌های جدید
 
 - ابزارهای FFmpeg در منوی نگه‌داشتن فایل‌های رسانه و نوار انتخاب: تبدیل قالب، فشرده‌سازی، برش، استخراج صدا، بی‌صدا کردن، GIF، استخراج فریم، سرعت، چرخش/آینه، صدا، ادغام، اطلاعات رسانه و آرگومان‌های سفارشی؛ به‌طور پیش‌فرض پنهان است.
-- خوانندهٔ CHM با فهرست مطالب و نماد اختصاصی.
+- خوانندهٔ CHM با فهرست مطالب، نماد اختصاصی و تشخیص کدگذاری صفحه/عنوان (UTF-8، GBK و غیره)؛ فایل‌های CHM در گزینه‌های فشار طولانی «مشاهدهٔ محتوا»/«استخراج» و در نمایشگر آرشیو نیز قابل مرور و استخراج هستند.
 - بستهٔ افزونه می‌تواند نماد، تصاویر و ویدیوی پیش‌نمایش داشته باشد؛ فایل‌های `.strp` نماد داخلی را نشان می‌دهند.
 - پنجرهٔ مجوز API روی برنامه‌های دیگر نمایش داده می‌شود و به برنامهٔ فراخوان برمی‌گردد؛ جستجوی برنامه‌ها و گزینهٔ «پنجرهٔ بازشوی پس‌زمینه» فقط در ROMهای نیازمند.
 - پشتیبانی GSHZ (`.gshz`) برای ساخت، مرور و استخراج؛ همگام‌سازی کتابخانهٔ DSHZ و حذف پشتیبانی منسوخ `.tar.dshz`.
@@ -163,7 +163,7 @@ Strata は無料のオープンソース Android ファイルマネージャー�
 ## 新機能
 
 - メディアファイルの長押しメニューと選択ツールバーに FFmpeg ツールを追加：形式変換、圧縮、トリム、音声抽出、ミュート、GIF、フレーム抽出、速度、回転/反転、音量、連結、メディア情報、カスタム引数。既定では非表示でツールバー設定から表示できます。
-- 目次付きの CHM リーダーと専用アイコン。
+- 目次と専用アイコンを備えた CHM リーダー。ページやタイトルの文字コード（UTF-8、GBK など）を判定します。CHM ファイルは長押しの「内容を表示」「展開」とアーカイブビューアからも閲覧・展開できます。
 - プラグインパッケージにアイコン、プレビュー画像、プレビュー動画を内蔵可能。ファイル一覧の `.strp` は内蔵アイコンを表示します。
 - API の認可ダイアログが他アプリの上に表示され、応答後に呼び出し元へ戻ります。アプリ名・パッケージ検索と、必要な ROM にのみ表示される「バックグラウンドポップアップ」権限を追加。
 - GSHZ（`.gshz`）の圧縮・閲覧・展開に対応。DSHZ ライブラリを同期し、廃止された `.tar.dshz` 対応を削除。
@@ -191,4 +191,3 @@ Strata は無料のオープンソース Android ファイルマネージャー�
 - arm64-v8a、armeabi-v7a、x86_64。FFmpeg ツールは arm64-v8a と x86_64 のみ対応。
 
 ---
-

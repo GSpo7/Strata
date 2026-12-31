@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.util.logging.Logger;
 
 /**
@@ -102,17 +105,52 @@ class ByteBufferHelper {
         return bytesToString(bytes, 0, bytes.length, encoding);
     }
 
-    private static String bytesToString(byte[] bytes, int offset,
+    static String bytesToString(byte[] bytes, int offset,
             int length, String encoding) {
+        if (length <= 0) {
+            return "";
+        }
+        String name = encoding == null ? "" : encoding.trim();
+        if (!name.equalsIgnoreCase("UTF-8") && !name.equalsIgnoreCase("UTF8")
+                && isUtf8(bytes, offset, length)) {
+            return new String(bytes, offset, length, StandardCharsets.UTF_8);
+        }
         String result;
         try {
-            result = new String(bytes, offset, length, encoding);
+            result = new String(bytes, offset, length, name.isEmpty() ? "UTF-8" : name);
         } catch (UnsupportedEncodingException ignored) {
             result = new String(bytes, offset, length);
-            LOG.info("String not in encoding " + encoding + ": " + ignored);
+            LOG.info("String not in encoding " + name + ": " + ignored);
             LOG.info("String in default encoding:" + result);
         }
         return result;
     }
-}
 
+    /**
+     * CHM files often carry an LCID (for example Chinese GBK) while their
+     * metadata and HTML are actually stored as UTF-8. Treat a byte run as
+     * UTF-8 only when it decodes strictly and contains a non-ASCII character;
+     * plain ASCII works with either encoding.
+     */
+    private static boolean isUtf8(byte[] bytes, int offset, int length) {
+        boolean nonAscii = false;
+        for (int i = offset; i < offset + length; i++) {
+            if ((bytes[i] & 0x80) != 0) {
+                nonAscii = true;
+                break;
+            }
+        }
+        if (!nonAscii) {
+            return false;
+        }
+        try {
+            StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes, offset, length));
+            return true;
+        } catch (CharacterCodingException e) {
+            return false;
+        }
+    }
+}

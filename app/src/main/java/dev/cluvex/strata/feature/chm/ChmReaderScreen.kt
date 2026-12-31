@@ -229,13 +229,14 @@ fun ChmReaderScreen(
                                                         emptyMap(),
                                                         ByteArrayInputStream(ByteArray(0)),
                                                     )
-                                                val mime = mimeOf(uri.path.orEmpty())
+                                                val path = uri.path.orEmpty()
+                                                val mime = mimeOf(path)
                                                 val encoding = if (
                                                     mime.startsWith("text/") ||
                                                     mime.contains("javascript") ||
                                                     mime.contains("json") ||
                                                     mime.contains("xml")
-                                                ) vm.encoding() else null
+                                                ) vm.charsetFor(path, bytes) else null
                                                 return WebResourceResponse(
                                                     mime,
                                                     encoding,

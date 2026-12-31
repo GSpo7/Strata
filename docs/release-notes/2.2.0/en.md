@@ -5,7 +5,7 @@ Strata is a free, open-source Android file manager for power users: multi-pane b
 ## New features
 
 - FFmpeg tools for media long-press menus and the selection toolbar: conversion, compression, trimming, audio extraction, mute, GIF, frame extraction, speed, rotate/flip, volume, concatenation, media info and custom arguments; hidden by default and configurable from the toolbar settings.
-- CHM reader with a table of contents and a dedicated CHM icon.
+- CHM reader with a table of contents, a dedicated CHM icon, and page/title encoding detection (UTF-8, GBK and other charsets); CHM files also appear in the long-press "View content"/"Extract" actions and can be browsed in the archive viewer.
 - Plugin packages can bundle an icon, preview images and preview videos; `.strp` files show the bundled icon in file lists.
 - File API authorization appears as an overlay card above other apps and returns to the calling app; API app permissions gain a name/package search box, plus a vendor-only "background pop-up" permission entry on ROMs that need it.
 - GSHZ (`.gshz`) compression, browsing and extraction; synced DSHZ library updates and removed the retired `.tar.dshz` support.

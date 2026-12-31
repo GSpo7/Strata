@@ -48,6 +48,7 @@ class StrataApp : Application(), SingletonImageLoader.Factory {
         dev.cluvex.strata.core.text.mtsx.MtsxCatalog.init(this)
         dev.cluvex.strata.core.archive.DshzArchive.stagingRoot = cacheDir
         dev.cluvex.strata.core.archive.GshzArchive.stagingRoot = cacheDir
+        dev.cluvex.strata.core.archive.ChmArchive.stagingRoot = cacheDir
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
             dev.cluvex.strata.core.text.mtsx.MtsxCatalog.warm()
         }

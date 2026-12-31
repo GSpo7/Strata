@@ -54,7 +54,7 @@ class EncodingHelper {
             new EncodingTable("Chinese", "China", 0x0804, 936, 134, "GBK"),
             new EncodingTable("Chinese", "Hong Kong SAR", 0x0C04, 950, 136, "Big5"),
             new EncodingTable("Chinese", "Macau SAR", 0x1404, 950, 136, "Big5"),
-            new EncodingTable("Chinese", "Singapore", 0x1004, 936, 134, "GB2313"),
+            new EncodingTable("Chinese", "Singapore", 0x1004, 936, 134, "GBK"),
             new EncodingTable("Chinese", "Taiwan", 0x0404, 950, 136, "Big5"), // traditional
             new EncodingTable("Croatian", "", 0x041A, 1250, 238, "CP1250"),
             new EncodingTable("Czech", "", 0x0405, 1250, 238, "CP1250"),
@@ -162,4 +162,3 @@ class EncodingHelper {
     }
 
 }
-

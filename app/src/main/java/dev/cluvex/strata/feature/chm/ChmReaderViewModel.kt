@@ -18,6 +18,12 @@ import kotlinx.coroutines.withContext
 import org.jchmlib.ChmFile
 import org.jchmlib.ChmTopicsTree
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
+import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 data class ChmTopic(val title: String, val path: String, val depth: Int)
 
@@ -120,7 +126,87 @@ class ChmReaderViewModel(app: Application) : AndroidViewModel(app) {
         bytes
     }
 
-    fun encoding(): String = synchronized(lock) { book?.encoding?.takeIf { it.isNotBlank() } ?: "UTF-8" }
+    /**
+     * CHM pages can be encoded differently from the archive's LCID (many
+     * generators store UTF-8 while declaring a Chinese LCID). Prefer a BOM,
+     * an explicit meta/XML/CSS charset, then strict UTF-8, and only then the
+     * CHM fallback encoding.
+     */
+    fun charsetFor(path: String, bytes: ByteArray): String {
+        bomCharset(bytes)?.let { return it }
+        val ext = path.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val declared = when (ext) {
+            "html", "htm", "xhtml" -> htmlCharset(bytes)
+            "css" -> cssCharset(bytes)
+            "xml", "svg" -> xmlCharset(bytes)
+            else -> null
+        }
+        normalizeCharset(declared)?.let { return it }
+        if (isUtf8(bytes)) return "UTF-8"
+        return normalizeCharset(fallbackEncoding()) ?: "UTF-8"
+    }
+
+    private fun fallbackEncoding(): String = synchronized(lock) { book?.encoding?.takeIf { it.isNotBlank() } ?: "UTF-8" }
+
+    private fun bomCharset(bytes: ByteArray): String? = when {
+        bytes.size >= 3 && (bytes[0].toInt() and 0xFF) == 0xEF &&
+            (bytes[1].toInt() and 0xFF) == 0xBB && (bytes[2].toInt() and 0xFF) == 0xBF -> "UTF-8"
+        bytes.size >= 2 && (bytes[0].toInt() and 0xFF) == 0xFF && (bytes[1].toInt() and 0xFF) == 0xFE -> "UTF-16LE"
+        bytes.size >= 2 && (bytes[0].toInt() and 0xFF) == 0xFE && (bytes[1].toInt() and 0xFF) == 0xFF -> "UTF-16BE"
+        else -> null
+    }
+
+    private fun headText(bytes: ByteArray): String =
+        String(bytes, 0, minOf(bytes.size, 8192), StandardCharsets.ISO_8859_1)
+
+    private fun htmlCharset(bytes: ByteArray): String? {
+        val head = headText(bytes)
+        return HTML_CHARSET.find(head)?.groupValues?.getOrNull(1)
+            ?: xmlCharset(bytes)
+    }
+
+    private fun xmlCharset(bytes: ByteArray): String? =
+        XML_ENCODING.find(headText(bytes))?.groupValues?.getOrNull(1)
+
+    private fun cssCharset(bytes: ByteArray): String? =
+        CSS_CHARSET.find(headText(bytes))?.groupValues?.getOrNull(1)
+
+    private fun normalizeCharset(raw: String?): String? {
+        val label = raw?.trim()?.trim('"', '\'')?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
+        val mapped = when (label) {
+            "utf8", "utf-8" -> "UTF-8"
+            "gb2312", "gbk", "x-gbk", "gb_2312-80", "csgb2312", "gb2313" -> "GBK"
+            "gb18030" -> "GB18030"
+            "big5", "big5-hkscs", "x-x-big5" -> "Big5"
+            "shift_jis", "shift-jis", "sjis", "x-sjis", "ms_kanji", "windows-31j" -> "Shift_JIS"
+            "euc-kr", "euckr", "ks_c_5601-1987" -> "EUC-KR"
+            "iso-8859-1", "latin1", "latin-1" -> "ISO-8859-1"
+            "windows-1252", "cp1252" -> "windows-1252"
+            else -> label
+        }
+        return runCatching { Charset.forName(mapped).name() }.getOrNull()
+            ?: if (mapped == "windows-1252") "ISO-8859-1" else null
+    }
+
+    private fun isUtf8(bytes: ByteArray): Boolean {
+        var nonAscii = false
+        for (b in bytes) {
+            if ((b.toInt() and 0x80) != 0) {
+                nonAscii = true
+                break
+            }
+        }
+        if (!nonAscii) return false
+        return try {
+            StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+            true
+        } catch (e: CharacterCodingException) {
+            false
+        }
+    }
 
     private fun closeBook() {
         synchronized(lock) {
@@ -134,5 +220,11 @@ class ChmReaderViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         closeBook()
         super.onCleared()
+    }
+
+    private companion object {
+        val HTML_CHARSET = Regex("""<meta[^>]*charset\s*=\s*["']?\s*([A-Za-z0-9._-]+)""", RegexOption.IGNORE_CASE)
+        val XML_ENCODING = Regex("""<\?xml[^>]*encoding\s*=\s*["']([A-Za-z0-9._-]+)["']""", RegexOption.IGNORE_CASE)
+        val CSS_CHARSET = Regex("""@charset\s+["']([A-Za-z0-9._-]+)["']""", RegexOption.IGNORE_CASE)
     }
 }
