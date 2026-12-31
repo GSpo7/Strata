@@ -190,11 +190,11 @@ data class ExplorerUiState(
     fun isVisible(p: Pane): Boolean = p in visiblePanes
 }
 
-fun visibleItems(pane: PaneState, settings: StrataSettings, query: String): List<FileItem> =
+fun visibleItems(pane: PaneState, settings: StrataSettings, query: String, paneId: Pane? = null): List<FileItem> =
     pane.items.asSequence()
         .filter { settings.showHidden || !it.isHidden }
         .filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
-        .sortedWith(settings.sortFor(pane.path).comparator())
+        .sortedWith(settings.sortFor(pane.path, paneId).comparator())
         .toList()
 
 fun directionOf(from: String, to: String): NavDirection = when {

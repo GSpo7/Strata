@@ -106,6 +106,7 @@ import dev.cluvex.strata.core.i18n.tr
 import dev.cluvex.strata.core.fs.Mounts
 import dev.cluvex.strata.core.data.sortFor
 import dev.cluvex.strata.core.model.FolderSorts
+import dev.cluvex.strata.core.model.SortScope
 import dev.cluvex.strata.core.archive.ArchiveFormat
 import dev.cluvex.strata.core.fs.Conflict
 import dev.cluvex.strata.core.fs.FileBackup
@@ -372,7 +373,7 @@ fun ExplorerScreen(
         }
     }
 
-    fun visibleOfActive() = visibleItems(ui.activePane, ui.settings, ui.query).map { it.path }
+    fun visibleOfActive() = visibleItems(ui.activePane, ui.settings, ui.query, ui.active).map { it.path }
 
     val selection = ui.activePane.items.filter { it.path in ui.activePane.selected }
     val single = selection.singleOrNull()
@@ -381,7 +382,7 @@ fun ExplorerScreen(
     }
     val jarFile = single != null && !single.isDirectory && single.extension.equals("jar", ignoreCase = true)
 
-    fun selectionInOrder() = visibleItems(ui.activePane, ui.settings, ui.query).filter { it.path in ui.activePane.selected }
+    fun selectionInOrder() = visibleItems(ui.activePane, ui.settings, ui.query, ui.active).filter { it.path in ui.activePane.selected }
 
     fun archiveName(items: List<FileItem>, folder: String): String =
         items.singleOrNull()?.let { ArchiveFormat.ZIP.defaultName(it).removeSuffix(ArchiveFormat.ZIP.extension) }
@@ -431,7 +432,7 @@ fun ExplorerScreen(
                             Icon(Icons.Rounded.Menu, contentDescription = stringResource(R.string.explorer_menu))
                         }
                     },
-                    title = { ExplorerTitle(ui.activePane, visibleItems(ui.activePane, ui.settings, ui.query)) },
+                    title = { ExplorerTitle(ui.activePane, visibleItems(ui.activePane, ui.settings, ui.query, ui.active)) },
                     actions = {
                         IconButton(onClick = { vm.setSearchActive(true) }) { Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.explorer_filter)) }
                         IconButton(onClick = {
@@ -617,7 +618,7 @@ fun ExplorerScreen(
             val panes = ui.visiblePanes
             for ((column, pane) in panes.withIndex()) {
                 val state = ui.pane(pane)
-                val visible = remember(state.items, ui.settings, ui.query) { visibleItems(state, ui.settings, ui.query) }
+                val visible = remember(state.items, ui.settings, ui.query, pane) { visibleItems(state, ui.settings, ui.query, pane) }
                 PaneLayer(
                     column = column,
                     last = column == panes.lastIndex,
@@ -846,23 +847,40 @@ fun ExplorerScreen(
         )
         Dialog.Sort -> {
             val folder = ui.activePane.path
-            var own by remember(folder) { mutableStateOf(ui.settings.folderSorts.containsKey(FolderSorts.key(folder))) }
-            var order by remember(folder) { mutableStateOf(ui.settings.sortFor(folder)) }
+            val pane = ui.active
+            var scope by remember(folder, pane) {
+                mutableStateOf(
+                    when {
+                        ui.settings.folderSorts.containsKey(FolderSorts.key(folder)) -> SortScope.FOLDER
+                        ui.settings.paneSorts.containsKey(pane.name) -> SortScope.PANE
+                        else -> SortScope.ALL
+                    },
+                )
+            }
+            var order by remember(folder, pane) { mutableStateOf(ui.settings.sortFor(folder, pane)) }
             SortSheet(
                 current = order,
                 showHidden = ui.settings.showHidden,
                 onChange = { o ->
                     order = o
-                    if (own) vm.setFolderSort(folder, o) else vm.setSort(o)
+                    when (scope) {
+                        SortScope.FOLDER -> vm.setFolderSort(folder, o)
+                        SortScope.PANE -> vm.setPaneSort(pane, o)
+                        SortScope.ALL -> vm.setSort(o)
+                    }
                 },
                 onToggleHidden = vm::setShowHidden,
                 onDismiss = { dialog = Dialog.None },
-                thisFolderOnly = own,
+                scope = scope,
+                showPaneScope = ui.visiblePanes.size > 1 || scope == SortScope.PANE,
                 folderName = ui.displayPath(folder).substringAfterLast('/').ifBlank { ui.displayPath(folder) },
-                onThisFolderOnly = { on ->
-                    own = on
-                    vm.setFolderSort(folder, if (on) order else null)
-                    if (!on) order = ui.settings.sortOrder
+                onScope = { s ->
+                    when (s) {
+                        SortScope.FOLDER -> vm.setFolderSort(folder, order)
+                        SortScope.PANE -> { vm.setFolderSort(folder, null); vm.setPaneSort(pane, order) }
+                        SortScope.ALL -> { vm.setFolderSort(folder, null); vm.setPaneSort(pane, null); order = ui.settings.sortOrder }
+                    }
+                    scope = s
                 },
             )
         }

@@ -575,6 +575,7 @@ class ExplorerViewModel(
     fun setSort(order: SortOrder) = viewModelScope.launch { settingsRepo.setSortOrder(order) }
 
     fun setFolderSort(path: String, order: SortOrder?) = viewModelScope.launch { settingsRepo.setFolderSort(path, order) }
+    fun setPaneSort(pane: Pane, order: SortOrder?) = viewModelScope.launch { settingsRepo.setPaneSort(pane, order) }
     fun setShowHidden(value: Boolean) = viewModelScope.launch { settingsRepo.setShowHidden(value) }
 
     fun setSearchActive(active: Boolean) = _state.update {

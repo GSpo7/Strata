@@ -144,8 +144,12 @@
     <string name="explorer_folders_first">اول پوشه‌ها</string>
     <string name="explorer_only_this_folder">فقط این پوشه</string>
     <string name="explorer_only_this_folder_named">فقط این پوشه (\u2068%1$s\u2069)</string>
-    <string name="explorer_sort_own_on">این پوشه ترتیب خودش را نگه می‌دارد؛ پوشه‌های دیگر از ترتیب پیش‌فرض پیروی می‌کنند.</string>
-    <string name="explorer_sort_own_off">تغییرات روی همه پوشه‌ها اعمال می‌شود. این گزینه را روشن کنید تا این پوشه ترتیب جداگانه‌ای داشته باشد.</string>
+    <string name="explorer_sort_apply_to">اعمال ترتیب روی</string>
+    <string name="explorer_sort_scope_all">همه پوشه‌ها</string>
+    <string name="explorer_sort_scope_all_summary">همه قاب‌ها این ترتیب را به اشتراک می‌گذارند</string>
+    <string name="explorer_sort_scope_pane">این قاب</string>
+    <string name="explorer_sort_scope_pane_summary">هر پوشه‌ای که در این قاب باز می‌کنید</string>
+    <string name="explorer_sort_scope_folder_summary">فقط اینجا؛ بر ترتیب قاب و ترتیب مشترک اولویت دارد</string>
     <string name="explorer_hide_password">پنهان کردن رمز عبور</string>
     <string name="explorer_show_password">نمایش رمز عبور</string>
     <string name="explorer_create_archive">ساخت آرشیو</string>
