@@ -18,6 +18,7 @@
     <string name="model_browse_sort">並べ替え</string>
     <string name="model_browse_jump">パスへ移動</string>
     <string name="model_browse_hidden_files">隠しファイルを表示</string>
+    <string name="model_browse_exit">終了</string>
     <string name="model_selection_copy">コピー</string>
     <string name="model_selection_move">移動</string>
     <string name="model_selection_delete">削除</string>

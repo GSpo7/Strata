@@ -139,6 +139,7 @@ import dev.cluvex.strata.feature.explorer.components.ChecksumDialog
 import dev.cluvex.strata.feature.explorer.components.CreateArchiveDialog
 import dev.cluvex.strata.feature.explorer.components.CreateLinkDialog
 import dev.cluvex.strata.feature.explorer.components.DeleteDialog
+import dev.cluvex.strata.feature.explorer.components.IncomingAccessDialog
 import dev.cluvex.strata.feature.explorer.components.EncryptDialog
 import dev.cluvex.strata.feature.explorer.components.ExplorerBottomBar
 import dev.cluvex.strata.feature.explorer.components.InputDialog
@@ -189,6 +190,7 @@ private sealed interface Dialog {
     data class ExportList(val pane: Pane, val item: FileItem) : Dialog
     data class ExportSelection(val pane: Pane, val items: List<FileItem>) : Dialog
     data class Checksum(val item: FileItem) : Dialog
+    data class IncomingDetails(val copy: IncomingCopy) : Dialog
     data class Properties(val items: List<FileItem>) : Dialog
     data class NewProject(val dir: String) : Dialog
     data class RunProject(val project: Project) : Dialog
@@ -419,11 +421,12 @@ fun ExplorerScreen(
         val c = ui.incoming ?: return@LaunchedEffect
         val result = (appSnackbar ?: snackbar).showSnackbar(
             tr(R.string.explorer_incoming_hidden, c.name),
-            actionLabel = tr(R.string.explorer_incoming_save),
+            actionLabel = tr(R.string.common_details),
             withDismissAction = true,
             duration = SnackbarDuration.Long,
         )
-        if (result == SnackbarResult.ActionPerformed) vm.saveIncomingCopy(c) else vm.consumeIncoming(c.seq)
+        if (result == SnackbarResult.ActionPerformed) dialog = Dialog.IncomingDetails(c)
+        vm.consumeIncoming(c.seq)
     }
 
     Box(
@@ -597,6 +600,7 @@ fun ExplorerScreen(
                     onSort = { dialog = Dialog.Sort },
                     onJump = { dialog = Dialog.JumpTo(ui.active) },
                     onToggleHidden = { vm.setShowHidden(!ui.settings.showHidden) },
+                    onExit = { (context as? Activity)?.finish() },
                     onCustomize = {
                         transferSlider = null
                         onCustomize(it)
@@ -977,6 +981,13 @@ fun ExplorerScreen(
         )
 
         is Dialog.Checksum -> ChecksumDialog(item = d.item, onDismiss = { dialog = Dialog.None })
+        is Dialog.IncomingDetails -> IncomingAccessDialog(
+            copy = d.copy,
+            onGrantRoot = { dialog = Dialog.None; vm.grantIncomingAccess(d.copy, shizuku = false) },
+            onUseShizuku = { dialog = Dialog.None; vm.grantIncomingAccess(d.copy, shizuku = true) },
+            onSave = { dialog = Dialog.None; vm.saveIncomingCopy(d.copy) },
+            onDismiss = { dialog = Dialog.None },
+        )
         is Dialog.Properties -> PropertiesSheet(
             items = d.items,
             rootEnabled = ui.settings.rootAccess,

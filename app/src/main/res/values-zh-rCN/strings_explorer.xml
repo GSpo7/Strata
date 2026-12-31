@@ -255,9 +255,16 @@
     <string name="explorer_drop_on_folder">拖放到文件夹上</string>
     <string name="explorer_up_one_folder">上一级文件夹</string>
     <string name="explorer_drop_into">放入 %1$s</string>
-    <string name="explorer_incoming_hidden">Strata 无法看到 %1$s 的存储位置</string>
+    <string name="explorer_incoming_hidden">Strata 无权访问 %1$s 的存储位置</string>
     <string name="explorer_incoming_save">保存到 Download</string>
     <string name="explorer_incoming_unreadable">另一个应用不允许读取此文件</string>
+    <string name="explorer_incoming_issue_hidden">分享此文件的应用没有提供其存储位置。你仍可保存一份副本。</string>
+    <string name="explorer_incoming_issue_protected">此文件位于受 Android 保护的文件夹中。Strata 需要 root 或 Shizuku 才能打开。</string>
+    <string name="explorer_incoming_issue_private">此文件位于其他应用的私有存储中。只有 root 才能打开。</string>
+    <string name="explorer_incoming_issue_unreachable">Strata 已有 root 或 Shizuku 权限，但仍找不到此文件。它可能已被移动或删除。</string>
+    <string name="explorer_incoming_grant_root">授予 root</string>
+    <string name="explorer_incoming_use_shizuku">使用 Shizuku</string>
+    <string name="explorer_incoming_denied">未获得访问权限。请确认 root 或 Shizuku 可用。</string>
     <string name="explorer_merge_split_failed">合并分卷失败：%1$s</string>
     <string name="explorer_regex_suffix">（正则）</string>
     <string name="explorer_restricted_dir_title">没有权限</string>

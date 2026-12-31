@@ -110,6 +110,7 @@ class BottomBarActions(
     val onSort: () -> Unit = {},
     val onJump: () -> Unit = {},
     val onToggleHidden: () -> Unit = {},
+    val onExit: () -> Unit = {},
     val onCustomize: (ToolbarTab) -> Unit = {},
     val onMoveToVault: () -> Unit = {},
     val onRestore: () -> Unit = {},
@@ -225,6 +226,7 @@ private fun BrowseAction.run(a: BottomBarActions) = when (this) {
     BrowseAction.SORT -> a.onSort()
     BrowseAction.JUMP -> a.onJump()
     BrowseAction.HIDDEN_FILES -> a.onToggleHidden()
+    BrowseAction.EXIT -> a.onExit()
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

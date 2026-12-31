@@ -18,6 +18,7 @@
     <string name="model_browse_sort">Сортировка</string>
     <string name="model_browse_jump">Перейти по пути</string>
     <string name="model_browse_hidden_files">Показать скрытые файлы</string>
+    <string name="model_browse_exit">Выход</string>
     <string name="model_selection_copy">Копировать</string>
     <string name="model_selection_move">Переместить</string>
     <string name="model_selection_delete">Удалить</string>

@@ -22,6 +22,7 @@ enum class BrowseAction(@StringRes val label: Int) {
     SORT(R.string.model_browse_sort),
     JUMP(R.string.model_browse_jump),
     HIDDEN_FILES(R.string.model_browse_hidden_files),
+    EXIT(R.string.model_browse_exit),
 }
 
 enum class SelectionAction(@StringRes val label: Int, val asks: Boolean = false) {
@@ -299,7 +300,7 @@ data class ActionLayout(
                 listOf(BrowseAction.BACK, BrowseAction.FORWARD, BrowseAction.NEW, BrowseAction.PASTE, BrowseAction.SWAP, BrowseAction.UP),
                 listOf(
                     BrowseAction.RUN_PROJECT, BrowseAction.TERMINAL, BrowseAction.HOME, BrowseAction.REFRESH,
-                    BrowseAction.BOOKMARKS, BrowseAction.BOOKMARK_FOLDER, BrowseAction.SELECT_ALL,
+                    BrowseAction.BOOKMARKS, BrowseAction.BOOKMARK_FOLDER, BrowseAction.SELECT_ALL, BrowseAction.EXIT,
                 ),
                 listOf(BrowseAction.FILTER, BrowseAction.SEARCH, BrowseAction.SORT, BrowseAction.JUMP, BrowseAction.HIDDEN_FILES),
             ),

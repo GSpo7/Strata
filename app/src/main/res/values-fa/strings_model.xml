@@ -18,6 +18,7 @@
     <string name="model_browse_sort">مرتب‌سازی</string>
     <string name="model_browse_jump">رفتن به مسیر</string>
     <string name="model_browse_hidden_files">نمایش فایل‌های پنهان</string>
+    <string name="model_browse_exit">خروج</string>
     <string name="model_selection_copy">کپی</string>
     <string name="model_selection_move">انتقال</string>
     <string name="model_selection_delete">حذف</string>

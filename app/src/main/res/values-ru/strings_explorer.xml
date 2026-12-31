@@ -294,9 +294,16 @@
     <string name="explorer_drop_on_folder">Отпустите над папкой</string>
     <string name="explorer_up_one_folder">На уровень выше</string>
     <string name="explorer_drop_into">В %1$s</string>
-    <string name="explorer_incoming_hidden">Strata не видит, где хранится %1$s</string>
+    <string name="explorer_incoming_hidden">У Strata нет доступа к месту, где хранится %1$s</string>
     <string name="explorer_incoming_save">Сохранить в Download</string>
     <string name="explorer_incoming_unreadable">Другое приложение не дало прочитать этот файл</string>
+    <string name="explorer_incoming_issue_hidden">Приложение, которое поделилось файлом, не сообщило, где он хранится. Копию всё равно можно сохранить.</string>
+    <string name="explorer_incoming_issue_protected">Файл находится в папке, защищённой Android. Чтобы открыть её, Strata нужен root или Shizuku.</string>
+    <string name="explorer_incoming_issue_private">Файл находится в закрытом хранилище другого приложения. Открыть его можно только с root.</string>
+    <string name="explorer_incoming_issue_unreachable">У Strata есть доступ root или Shizuku, но файл всё равно не найден. Возможно, он перемещён или удалён.</string>
+    <string name="explorer_incoming_grant_root">Дать root</string>
+    <string name="explorer_incoming_use_shizuku">Использовать Shizuku</string>
+    <string name="explorer_incoming_denied">Доступ не получен. Убедитесь, что root или Shizuku доступны.</string>
     <string name="explorer_merge_split_failed">Не удалось объединить части: %1$s</string>
     <string name="explorer_regex_suffix">(regex)</string>
     <string name="explorer_restricted_dir_title">Нет доступа</string>
